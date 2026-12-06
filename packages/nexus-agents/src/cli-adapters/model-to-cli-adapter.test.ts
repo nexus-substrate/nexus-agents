@@ -177,6 +177,35 @@ describe('ModelToCliAdapter (#3422)', () => {
     });
   });
 
+  it('settles the operation deadline even when the provider ignores cancellation', async () => {
+    const complete = vi.fn(() => new Promise<never>(() => {}));
+    const adapter = createModelToCliAdapter(makeModelAdapter({ complete }), { name: 'codex' });
+
+    const result = await adapter.execute({ content: 'hi' }, { timeoutMs: 30 });
+
+    expect(complete).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
+  });
+
+  it('settles caller cancellation even when the provider ignores it', async () => {
+    const controller = new AbortController();
+    const complete = vi.fn(() => {
+      queueMicrotask(() => {
+        controller.abort();
+      });
+      return new Promise<never>(() => {});
+    });
+    const adapter = createModelToCliAdapter(makeModelAdapter({ complete }), { name: 'codex' });
+
+    const result = await adapter.execute({ content: 'hi' }, { signal: controller.signal });
+
+    expect(complete).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'EXECUTION_ERROR', retryable: false, cause: { name: 'AbortError' } },
+    });
+  });
+
   it('maps a rate-limit ModelError to a retryable RATE_LIMITED CliError', async () => {
     const complete = vi.fn().mockResolvedValue(err(new ModelError('429 rate limit exceeded')));
     const adapter = createModelToCliAdapter(makeModelAdapter({ complete }), { name: 'gemini' });

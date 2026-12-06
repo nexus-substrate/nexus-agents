@@ -41,7 +41,7 @@ import { validatedModelIdentity } from './model-identity.js';
 import { withEnforcedAccessMode } from './access-mode.js';
 import { breakerKeys } from './breaker-key.js';
 import { mapModelErrorToCategory } from './circuit-breaker.js';
-import { isCallerCancelled } from '../adapters/abort-utils.js';
+import { isCallerCancelled, raceAbort } from '../adapters/abort-utils.js';
 import { ownsGatewayCircuitAdmission } from '../adapters/gateway-arm-adapter.js';
 import type { CircuitBreakerRegistry } from './circuit-breaker.js';
 import type {
@@ -317,16 +317,25 @@ export class ModelToCliAdapter implements ICliAdapter {
     const budget = this.completionBudget(task, options, startedAt);
     if (!budget.ok) return err(budget.error);
     const signal = budget.value?.signal;
-    const result = await this.modelAdapter.complete(this.toCompletionRequest(task, budget.value));
-    return signal?.aborted === true && result.ok
-      ? err(
-          createCallerAbortCliError(
-            signal.reason as unknown,
-            'API execution ended after cancellation',
-            this.name
-          )
+    const request = this.toCompletionRequest(task, budget.value);
+    try {
+      const completion = Promise.resolve().then(() => {
+        signal?.throwIfAborted();
+        return this.modelAdapter.complete(request);
+      });
+      const result = await raceAbort(completion, signal);
+      signal?.throwIfAborted();
+      return result;
+    } catch (error) {
+      if (signal?.aborted !== true) throw error;
+      return err(
+        createCallerAbortCliError(
+          signal.reason as unknown,
+          'API execution ended after cancellation',
+          this.name
         )
-      : result;
+      );
+    }
   }
 
   private completionBudget(
