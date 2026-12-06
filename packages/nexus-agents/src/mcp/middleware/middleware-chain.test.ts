@@ -1527,7 +1527,9 @@ describe('timeout guard failure classification', () => {
         timeout: { defaultTimeoutMs: timeoutMs },
         logger: createMockLogger(),
       })(handler);
-      const result = await abortSignalStorage.run(signal, () => wrapped({}));
+      const result = await (signal === undefined
+        ? wrapped({})
+        : abortSignalStorage.run(signal, () => wrapped({})));
       expect(result._meta).toMatchObject({
         [ERROR_ENVELOPE_META_KEY]: {
           errorCategory: category,
