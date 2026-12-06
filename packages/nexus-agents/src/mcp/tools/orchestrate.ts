@@ -1037,18 +1037,22 @@ export function assembleOrchestrateOutput(
     : toolSuccess(body);
 }
 
-/** Record worker outcomes + fire-and-forget reflection (Issue #1323, #1392). */
-async function recordAndReflect(
+/** Record worker outcomes and start best-effort reflection alongside orchestration. */
+function recordAndStartReflection(
   dispatchResult: Awaited<ReturnType<typeof executeWorkerDispatch>> | undefined,
   task: string,
   deps: OrchestrateDeps,
   signal?: AbortSignal
-): Promise<void> {
-  if (dispatchResult === undefined) return;
+): AbortController | undefined {
+  if (dispatchResult === undefined) return undefined;
   recordWorkerOutcomes(dispatchResult.results, task);
-  if (deps.modelAdapter !== undefined) {
-    await generateReflection(task, dispatchResult.results, deps.modelAdapter, signal);
-  }
+  if (deps.modelAdapter === undefined) return undefined;
+
+  const reflection = new AbortController();
+  const reflectionSignal =
+    signal === undefined ? reflection.signal : AbortSignal.any([signal, reflection.signal]);
+  void generateReflection(task, dispatchResult.results, deps.modelAdapter, reflectionSignal);
+  return reflection;
 }
 
 /**
@@ -1234,8 +1238,7 @@ async function runOrchestratePipeline(
   // of which spend model calls. A dispatch that finished is left unrecorded:
   // the job is cancelled, not a partial success.
   throwIfOrchestrateCancelled(signal, 'orchestration');
-  await recordAndReflect(workerDispatchResult, input.task, deps, signal);
-  throwIfOrchestrateCancelled(signal, 'orchestration');
+  const reflection = recordAndStartReflection(workerDispatchResult, input.task, deps, signal);
 
   const result = await withProgressHeartbeat('orchestrate', notifier, () =>
     executeOrchestration(input, deps, {
@@ -1243,7 +1246,9 @@ async function runOrchestratePipeline(
       ...(taskId !== undefined ? { taskId } : {}),
       ...(signal !== undefined ? { signal } : {}),
     })
-  );
+  ).finally(() => {
+    reflection?.abort();
+  });
   throwIfOrchestrateCancelled(signal, 'result');
   if (!result.ok) {
     return toolStructuredError({
