@@ -989,9 +989,16 @@ describe('resolvePanelDeadline clamps below the guard that bounds the run (#7764
     expect(overallDeadlineMs).toBe(getMcpSafeDeadlineMs(computed, 'consensus_vote'));
   });
 
+  it('keeps a short remaining review budget below the sync guard', () => {
+    const requestDeadlineAtMs = Date.now() + 20_000;
+    const result = resolvePanelDeadline({ ...budget, requestDeadlineAtMs }, quietLogger());
+    expect(result.deadlineAtMs).toBe(requestDeadlineAtMs);
+    expect(result.overallDeadlineMs).toBeLessThanOrEqual(20_000);
+  });
+
   it('an async-job panel keeps the full computed budget, because the job guard is far larger', () => {
     const { overallDeadlineMs } = resolvePanelDeadline(
-      { ...budget, runsAs: 'async-job' },
+      { ...budget, runsAs: 'async-job', requestDeadlineAtMs: Date.now() + 20_000 },
       quietLogger()
     );
     expect(overallDeadlineMs).toBe(computed);

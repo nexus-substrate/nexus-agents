@@ -257,6 +257,7 @@ export interface CollectRealVotesOptions extends VoterAgentOptions {
    * `request` (unchanged).
    */
   readonly runsAs?: voterDeadline.PanelRunsAs | undefined;
+  readonly requestDeadlineAtMs?: number | undefined;
   /** Repository checkout used by every panel seat. */
   readonly workspace?: string | undefined;
   readonly workspaceSha?: string | undefined;
@@ -429,11 +430,11 @@ export async function collectRealVotes(
   // Clamp once, then share the same cutoff across both passes and backoff (#6811).
   const { overallDeadlineMs, deadlineAtMs } = voterDeadline.resolvePanelDeadline(
     {
-      timeoutMs: voteOptions.timeoutMs,
-      maxRetries: voteOptions.maxRetries,
+      ...voteOptions,
       roleCount: roles.length,
       interDelayMs: interDelay,
       runsAs: options.runsAs,
+      requestDeadlineAtMs: options.requestDeadlineAtMs,
     },
     logger
   );

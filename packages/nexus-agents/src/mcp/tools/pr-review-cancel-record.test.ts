@@ -55,6 +55,7 @@ vi.mock('./decision-cost-recording.js', async (importOriginal) => {
 });
 
 import { registerPrReviewTool, PR_REVIEW_ROLES } from './pr-review-tool.js';
+import { abortSignalStorage } from '../mcp-notifier.js';
 import { registerCancelJobTool } from './cancel-job-tool.js';
 import { readJobResult, writeJobCancelled } from '../jobs/job-result-store.js';
 import { abortJob } from '../jobs/job-abort-registry.js';
@@ -224,6 +225,23 @@ describe('a cancelled pr_review writes no review record and attaches its partial
       .split('\n')
       .filter((l) => l.trim() !== '');
   }
+
+  it('aborts a synchronous review without writing a verdict or review record', async () => {
+    const panel = makePanel([ANSWERING_MODEL]);
+    const controller = new AbortController();
+    const { review } = handlers(panel);
+    const result = abortSignalStorage.run(controller.signal, () =>
+      review({ ...REVIEW_ARGS, dispatch: 'sync' }, CTX)
+    );
+    await untilParked(panel, ALL_MODELS.length - 1);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect((await result).content[0]?.text).toContain('cancelled');
+    expect(panel.parked.every((signal) => signal.aborted)).toBe(true);
+    expect(rollup.calls).toBe(0);
+    expect(recordLines()).toEqual([]);
+  });
 
   it('positive control: the same harness, uncancelled, DOES write the review record', async () => {
     const panel = makePanel(ALL_MODELS);

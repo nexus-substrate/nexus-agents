@@ -1825,6 +1825,7 @@ InterfaceDeclaration CollectRealVotesOptions
   readonly onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined
   readonly project?: string | undefined
   readonly proposal: string
+  readonly requestDeadlineAtMs?: number | undefined
   readonly roleAdapters?: ReadonlyMap<VoterRole, IModelAdapter> | undefined
   readonly roles: readonly VoterRole[]
   readonly runsAs?: undefined | voterDeadline.PanelRunsAs
@@ -7270,9 +7271,11 @@ InterfaceDeclaration PrReviewVote
   readonly decision: PrReviewDecision
   readonly errorMessage?: string | undefined
   readonly findings: readonly Finding[]
+  readonly model?: string | undefined
   readonly processingTimeMs: number
   readonly reasoning: string
   readonly role: VoterRole
+  readonly servedModel?: string | undefined
   readonly source: "error" | "llm" | "simulation" | "unverifiable"
 InterfaceDeclaration PRStatus
   readonly checksStatus: "failure" | "pending" | "success"
