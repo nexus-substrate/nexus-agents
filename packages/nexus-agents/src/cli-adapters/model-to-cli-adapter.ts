@@ -94,6 +94,10 @@ const API_TRANSPORT: CliTransport = 'subprocess';
 /**
  * Bridge adapter that wraps `IModelAdapter` to implement `ICliAdapter`.
  */
+function isCliBudgetError(error: ModelError | CliError): error is CliError {
+  return 'cli' in error;
+}
+
 function isValidApiDuration(durationMs: number): boolean {
   return Number.isFinite(durationMs) && durationMs > 0 && durationMs <= MCP_TIMEOUTS.maxMs;
 }
@@ -276,7 +280,7 @@ export class ModelToCliAdapter implements ICliAdapter {
     result: Result<CompletionResponse, ModelError | CliError>,
     breaker: ICircuitBreaker | undefined
   ): Result<CliResponse, CliError> {
-    if (!result.ok && 'cli' in result.error) return err(result.error);
+    if (!result.ok && isCliBudgetError(result.error)) return err(result.error);
     if (!result.ok) {
       const cliError = this.toCliError(result.error);
       const category = mapModelErrorToCategory(result.error);
