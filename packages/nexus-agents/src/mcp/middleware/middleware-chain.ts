@@ -34,7 +34,6 @@ import {
   type TimeoutGuardConfig,
 } from './timeout-guard.js';
 import { getGlobalExecutionMode } from './policy-registry.js';
-import { MCP_TIMEOUTS } from '../../config/timeouts.js';
 import {
   createRequestContext,
   contextForLogging,
@@ -44,6 +43,7 @@ import {
 } from './request-context.js';
 import { createMetricsMiddleware } from './tool-metrics.js';
 import { abortSignalStorage } from '../mcp-notifier.js';
+import { timeoutFailure } from './timeout-failure.js';
 import { toolStructuredError, type ToolResult } from '../tools/tool-result.js';
 import type { ErrorCategory } from '../error-envelope.js';
 
@@ -315,17 +315,7 @@ function createTimeoutMiddleware(
 
     const result = await runGuardedHandler(guard, toolName, () => next(args, ctx), abortOnTimeout);
     if (!result.ok) {
-      ctx.logger.error('Operation timed out', undefined, {
-        code: result.error.code,
-        timeoutMs: result.error.timeoutMs,
-      });
-      // #3726 discoverability: append the per-tool hint (e.g. "retry in async
-      // job-mode") so a sync long-running tool that hits its ceiling tells the
-      // caller how to escape it. Absent hint → message unchanged.
-      const hint = MCP_TIMEOUTS.perToolTimeoutHint[toolName];
-      const message = hint !== undefined ? `${result.error.message} ${hint}` : result.error.message;
-      // Timeout — transient, a retry with more headroom may succeed.
-      return errorResult('transient', message, ctx.requestContext.requestId);
+      return timeoutFailure(result.error, toolName, ctx);
     }
 
     if (result.value.nearTimeout) {
