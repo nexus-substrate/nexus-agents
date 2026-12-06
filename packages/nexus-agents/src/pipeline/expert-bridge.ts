@@ -495,7 +495,8 @@ async function dispatchWithRateLimitRetry(
 ): Promise<ExpertBridgeResult> {
   const maxAttempts = 3;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    signal?.throwIfAborted();
+    if (signal?.aborted === true)
+      throw new Error('Execution aborted before it started', { cause: signal.reason });
     const result =
       signal === undefined
         ? await router.executeTask(task)
