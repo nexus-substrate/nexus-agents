@@ -160,7 +160,7 @@ test('selected stable engine audits label-content-name mismatches in both themes
   await writeFile(join(root, 'docs', 'index.html'), accessiblePage.replace('</main>', '<button aria-label="Delete">Save</button></main>'));
   const report = await auditSite(root);
   assert.deepEqual(report.engine, { name: 'axe-core', version: axeCore.version });
-  assert.equal(report.engine.version, '4.14.0');
+  assert.equal(report.engine.version, '4.14.1');
   assert.equal(report.ruleCounts['label-content-name-mismatch'], 2);
   assert.equal(report.themeCounts.light['label-content-name-mismatch'], 1);
   assert.equal(report.themeCounts.dark['label-content-name-mismatch'], 1);
