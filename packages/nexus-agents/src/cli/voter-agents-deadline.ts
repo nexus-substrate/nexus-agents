@@ -70,6 +70,8 @@ export function resolvePanelDeadline(
     readonly runsAs?: PanelRunsAs | undefined;
     /** Effective request deadline, with time reserved for serializing the result. */
     readonly requestDeadlineAtMs?: number | undefined;
+    /** Effective job deadline, established when the detached body started. */
+    readonly jobDeadlineAtMs?: number | undefined;
   },
   logger: ILogger
 ): { overallDeadlineMs: number; deadlineAtMs: number } {
@@ -82,12 +84,14 @@ export function resolvePanelDeadline(
     interDelayMs
   );
   const now = Date.now();
+  const inheritedDeadline =
+    runsAs === 'async-job' ? budget.jobDeadlineAtMs : budget.requestDeadlineAtMs;
   const deadlineAtMs =
-    runsAs === 'async-job'
-      ? now + getAsyncJobSafeDeadlineMs(computedDeadlineMs)
-      : budget.requestDeadlineAtMs === undefined
-        ? now + getMcpSafeDeadlineMs(computedDeadlineMs, 'consensus_vote')
-        : Math.min(now + computedDeadlineMs, budget.requestDeadlineAtMs);
+    inheritedDeadline !== undefined
+      ? Math.min(now + computedDeadlineMs, inheritedDeadline)
+      : runsAs === 'async-job'
+        ? now + getAsyncJobSafeDeadlineMs(computedDeadlineMs)
+        : now + getMcpSafeDeadlineMs(computedDeadlineMs, 'consensus_vote');
   const overallDeadlineMs = Math.max(0, deadlineAtMs - now);
   if (overallDeadlineMs < computedDeadlineMs) {
     logger.debug('Consensus deadline clamped below the guard bounding the run', {
@@ -372,12 +376,14 @@ function finishOptionSelection(
   input: ReaskVotesInput,
   context: { adapter: IModelAdapter; deadlineAtMs: number }
 ): Promise<AgentVoteResult> {
+  const remainingMs = context.deadlineAtMs - Date.now();
+  if (remainingMs <= 0) return Promise.resolve(vote);
   const settings = input.voteOptions;
   return reaskUnresolvedOption(vote, {
     adapter: context.adapter,
     proposal: input.proposal,
     logger: input.logger,
-    timeoutMs: Math.min(settings.timeoutMs, Math.max(1, context.deadlineAtMs - Date.now())),
+    timeoutMs: Math.min(settings.timeoutMs, remainingMs),
     options: settings.declaredOptions,
     project: settings.project,
     workspace: settings.workspace,

@@ -1822,6 +1822,7 @@ InterfaceDeclaration CollectRealVotesOptions
   readonly declaredOptions?: readonly string[] | undefined
   readonly erroredRoleBackoffMs?: number | undefined
   readonly gatewayAdapters?: readonly IModelAdapter[] | undefined
+  readonly jobDeadlineAtMs?: number | undefined
   readonly onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined
   readonly project?: string | undefined
   readonly proposal: string

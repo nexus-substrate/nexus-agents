@@ -124,6 +124,7 @@ describe('pr_review panel deadline guard (#7764)', () => {
       expect(voteOptions?.requestDeadlineAtMs).toBeLessThanOrEqual(Date.now() + 20_000);
     } else {
       expect(voteOptions?.requestDeadlineAtMs).toBeUndefined();
+      expect(voteOptions?.jobDeadlineAtMs).toBeGreaterThan(startedAt + 20_000);
     }
   });
 });
