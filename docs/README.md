@@ -25,7 +25,12 @@ Nexus-agents is an **autonomic control plane for AI coding agents**. This index 
 | **Contributor** | [Contributing](../CONTRIBUTING.md)                 | [Development Guide](./development/README.md)        |
 | **Operator**    | [ENTRYPOINTS.md](./ENTRYPOINTS.md)                 | [Configuration](./getting-started/CONFIGURATION.md) |
 
-> **AI agents working in this repo** (Claude Code, Cursor, etc.) — see [CLAUDE.md](../CLAUDE.md) for project instructions, governance protocols, and canonical paths. CLAUDE.md is the rule book the agents follow, not a user-facing surface.
+> **AI agents working in this repo** — start with [AGENTS.md](../AGENTS.md),
+> the canonical behavioral instructions. Read [Agent Reference](./development/AGENT_REFERENCE.md)
+> for module paths, memory boundaries, or environment configuration, and
+> [Agent Operations](./development/AGENT_OPERATIONS.md) for planning, verification,
+> artifacts, and releases. `CLAUDE.md` carries generated shared guidance plus the
+> Claude integration overlay.
 
 ---
 
@@ -59,7 +64,9 @@ The word "pipeline" gets used for several distinct things. This table disambigua
 | **Workflow template**           | A reusable, declarative (YAML) sequence of stages you can run by name — a saved pipeline shape.                                               | `run_workflow` · `list_workflows` ([WORKFLOW_TEMPLATES](./guides/WORKFLOW_TEMPLATES.md))                 |
 | **Composition / orchestration** | Wiring the orthogonal primitives (spec→graph→execute, `GraphBuilder`, consensus) into a **custom** pipeline beyond the built-ins.             | `orchestrate`, `execute_spec`, `GraphBuilder` ([COMPOSITION_PATTERNS](./guides/COMPOSITION_PATTERNS.md)) |
 
-**Mental model:** a _dev pipeline_ and _workflow templates_ are pre-built pipelines you run; _composition_ is how you build a new one from the _research loop_, _consensus loop_, and graph primitives. When a doc says "the full pipeline" (e.g. in CLAUDE.md's working mode) it means the agent's research→vote→plan→implement decision sequence — the same shape as the dev pipeline, applied to its own work.
+**Mental model:** a _dev pipeline_ and _workflow templates_ are pre-built pipelines you run; _composition_ is how you build a new one from the _research loop_, _consensus loop_, and graph primitives. When a doc says "the full pipeline" it refers to that workflow's research,
+planning, review, and implementation stages. The root agent instructions route
+ordinary work proportionately and preserve the applicable governance triggers.
 
 ---
 

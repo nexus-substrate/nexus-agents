@@ -9,6 +9,32 @@ description: Voting thresholds, refactor gates, fitness audit, architecture/secu
 
 Quick reference for governance enforcement. Loaded when working on architecture, CI, or structural changes.
 
+## Authority and owner ratification
+
+Consensus resolves choices within the task's existing authorization. It cannot
+grant access, waive a required check, authorize publication or spending, or
+replace the owner's ratification. A proposed rule change does not change the
+author's permissions during the task that prepares it.
+
+The governor path set is parsed from `CODEOWNERS` between
+`# @governor-section-start` and `# @governor-section-end`. Consult that source
+rather than a copied path list. Any new destination for governing instructions
+must remain inside that boundary.
+
+Agents may prepare governor-path changes and obtain independent review; they
+must not merge them unilaterally. The existing ratification gate requires an
+owner approval or owner-applied `owner-ratified` label plus valid committed
+ledger evidence for the reviewed PR/head. The evidence must satisfy
+`supermajority` or `unanimous`, `errorPolicy: 'absolute_quorum'`, whole-panel
+coverage, and append-only integrity. Missing or unreadable required evidence is
+a failure. The authoritative implementation is
+`scripts/check-governor-ratification.ts` and its ledger helpers, including any
+verified equivalent-rebase handling; prose does not create an exemption.
+
+When live voting is unavailable, record the blocker and continue authorized
+research or preparation. Never simulate votes, claim a panel ran when it did not,
+or treat a substitute reviewer as satisfying a required consensus gate.
+
 ## Consensus Voting Triggers
 
 **Pass the bar as the `strategy`.** `strategy` discards `threshold`:
@@ -115,7 +141,7 @@ nexus-agents fitness-audit --format=json
 
 ## Documentation Governance
 
-**Canonical Index:** [docs/README.md](../../docs/README.md) — single source of truth for all docs.
+**Canonical Index:** [docs/README.md](../docs/README.md) — single source of truth for all docs.
 
 Rules:
 

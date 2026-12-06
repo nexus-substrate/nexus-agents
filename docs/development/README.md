@@ -25,6 +25,8 @@ related_files:
 | Topic              | Hub       | Deep Dive                                                          |
 | ------------------ | --------- | ------------------------------------------------------------------ |
 | Getting Started    | This file | [CONTRIBUTING.md](../../CONTRIBUTING.md)                           |
+| Agent Operations   | This file | [AGENT_OPERATIONS.md](./AGENT_OPERATIONS.md)                       |
+| Agent Reference    | This file | [AGENT_REFERENCE.md](./AGENT_REFERENCE.md)                         |
 | Agent Development  | This file | [AGENT_DEVELOPMENT.md](./AGENT_DEVELOPMENT.md)                     |
 | Tool Development   | This file | [TOOL_DEVELOPMENT.md](./TOOL_DEVELOPMENT.md)                       |
 | Memory Development | This file | [MEMORY_DEVELOPMENT.md](./MEMORY_DEVELOPMENT.md)                   |

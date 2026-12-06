@@ -873,7 +873,7 @@ function generateRulesIndex(rules: readonly RuleMetadata[]): string {
   const lines = [
     MARKERS.rulesIndexStart,
     '',
-    'Load-bearing rules live at `.rules/*.md`. Read the relevant file when its topic applies. Claude Code autoloads these by keyword match; Codex / Gemini CLI / OpenCode only see a rule if it is listed here — this table is the cross-adapter bridge. See [docs/guides/RULE_PRECEDENCE.md](./docs/guides/RULE_PRECEDENCE.md) for the per-adapter precise reference.',
+    'Read the relevant `.rules/*.md` file when its topic applies. These paths and descriptions are routing hints; a reference does not guarantee automatic loading by a harness. See [docs/guides/RULE_PRECEDENCE.md](./docs/guides/RULE_PRECEDENCE.md) for the loading contract.',
     '',
     `| ${'File'.padEnd(fileW)} | ${'Applies to'.padEnd(appliesW)} | ${'When to read'.padEnd(whenW)} |`,
     `| ${'-'.repeat(fileW)} | ${'-'.repeat(appliesW)} | ${'-'.repeat(whenW)} |`,
@@ -2096,7 +2096,7 @@ function checkMemoryContract(): boolean {
 }
 
 /**
- * Resolve a canonical-paths candidate against the repo. AGENTS.md's table uses
+ * Resolve a canonical-paths candidate against the repo. The agent reference uses
  * a `src/...` shorthand that means `packages/nexus-agents/src/...`, while
  * `packages/...` paths are repo-root-relative (#3446). Try repo-root first,
  * then the nexus-agents package prefix as a fallback for the shorthand.
@@ -2126,14 +2126,6 @@ function canonicalPathCandidates(line: string): string[] {
     .filter((t) => (t.includes('/') || t.endsWith('.ts')) && !t.endsWith('/'));
 }
 
-/**
- * Validate that every file path in the "## Canonical paths" table resolves on
- * disk (#2317, #2321, #3446). Repointed at AGENTS.md — the authoritative
- * source of the canonical-paths table now that CLAUDE.md generates its copy
- * from AGENTS.md's AGNOSTIC:BODY slice. The AGENTS table is `| Concern |
- * Canonical path |`; only file paths are existence-checked (see
- * `canonicalPathCandidate`).
- */
 /**
  * Every CODEOWNERS governor pattern must match at least one tracked file (#6034).
  *
@@ -2201,30 +2193,36 @@ function checkGovernorPatternsResolve(): boolean {
   return true;
 }
 
-/**
- * Every early exit here is a failure, not a pass (#4586): a missing AGENTS.md,
- * a renamed heading, or a section with no path entries each mean the table was
- * not measured, and a table that is not measured cannot be reported as
- * resolving.
- */
-function checkCanonicalPaths(): boolean {
-  if (!existsSync(AGENTS_MD_PATH)) {
-    console.error('Canonical paths unmeasured: AGENTS.md missing (#2317, #4586)');
-    return false;
+/** Read the bounded section; absence must not become a successful empty scan. */
+function readCanonicalPathsSection(relativePath: string): string | undefined {
+  const path = join(ROOT, relativePath);
+  if (!existsSync(path)) {
+    console.error(`Canonical paths unmeasured: ${relativePath} missing`);
+    return undefined;
   }
-  const content = readFileSync(AGENTS_MD_PATH, 'utf-8');
+  const content = readFileSync(path, 'utf-8');
   const headerIdx = content.search(/^## Canonical paths$/m);
   if (headerIdx === -1) {
-    console.error(
-      'Canonical paths unmeasured: no "## Canonical paths" heading in AGENTS.md (#2317, #4586)'
-    );
-    return false;
+    console.error(`Canonical paths unmeasured: no "## Canonical paths" heading in ${relativePath}`);
+    return undefined;
   }
   const tail = content.slice(headerIdx);
-  // Stop at the first `###` subheading (e.g. "### Memory contract scope") so we
-  // only scan the top-level concern→path table, not the promotion table below.
-  const sectionEnd = tail.search(/\n### /);
-  const section = sectionEnd === -1 ? tail : tail.slice(0, sectionEnd);
+  const sectionEnd = tail.search(/\n#{2,3} /);
+  return sectionEnd === -1 ? tail : tail.slice(0, sectionEnd);
+}
+
+/** Validate the root route and every file in the canonical operation table. */
+function checkCanonicalPaths(): boolean {
+  const rootSection = readCanonicalPathsSection('AGENTS.md');
+  const reference = 'docs/development/AGENT_REFERENCE.md';
+  const section = readCanonicalPathsSection(reference);
+  if (rootSection === undefined || section === undefined) return false;
+  if (
+    !/\]\((?:\.\/)?docs\/development\/AGENT_REFERENCE\.md(?:#canonical-paths)?\)/.test(rootSection)
+  ) {
+    console.error(`Canonical paths unmeasured: AGENTS.md must link to ${reference}`);
+    return false;
+  }
 
   const failures: string[] = [];
   let candidates = 0;
@@ -2236,7 +2234,7 @@ function checkCanonicalPaths(): boolean {
   }
   if (candidates === 0) {
     console.error(
-      'Canonical paths unmeasured: 0 path entries under "## Canonical paths" (#2317, #4586)'
+      `Canonical paths unmeasured: 0 path entries under "## Canonical paths" in ${reference}`
     );
     return false;
   }
@@ -2295,13 +2293,18 @@ function printGovernanceSummary(
   console.log(`  Count-drift probes run: ${String(probeCount)}`);
 }
 
-/**
- * Check if governance is current (CI validation mode).
- *
- * Exported so the test suite (#3954) can drive the full check in-process
- * against an isolated sandbox root (via `NEXUS_SCRIPT_ROOT`) instead of
- * spawning `pnpm exec tsx` and mutating the real working tree.
- */
+/** Bound eager root context while leaving room for outer and scoped instructions. */
+export function checkAgentInstructionBudget(content: string): boolean {
+  const limit = 24 * 1024;
+  const bytes = Buffer.byteLength(content, 'utf8');
+  if (bytes <= limit) return true;
+  console.error(
+    `AGENTS.md exceeds its instruction load budget: ${String(bytes)} UTF-8 bytes > ${String(limit)}. ` +
+      'Move task-specific detail to a governed reference; preserve required checks.'
+  );
+  return false;
+}
+
 /**
  * The cross-adapter documentation gates, grouped so `checkGovernance` stays
  * under its line cap (#6034).
@@ -2340,6 +2343,7 @@ async function checkCrossAdapterDocGates(
     precedence,
     frontmatter,
     checkAgentsMd(agents),
+    checkAgentInstructionBudget(agents.content),
   ];
 }
 

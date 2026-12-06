@@ -456,21 +456,16 @@ describe('env-schema', () => {
 // =============================================================================
 
 describe('documented NEXUS_* vars are all in the schema (#4722)', () => {
-  // `NEXUS_DATA_DIR` sat in CLAUDE.md's most-used table and not in this schema,
-  // so setting the documented variable made `validateNexusEnv` report it as an
-  // UNKNOWN var — with a typo suggestion for a name spelled correctly. Three
-  // siblings were missing the same way. Nothing connected the two lists.
-  // Reads AGENTS.md, not CLAUDE.md (#5151). The env table moved there so every
-  // harness sees it; checking CLAUDE.md would gate the table in the one file
-  // only Claude reads, which is what this guarantee was quietly doing before.
-  // CLAUDE.md still renders the same table — it is injected from this source —
-  // so nothing is lost by checking the origin instead of the copy.
-  const AGENTS_MD = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8');
+  const AGENT_REFERENCE = readFileSync(
+    join(REPO_ROOT, 'docs/development/AGENT_REFERENCE.md'),
+    'utf8'
+  );
+  const AGENT_DOCS = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8') + '\n' + AGENT_REFERENCE;
 
-  /** Every `NEXUS_*` name appearing in backticks in AGENTS.md. */
-  function documentedVars(): string[] {
+  /** Every documented name, including root instructions and the detailed table. */
+  function documentedVars(content: string = AGENT_DOCS): string[] {
     const found = new Set<string>();
-    for (const m of AGENTS_MD.matchAll(/`(NEXUS_[A-Z0-9_]+)`/g)) {
+    for (const m of content.matchAll(/`(NEXUS_[A-Z0-9_]+)`/g)) {
       const name = m[1];
       if (name !== undefined) found.add(name);
     }
@@ -480,15 +475,14 @@ describe('documented NEXUS_* vars are all in the schema (#4722)', () => {
   it('finds the documented list it is checking against', () => {
     // Guard the guard: a regex that matched nothing would make the assertion
     // below pass over an empty set, which is the failure this file is about.
-    expect(documentedVars().length).toBeGreaterThan(10);
+    expect(documentedVars(AGENT_REFERENCE).length).toBeGreaterThan(10);
   });
 
   it('recognizes every documented variable', () => {
-    // AGENTS.md also names variables that were REMOVED (#2977, #4180) and
-    // documents them as removed; those must stay out of the schema.
+    // Variables documented as removed must stay out of the schema.
     const removed = new Set(
       documentedVars().filter((v) =>
-        new RegExp(`\`${v}\`[^\\n]*(?:removed|were removed)`, 'i').test(AGENTS_MD)
+        new RegExp(`\`${v}\`[^\\n]*(?:removed|were removed)`, 'i').test(AGENT_DOCS)
       )
     );
     const schemaKeys = new Set(getKnownNexusVarNames());
@@ -504,7 +498,7 @@ describe('documented NEXUS_* vars are all in the schema (#4722)', () => {
 // =============================================================================
 
 describe('documented NEXUS_* vars in CONFIGURATION.md are all in the schema (#5159)', () => {
-  // The #4722 guarantee reads AGENTS.md, which carries only the MOST-USED
+  // The agent-reference check covers only the MOST-USED
   // table and explicitly defers to CONFIGURATION.md for the full list. So the
   // authoritative document was the one nothing checked: measured on
   // 2026-08-29, 16 of the 22 variables registered by #5142 were already
@@ -527,7 +521,7 @@ describe('documented NEXUS_* vars in CONFIGURATION.md are all in the schema (#51
   }
 
   it('finds the documented list it is checking against', () => {
-    // Guard the guard, same as the AGENTS.md check: a regex that matched
+    // Guard the guard, same as the agent-reference check: a regex that matched
     // nothing would make the assertion below pass over an empty set, which is
     // the exact failure this file exists to prevent.
     expect(documentedVars().length).toBeGreaterThan(50);
@@ -905,15 +899,10 @@ describe('parseBoolEnv consumers are registered as boolLooseStr (#5155)', () => 
   // default they actually apply (#5955).
   // --------------------------------------------------------------------
   describe('documented defaults match the parseBoolEnv fallback (#5955)', () => {
-    // The two gates above this one (#4722, #5159) check that every NEXUS_* name
-    // in the docs is REGISTERED. Neither reads what the row says about the
-    // variable. Measured on 2026-09-08: changing NEXUS_LLM_CLASSIFICATION's
-    // AGENTS.md row from "default off" to "default ON" — for a flag whose
-    // fallback is false, and which costs one model call per task when on —
-    // passed all 61 tests here and `check-env-schema-coverage.ts` with exit 0.
-    // The env table is the only basis an operator has for what a flag does.
-
-    const AGENTS_MD = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8');
+    const AGENT_REFERENCE = readFileSync(
+      join(REPO_ROOT, 'docs/development/AGENT_REFERENCE.md'),
+      'utf8'
+    );
     const CONFIG_MD = readFileSync(
       join(REPO_ROOT, 'docs/getting-started/CONFIGURATION.md'),
       'utf8'
@@ -933,7 +922,7 @@ describe('parseBoolEnv consumers are registered as boolLooseStr (#5155)', () => 
 
     /**
      * `true`/`1` -> true, `false`/`0` -> false. Failing that, an explicit
-     * `(… on)` / `(… off)` parenthetical — the vocabulary AGENTS.md already
+     * `(… on)` / `(… off)` parenthetical — the vocabulary the reference
      * uses, and what lets a cell keep saying something useful in prose
      * ("unset (allowlist on)") instead of being tabled away as uncheckable.
      * Anything else -> undefined, which the caller treats as a failure.
@@ -955,9 +944,9 @@ describe('parseBoolEnv consumers are registered as boolLooseStr (#5155)', () => 
       return row?.[2]?.trim();
     }
 
-    /** The "(default off|ON)" phrase in the AGENTS.md row for `name`, if present. */
-    function agentsDefaultPhrase(name: string): boolean | undefined {
-      const row = new RegExp(`^\\|\\s*\`${name}\`\\s*\\|(.*)\\|\\s*$`, 'm').exec(AGENTS_MD);
+    /** The "(default off|ON)" phrase in the reference row for `name`, if present. */
+    function referenceDefaultPhrase(name: string): boolean | undefined {
+      const row = new RegExp(`^\\|\\s*\`${name}\`\\s*\\|(.*)\\|\\s*$`, 'm').exec(AGENT_REFERENCE);
       if (row?.[1] === undefined) return undefined;
       const phrase = /\(default\s+(on|off)\)/i.exec(row[1]);
       if (phrase?.[1] === undefined) return undefined;
@@ -965,6 +954,13 @@ describe('parseBoolEnv consumers are registered as boolLooseStr (#5155)', () => 
     }
 
     const FALLBACKS = [...TREE.fallbacks].sort(([a], [b]) => a.localeCompare(b));
+
+    it('measures documented defaults in the moved reference table', () => {
+      const measured = FALLBACKS.filter(([name]) => referenceDefaultPhrase(name) !== undefined);
+      expect(measured.map(([name]) => name)).toEqual(
+        expect.arrayContaining(['NEXUS_REPO_PREFERRED', 'NEXUS_LLM_CLASSIFICATION'])
+      );
+    });
 
     it('finds the parseBoolEnv fallbacks at all', () => {
       // Guards the whole describe against passing vacuously: if the scanner
@@ -1023,12 +1019,12 @@ describe('parseBoolEnv consumers are registered as boolLooseStr (#5155)', () => 
       ).toBe(fallback);
     });
 
-    it.each(FALLBACKS)('AGENTS.md documents %s as %s', (name, fallback) => {
-      const documented = agentsDefaultPhrase(name);
+    it.each(FALLBACKS)('AGENT_REFERENCE.md documents %s as %s', (name, fallback) => {
+      const documented = referenceDefaultPhrase(name);
       if (documented === undefined) return; // not in the most-used table, or no phrase
       expect(
         documented,
-        `${name}: AGENTS.md says "(default ${documented ? 'on' : 'off'})", code falls back to ${String(fallback)}`
+        `${name}: AGENT_REFERENCE.md says "(default ${documented ? 'on' : 'off'})", code falls back to ${String(fallback)}`
       ).toBe(fallback);
     });
   });
