@@ -10,6 +10,7 @@
  */
 
 import { sleepUnlessAborted } from '../adapters/retry.js';
+import { throwIfAborted } from '../adapters/abort-utils.js';
 import { createLogger, getTimeProvider, type ExecutionAccessMode } from '../core/index.js';
 import type { CommandWrapper } from '../cli-adapters/exec-file-tree.js';
 import type { GeneratedMcpConfig } from '../cli-adapters/child-mcp-config.js';
@@ -495,8 +496,7 @@ async function dispatchWithRateLimitRetry(
 ): Promise<ExpertBridgeResult> {
   const maxAttempts = 3;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    if (signal?.aborted === true)
-      throw new Error('Execution aborted before it started', { cause: signal.reason });
+    throwIfAborted(signal, 'Execution aborted before it started');
     const result =
       signal === undefined
         ? await router.executeTask(task)
