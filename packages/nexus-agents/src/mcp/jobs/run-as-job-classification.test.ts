@@ -7,9 +7,10 @@
  * a claim that it does not. Either is fine; what is not fine is a runner whose
  * arity nobody chose — "not cancellable" and "not got to yet" read the same in
  * the job record. So each site must carry a `#5393` note within the six lines
- * above its `run` property, saying `arity 3` — or `arity 4` once it also takes
- * the #6162 `progress` heartbeat — (and the closure must then actually take
- * that many parameters) or `deliberately arity-N` with the reason.
+ * above its `run` property documenting the actual parameter count. Arity 3
+ * takes the signal, arity 4 adds the #6162 heartbeat, and arity 5 also takes
+ * the job deadline. A non-cancellable runner says `deliberately arity-N`
+ * with the reason.
  *
  * Source-scanning by design: the classification is a comment, and nothing else
  * can see a comment.
@@ -24,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 
 const TOOLS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'tools');
 const NOTE_WINDOW = 6;
+const THREADED_ARITY = /\barity ([3-5])\b/;
 
 interface Site {
   readonly file: string;
@@ -54,7 +56,7 @@ const ADOPTERS = [
   'execute-spec-tool.ts',
   'orchestrate.ts',
   'pipeline-tool.ts',
-  'pr-review-tool.ts',
+  'pr-review-async.ts',
   'run-graph-workflow.ts',
   'run-tool.ts',
   'run-workflow.ts',
@@ -74,15 +76,15 @@ describe('every runAsJob call site classifies its cancel-signal arity (#5393)', 
     '%s carries a #5393 note that matches its runner arity',
     (_label, site) => {
       expect(site.note, `no #5393 note above: ${site.runLine}`).toContain('#5393');
-      const threaded = /arity [34]/.test(site.note);
+      const declared = THREADED_ARITY.exec(site.note)?.[1];
+      const threaded = declared !== undefined;
       const deliberate = /deliberately arity-[0-2]/.test(site.note);
       expect(threaded !== deliberate, `note must say one of the two: ${site.note}`).toBe(true);
-      if (threaded) {
-        const declared = /arity 4/.test(site.note) ? 4 : 3;
-        const params = [/\w+/, /\w+/, /\w+/, /\w+/].slice(0, declared).map((p) => p.source);
+      if (declared !== undefined) {
+        const params = Array.from({ length: Number(declared) }, () => /\w+/.source);
         expect(
           site.runLine,
-          `an "arity ${String(declared)}" note on a runner that does not take ${String(declared)}`
+          `an "arity ${declared}" note on a runner that does not take ${declared}`
         ).toMatch(new RegExp(`^run:\\s*\\(\\s*${params.join('\\s*,\\s*')}\\s*\\)`));
       } else {
         expect(site.runLine, 'a "deliberately arity" note on a 3-parameter runner').not.toMatch(
@@ -93,7 +95,7 @@ describe('every runAsJob call site classifies its cancel-signal arity (#5393)', 
   );
 
   it('every adopter takes the signal — #6305 threaded the last two', () => {
-    const threaded = sites.filter((s) => /arity [34]/.test(s.note)).map((s) => s.file);
+    const threaded = sites.filter((s) => THREADED_ARITY.test(s.note)).map((s) => s.file);
     // #6305: `orchestrate` gates its worker-dispatch and orchestration stages;
     // `run` hands the signal to each wired strategy executor's engine. A new
     // adopter that cannot be cancelled says `deliberately arity-N`, which fails
