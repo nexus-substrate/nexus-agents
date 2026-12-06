@@ -27,7 +27,11 @@ import {
   type IModelAdapter,
 } from '../../core/index.js';
 import { wrapToolWithTimeout, toSdkCallback, getToolTimeout } from '../middleware/tool-wrapper.js';
-import { MCP_TIMEOUTS, PR_REVIEW_ASYNC_HINT } from '../../config/timeouts.js';
+import {
+  MCP_TIMEOUTS,
+  PR_REVIEW_ASYNC_HINT,
+  getSafeInnerTimeoutMs,
+} from '../../config/timeouts.js';
 import { abortSignalStorage } from '../mcp-notifier.js';
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
 import { computeReviewedDiffHash } from '../../audit/reviewed-diff-hash.js';
@@ -576,11 +580,10 @@ function makePrReviewHandler(timeoutMs: number, gatewayAdapters?: readonly IMode
           logger: ctx.logger,
         });
       }
-      const bufferMs = Math.min(MCP_TIMEOUTS.perToolSafetyBufferMs, Math.ceil(timeoutMs / 2));
       return await executePrReviewBody(input, ctx.logger, {
         ...opts,
         signal: abortSignalStorage.getStore(),
-        requestDeadlineAtMs: start + timeoutMs - bufferMs,
+        requestDeadlineAtMs: start + getSafeInnerTimeoutMs(timeoutMs, timeoutMs),
       });
     } catch (error) {
       // #3731 discoverability: a sync run that times out (or otherwise fails)
