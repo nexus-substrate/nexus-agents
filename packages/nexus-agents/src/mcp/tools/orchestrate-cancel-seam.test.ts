@@ -52,6 +52,8 @@ let memoryPark: Park | undefined;
 let dispatchPark: Park | undefined;
 let executorPark: Park | undefined;
 let rejectExecutor = false;
+let reflectionPark: Park | undefined;
+let reflectionSignal: AbortSignal | undefined;
 
 vi.mock('../../context/context-retriever.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../context/context-retriever.js')>();
@@ -90,7 +92,16 @@ vi.mock('./orchestrate-dispatch.js', async (importOriginal) => ({
 
 // The reflection call spends a model call on the dummy adapter; keep it inert.
 vi.mock('./orchestrate-reflection.js', () => ({
-  generateReflection: () => Promise.resolve(undefined),
+  generateReflection: async (
+    _task: string,
+    _results: unknown,
+    _adapter: unknown,
+    signal: AbortSignal
+  ): Promise<undefined> => {
+    reflectionSignal = signal;
+    await reflectionPark?.wait();
+    return undefined;
+  },
 }));
 
 import {
@@ -208,6 +219,8 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
     dispatchPark = undefined;
     executorPark = undefined;
     rejectExecutor = false;
+    reflectionPark = undefined;
+    reflectionSignal = undefined;
   });
 
   afterEach(() => {
@@ -330,6 +343,21 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
       }
     }
   );
+
+  it('completes the primary orchestration while optional reflection is still pending', async () => {
+    reflectionPark = makePark();
+    try {
+      const { orchestrate } = handlers();
+      const jobId = await startJob(orchestrate);
+      await reflectionPark.started;
+      await settle();
+      expect(stageCalls).toEqual(['memory', 'dispatch', 'orchestrator']);
+      expect(readJobResult(jobId)?.status).toBe('complete');
+      expect(reflectionSignal?.aborted).toBe(true);
+    } finally {
+      reflectionPark.release();
+    }
+  });
 
   it('runs every stage when nothing cancels — the empty case', async () => {
     const { orchestrate } = handlers();
