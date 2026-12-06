@@ -160,17 +160,20 @@ describe('ModelToCliAdapter (#3422)', () => {
     const complete = vi.fn().mockResolvedValue(ok(COMPLETION));
     const adapter = createModelToCliAdapter(makeModelAdapter({ complete }), { name: 'codex' });
 
+    const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValue(125);
     await adapter.execute(
       { content: 'hi', systemPrompt: 'be terse', maxTokens: 256 },
       { timeoutMs: 9000 }
     );
 
+    clock.mockRestore();
     const req = complete.mock.calls[0]?.[0];
     expect(req).toMatchObject({
       messages: [{ role: 'user', content: 'hi' }],
       systemPrompt: 'be terse',
       maxTokens: 256,
-      timeoutMs: 9000,
+      timeoutMs: 8975,
+      signal: expect.any(AbortSignal),
     });
   });
 
