@@ -107,6 +107,7 @@ import { readJobResultFromTaskState } from '../jobs/task-state-source.js';
 import { readJobResult, writeJobPending } from '../jobs/job-result-store.js';
 import { _resetForTests as resetJobConcurrency, getInFlight } from '../jobs/job-concurrency.js';
 import { resetNexusDataDirCache } from '../../config/nexus-data-dir.js';
+import { SecurityConfigSchema } from '../../config/schemas-security.js';
 import type { IModelAdapter } from '../../core/index.js';
 import type { IOrchestrator } from '../../core/types/orchestrator.js';
 
@@ -226,7 +227,7 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
       const orchestrate = captureHandler((server) => {
         registerOrchestrateTool(server, {
           ...orchestrateDeps(),
-          security: {
+          security: SecurityConfigSchema.parse({
             timeout: {
               defaultTimeoutMs: 30_000,
               maxTimeoutMs: 300_000,
@@ -234,7 +235,7 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
               uriValidation: true,
               perToolTimeout: { orchestrate: 2_000 },
             },
-          },
+          }),
         });
       });
       const result = orchestrate({ task: COMPLEX_TASK });
