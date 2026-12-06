@@ -1680,6 +1680,8 @@ InterfaceDeclaration CliRetryLoopConfig
   readonly logger: ILogger
   readonly maxDelayMs: number
   readonly maxRetries: number
+  readonly remainingMs?: (() => number) | undefined
+  readonly signal?: AbortSignal | undefined
 InterfaceDeclaration CliRetryResult
   readonly response: CliResponse
   readonly retryCount: number
