@@ -16,9 +16,9 @@
  */
 
 import { readRequestDeadline } from '../middleware/request-deadline.js';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { asyncDispatchInputDefaultSync } from './async-dispatch-input.js';
-import { randomUUID } from 'node:crypto';
 import type { McpServer } from '../sdk-types.js';
 import {
   createLogger,
@@ -47,8 +47,8 @@ import { getToolAnnotations } from '../tool-annotations.js';
 import { recordDecisionCost } from './decision-cost-recording.js';
 import type { DecisionCostSummary } from '../../observability/decision-cost.js';
 // #3731 / epic #2631: async-mode dispatch via the shared `runAsJob` helper.
-import { runAsJob } from '../jobs/run-as-job.js';
-import { attachPartialsOnCancel, throwIfVoteCancelled } from './consensus-vote-cancelled.js';
+import { dispatchPrReview } from './pr-review-async.js';
+import { throwIfVoteCancelled } from './consensus-vote-cancelled.js';
 import { persistReviewRecord, type ReviewSanitizationInput } from './pr-review-record-producer.js';
 import { sanitizationViewOf } from './pr-review-sanitization-view.js';
 // prettier-ignore
@@ -221,6 +221,14 @@ export const PrReviewInputSchema = z.object({
    * result.
    */
   ...asyncDispatchInputDefaultSync(),
+  idempotencyKey: z
+    .string()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe(
+      'Replay-safe key for async review submission. Reuse the same key and inputs after a lost acknowledgement.'
+    ),
 });
 
 export type PrReviewInput = z.infer<typeof PrReviewInputSchema>;
@@ -523,31 +531,6 @@ function collectReviewVotes(
   });
 }
 
-function dispatchPrReview(
-  input: PrReviewInput,
-  logger: ILogger,
-  opts: { gatewayAdapters?: readonly IModelAdapter[]; sanitization: ReviewSanitizationInput }
-): ToolResult {
-  return runAsJob<PrReviewInput, ToolResult>({
-    toolName: 'pr_review',
-    input,
-    freshJobId: () => `pr-${randomUUID()}`,
-    run: (jobId, _input, signal, onVoteCollected, jobDeadlineAtMs) =>
-      attachPartialsOnCancel(
-        jobId,
-        'pr_review',
-        executePrReviewBody(input, logger, {
-          ...opts,
-          jobId,
-          signal,
-          onVoteCollected,
-          jobDeadlineAtMs,
-        })
-      ),
-    logger,
-  });
-}
-
 /**
  * Build the pr_review handler, capturing the in-process gateway adapters (#4040)
  * so the review panel routes through the gateway instead of a CLI subprocess
@@ -583,11 +566,11 @@ function makePrReviewHandler(timeoutMs: number, gatewayAdapters?: readonly IMode
         ...(gatewayAdapters !== undefined && { gatewayAdapters }),
         sanitization: sanitizationViewOf(ctx),
       };
-      // #3731: async dispatch — the 5-voter live fan-out can exceed the MCP
-      // request timeout. pr_review has no sessionId, so a fresh `pr-<uuid>` jobId
-      // is always minted (no idempotency surface). Returns a pending envelope.
+      // Async review can outlive the submitting request.
       if (input.dispatch === 'async') {
-        return dispatchPrReview(input, ctx.logger, opts);
+        return dispatchPrReview(input, ctx.logger, opts.sanitization, (jobOptions) =>
+          executePrReviewBody(input, ctx.logger, { ...opts, ...jobOptions })
+        );
       }
       return await executePrReviewBody(input, ctx.logger, {
         ...opts,

@@ -7,7 +7,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { resolveIdempotency, registerIdempotentJob, computeInputsHash } from './job-idempotency.js';
+import {
+  claimIdempotentJob,
+  resolveIdempotency,
+  registerIdempotentJob,
+  computeInputsHash,
+} from './job-idempotency.js';
 import { resetNexusDataDirCache } from '../../config/nexus-data-dir.js';
 
 describe('job-idempotency', () => {
@@ -25,6 +30,21 @@ describe('job-idempotency', () => {
     else process.env['NEXUS_DATA_DIR'] = originalDataDir;
     resetNexusDataDirCache();
     rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('claims a shared key once and leaves a complete winner entry', () => {
+    const params = {
+      tool: 'pr_review',
+      idempotencyKey: 'same',
+      inputs: { diff: 'a' },
+      jobId: 'winner',
+    };
+    expect(claimIdempotentJob(params)).toBe(true);
+    expect(claimIdempotentJob({ ...params, jobId: 'loser' })).toBe(false);
+    expect(resolveIdempotency(params.tool, params.idempotencyKey, params.inputs)).toMatchObject({
+      kind: 'replay',
+      jobId: 'winner',
+    });
   });
 
   describe('computeInputsHash', () => {

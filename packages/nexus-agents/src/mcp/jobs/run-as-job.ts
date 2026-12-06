@@ -43,7 +43,11 @@ import { extractFailureDetail } from './job-failure-detail.js';
 export { extractFailureDetail } from './job-failure-detail.js';
 import { registerJobAbort, unregisterJobAbort } from './job-abort-registry.js';
 import { bridgePipelineEventsToHeartbeat } from './job-heartbeat-bridge.js';
-import { registerIdempotentJob, shortCircuitOrFreshJobId } from './job-idempotency.js';
+import {
+  claimIdempotentJob,
+  rollbackIdempotentJobClaim,
+  shortCircuitOrFreshJobId,
+} from './job-idempotency.js';
 import { release, suggestRetryAfterMs, tryAcquire } from './job-concurrency.js';
 import { MCP_TIMEOUTS, getSafeInnerTimeoutMs, resolveClassGuardMs } from '../../config/timeouts.js';
 import { withAsyncTaskStateDispatch } from '../../context/structured-task-state.js';
@@ -484,15 +488,16 @@ export function detectFailureShapedResult(result: unknown): FailureShape | null 
 export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>): E {
   const env = params.toEnvelope ?? (DEFAULT_JOB_ENVELOPES as unknown as JobEnvelopeBuilders<E>);
 
-  // Step 1: idempotency resolves BEFORE the slot acquire.
-  const idempotency = shortCircuitOrFreshJobId<E>({
+  const idempotencyArgs = {
     tool: params.toolName,
     idempotencyKey: params.idempotencyKey,
     inputs: params.input,
     freshJobId: params.freshJobId,
     replayEnvelope: env.replay,
     collisionEnvelope: env.collision,
-  });
+  };
+  // Step 1: replay and collision checks happen before acquiring a slot.
+  const idempotency = shortCircuitOrFreshJobId(idempotencyArgs);
   if (idempotency.kind === 'shortCircuit') return idempotency.value;
 
   // Step 2: per-tool concurrency cap. Over-cap returns busy synchronously.
@@ -501,22 +506,35 @@ export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>):
   }
 
   const jobId = idempotency.jobId;
-  // Step 3: retention sweep, then pending record + idempotency index entry.
-  // #6224: the store had no reaper (#4976 gap 2), so every dispatch left a
-  // record forever. Bounded to one sweep per process per hour inside the
-  // store; a failed sweep is logged there and never blocks the dispatch.
-  pruneJobRecordsIfDue(getTimeProvider().now());
-  // #4972: record whether this tool can even receive a cancel. `run.length`
-  // is the callback's declared arity, so >= 3 means it takes the `signal`
-  // parameter. Structural, not behavioural — see `signalAccepted`'s doc.
-  writeJobPending(jobId, params.toolName, params.run.length >= 3, params.producerVersion);
-  if (params.idempotencyKey !== undefined && params.idempotencyKey !== '') {
-    registerIdempotentJob({
-      tool: params.toolName,
-      idempotencyKey: params.idempotencyKey,
-      inputs: params.input,
-      jobId,
-    });
+  // Step 3: claim the key before writing a pending record or starting work.
+  try {
+    const key = params.idempotencyKey;
+    if (key !== undefined && key !== '') {
+      if (
+        !claimIdempotentJob({
+          tool: params.toolName,
+          idempotencyKey: key,
+          inputs: params.input,
+          jobId,
+        })
+      ) {
+        const winner = shortCircuitOrFreshJobId(idempotencyArgs);
+        const response = winner.kind === 'shortCircuit' ? winner.value : env.collision(jobId);
+        release(params.toolName);
+        return response;
+      }
+      try {
+        writePendingJob(jobId, params);
+      } catch (error) {
+        rollbackIdempotentJobClaim(params.toolName, key, jobId);
+        throw error;
+      }
+    } else {
+      writePendingJob(jobId, params);
+    }
+  } catch (error) {
+    release(params.toolName);
+    throw error;
   }
 
   // Step 4: detached background run with terminal recording + slot release.
@@ -524,6 +542,11 @@ export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>):
 
   // Step 5: synchronous pending envelope.
   return env.pending(jobId);
+}
+
+function writePendingJob<I, R, E>(jobId: string, params: RunAsJobParams<I, R, E>): void {
+  pruneJobRecordsIfDue(getTimeProvider().now());
+  writeJobPending(jobId, params.toolName, params.run.length >= 3, params.producerVersion);
 }
 
 /**
