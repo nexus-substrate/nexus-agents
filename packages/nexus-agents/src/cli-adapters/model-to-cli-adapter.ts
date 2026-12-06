@@ -1,3 +1,4 @@
+import type { ICircuitBreaker } from './circuit-breaker-types.js';
 /**
  * Model-to-CLI Adapter Bridge (#3422)
  *
@@ -12,6 +13,8 @@
  * @module cli-adapters/model-to-cli-adapter
  */
 
+import { MCP_TIMEOUTS } from '../config/timeouts.js';
+import { createCallerAbortCliError, createCallerInputCliError } from './cli-error-helpers.js';
 import type { AuthProbeResult } from '../cli/cli-auth-probe.js';
 import type { LevelOutcome } from '../cli/cli-readiness.js';
 import { adapterReadiness, servesListedModel } from './cli-admission.js';
@@ -91,6 +94,10 @@ const API_TRANSPORT: CliTransport = 'subprocess';
 /**
  * Bridge adapter that wraps `IModelAdapter` to implement `ICliAdapter`.
  */
+function isValidApiDuration(durationMs: number): boolean {
+  return Number.isFinite(durationMs) && durationMs > 0 && durationMs <= MCP_TIMEOUTS.maxMs;
+}
+
 export class ModelToCliAdapter implements ICliAdapter {
   readonly name: RoutingArmId;
   readonly transport: CliTransport = API_TRANSPORT;
@@ -249,6 +256,7 @@ export class ModelToCliAdapter implements ICliAdapter {
   }
 
   async execute(task: CliTask, options?: ExecutionOptions): Promise<Result<CliResponse, CliError>> {
+    const startedAt = performance.now();
     const gatewayArm = this.gatewayArmField().gatewayArm;
     // Only the gateway SLOT view needs a recorder here. Other model bridges
     // keep their existing recording ownership (no cross-arm aliases).
@@ -259,7 +267,16 @@ export class ModelToCliAdapter implements ICliAdapter {
             .getDefaultCliCircuitBreakerRegistry()
             .getArmBreaker(breakerKeys.forArm({ name: this.name, gatewayArm }))
         : undefined;
-    const result = await this.modelAdapter.complete(this.toCompletionRequest(task, options));
+    const result = await this.completeWithinBudget(task, options, startedAt);
+    return this.recordCompletion(task, result, breaker);
+  }
+
+  private recordCompletion(
+    task: CliTask,
+    result: Result<CompletionResponse, ModelError | CliError>,
+    breaker: ICircuitBreaker | undefined
+  ): Result<CliResponse, CliError> {
+    if (!result.ok && 'cli' in result.error) return err(result.error);
     if (!result.ok) {
       const cliError = this.toCliError(result.error);
       const category = mapModelErrorToCategory(result.error);
@@ -285,6 +302,51 @@ export class ModelToCliAdapter implements ICliAdapter {
     // uses it both to count the window and to retire a stale assertion.
     this.capacityTracker.recordUsage(response.usage);
     return ok(response);
+  }
+
+  private async completeWithinBudget(
+    task: CliTask,
+    options: ExecutionOptions | undefined,
+    startedAt: number
+  ): Promise<Result<CompletionResponse, ModelError | CliError>> {
+    const budget = this.completionBudget(task, options, startedAt);
+    if (!budget.ok) return err(budget.error);
+    const signal = budget.value?.signal;
+    const result = await this.modelAdapter.complete(this.toCompletionRequest(task, budget.value));
+    return signal?.aborted === true && result.ok
+      ? err(
+          createCallerAbortCliError(
+            signal.reason as unknown,
+            'API execution ended after cancellation',
+            this.name
+          )
+        )
+      : result;
+  }
+
+  private completionBudget(
+    task: CliTask,
+    options: ExecutionOptions | undefined,
+    startedAt: number
+  ): Result<ExecutionOptions | undefined, CliError> {
+    const requestedMs = options?.timeoutMs ?? task.timeoutMs;
+    const caller = options?.signal;
+    if (caller?.aborted === true) {
+      return err(
+        createCallerAbortCliError(caller.reason as unknown, 'Aborted by caller signal', this.name)
+      );
+    }
+    if (requestedMs === undefined) return ok(options);
+    if (!isValidApiDuration(requestedMs)) {
+      return err(createCallerInputCliError('Invalid API execution duration', this.name));
+    }
+    const timeoutMs = Math.floor(requestedMs - (performance.now() - startedAt));
+    const timeoutReason = new DOMException('API execution deadline exceeded', 'TimeoutError');
+    if (timeoutMs <= 0)
+      return err(createCallerAbortCliError(timeoutReason, timeoutReason.message, this.name));
+    const deadline = AbortSignal.timeout(timeoutMs);
+    const signal = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
+    return ok({ ...options, timeoutMs, signal });
   }
 
   /** Configuration validation is not authentication; this arm has no local auth probe. */
