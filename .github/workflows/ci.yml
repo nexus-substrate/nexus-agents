@@ -156,6 +156,9 @@ jobs:
 
       - name: Run lint
         run: pnpm lint
+        env:
+          # The typed ESLint workspace exceeded the default Node heap on #7780.
+          NODE_OPTIONS: --max-old-space-size=6144
 
       # #4483: `pnpm lint` is `turbo lint`, which only reaches each workspace's
       # own `eslint src/`. The repo-root `scripts/` tree — governance
