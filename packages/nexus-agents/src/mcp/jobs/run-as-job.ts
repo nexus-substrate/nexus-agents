@@ -307,7 +307,7 @@ export function defaultBusyEnvelope(retryAfterMs: number, toolName: string): Too
     JSON.stringify({
       status: 'busy',
       retryAfterMs,
-      note: `Async-mode concurrency cap reached for ${toolName}. Retry later or use dispatch: "sync".`,
+      note: `Async submission is busy for ${toolName}. Retry the same request later.`,
     })
   );
 }
@@ -488,12 +488,16 @@ export function detectFailureShapedResult(result: unknown): FailureShape | null 
 export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>): E {
   const env = params.toEnvelope ?? (DEFAULT_JOB_ENVELOPES as unknown as JobEnvelopeBuilders<E>);
 
+  pruneJobRecordsIfDue(getTimeProvider().now());
   const idempotencyArgs = {
     tool: params.toolName,
     idempotencyKey: params.idempotencyKey,
     inputs: params.input,
     freshJobId: params.freshJobId,
-    replayEnvelope: env.replay,
+    replayEnvelope: (jobId: string): E =>
+      readJobResult(jobId) === null
+        ? env.busy(suggestRetryAfterMs(params.toolName), params.toolName)
+        : env.replay(jobId),
     collisionEnvelope: env.collision,
   };
   // Step 1: replay and collision checks happen before acquiring a slot.
@@ -523,15 +527,8 @@ export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>):
         release(params.toolName);
         return response;
       }
-      try {
-        writePendingJob(jobId, params);
-      } catch (error) {
-        rollbackIdempotentJobClaim(params.toolName, key, jobId);
-        throw error;
-      }
-    } else {
-      writePendingJob(jobId, params);
     }
+    writePendingJob(jobId, params);
   } catch (error) {
     release(params.toolName);
     throw error;
@@ -545,8 +542,13 @@ export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>):
 }
 
 function writePendingJob<I, R, E>(jobId: string, params: RunAsJobParams<I, R, E>): void {
-  pruneJobRecordsIfDue(getTimeProvider().now());
-  writeJobPending(jobId, params.toolName, params.run.length >= 3, params.producerVersion);
+  try {
+    writeJobPending(jobId, params.toolName, params.run.length >= 3, params.producerVersion);
+  } catch (error) {
+    const key = params.idempotencyKey;
+    if (key !== undefined && key !== '') rollbackIdempotentJobClaim(params.toolName, key, jobId);
+    throw error;
+  }
 }
 
 /**
