@@ -68,6 +68,8 @@ export function resolvePanelDeadline(
     readonly interDelayMs: number;
     /** Omitted ⇒ `request`, the pre-#7764 clamp. */
     readonly runsAs?: PanelRunsAs | undefined;
+    /** Effective request deadline, with time reserved for serializing the result. */
+    readonly requestDeadlineAtMs?: number | undefined;
   },
   logger: ILogger
 ): { overallDeadlineMs: number; deadlineAtMs: number } {
@@ -79,10 +81,14 @@ export function resolvePanelDeadline(
     roleCount,
     interDelayMs
   );
-  const overallDeadlineMs =
+  const now = Date.now();
+  const deadlineAtMs =
     runsAs === 'async-job'
-      ? getAsyncJobSafeDeadlineMs(computedDeadlineMs)
-      : getMcpSafeDeadlineMs(computedDeadlineMs, 'consensus_vote');
+      ? now + getAsyncJobSafeDeadlineMs(computedDeadlineMs)
+      : budget.requestDeadlineAtMs === undefined
+        ? now + getMcpSafeDeadlineMs(computedDeadlineMs, 'consensus_vote')
+        : Math.min(now + computedDeadlineMs, budget.requestDeadlineAtMs);
+  const overallDeadlineMs = Math.max(0, deadlineAtMs - now);
   if (overallDeadlineMs < computedDeadlineMs) {
     logger.debug('Consensus deadline clamped below the guard bounding the run', {
       runsAs,
@@ -90,7 +96,7 @@ export function resolvePanelDeadline(
       overallDeadlineMs,
     });
   }
-  return { overallDeadlineMs, deadlineAtMs: Date.now() + overallDeadlineMs };
+  return { overallDeadlineMs, deadlineAtMs };
 }
 
 export interface VoteOptions extends Pick<

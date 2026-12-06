@@ -465,6 +465,10 @@ function generatePerToolView(): Record<string, number> {
   return out;
 }
 
+/** Recovery hint shared by the PR-review handler and its outer guard. */
+export const PR_REVIEW_ASYNC_HINT =
+  "Retry with `dispatch: 'async'` to get a jobId immediately, then poll get_job_result({ jobId }).";
+
 /**
  * MCP tool handler timeouts.
  * Used by the tool middleware wrapper (CVE-2026-0621 mitigation).
@@ -511,6 +515,7 @@ export const MCP_TIMEOUTS = {
    * no hint appended.
    */
   perToolTimeoutHint: {
+    pr_review: PR_REVIEW_ASYNC_HINT,
     run_dev_pipeline:
       "Retry with `dispatch: 'async'` to get a jobId immediately, then poll get_job_result({ jobId }).",
   } as Readonly<Record<string, string>>,

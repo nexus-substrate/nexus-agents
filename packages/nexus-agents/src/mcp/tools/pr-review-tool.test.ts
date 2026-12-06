@@ -38,7 +38,7 @@ import {
   type PrReviewVote,
 } from './pr-review-tool.js';
 import { applyPartialCoverageGate, type PrReviewCoverage } from './pr-review-diff-budget.js';
-import { summarizeReviews } from './pr-review-result-mapping.js';
+import { summarizeReviews, toPrReviewVote } from './pr-review-result-mapping.js';
 import { ERROR_ENVELOPE_META_KEY } from '../error-envelope.js';
 import { persistReviewRecord } from './pr-review-record-producer.js';
 import { DecisionCostStore } from '../../observability/decision-cost-store.js';
@@ -106,6 +106,21 @@ describe('pr_review tool', () => {
 
     it('should map abstain to abstain', () => {
       expect(mapVoteDecisionToPrDecision('abstain')).toBe('abstain');
+    });
+  });
+
+  it('exposes provider-reported model identity separately from the configured model', () => {
+    const vote = {
+      role: 'architect',
+      source: 'llm',
+      vote: { decision: 'approve', confidence: 0.9, reasoning: 'The diff is correct.' },
+      processingTimeMs: 42,
+      model: 'configured-alias',
+    } as const;
+    expect(toPrReviewVote(vote)).not.toHaveProperty('servedModel');
+    expect(toPrReviewVote({ ...vote, servedModel: 'reported-model' })).toMatchObject({
+      model: 'configured-alias',
+      servedModel: 'reported-model',
     });
   });
 

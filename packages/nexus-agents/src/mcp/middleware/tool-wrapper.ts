@@ -203,11 +203,16 @@ export function wrapToolWithTimeout(
   handler: ContextAwareToolHandler | ToolHandler,
   options?: {
     timeoutMs?: number;
+    /** Signal the handler when the server's timeout wins. */
+    abortOnTimeout?: boolean;
     logger?: ILogger;
   }
 ): ToolHandler {
   return withMiddleware(toolName, handler, {
-    timeout: getTimeoutConfig(undefined, options?.timeoutMs),
+    timeout: {
+      ...getTimeoutConfig(undefined, options?.timeoutMs),
+      abortOnTimeout: options?.abortOnTimeout,
+    },
     logger: options?.logger,
   });
 }

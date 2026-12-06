@@ -27,6 +27,8 @@ import {
   type IModelAdapter,
 } from '../../core/index.js';
 import { wrapToolWithTimeout, toSdkCallback, getToolTimeout } from '../middleware/tool-wrapper.js';
+import { MCP_TIMEOUTS, PR_REVIEW_ASYNC_HINT } from '../../config/timeouts.js';
+import { abortSignalStorage } from '../mcp-notifier.js';
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
 import { computeReviewedDiffHash } from '../../audit/reviewed-diff-hash.js';
 import {
@@ -38,11 +40,7 @@ import {
 import type { AgentVoteResult, VoterRole } from '../../cli/vote-types.js';
 import { isAbsentSeat } from '../../cli/voter-unverifiable.js';
 import { collectRealVotes } from '../../cli/voter-agents.js';
-import {
-  resolveAndLogVoterProject,
-  VoterProjectInputSchema,
-  type ResolvedVoterProject,
-} from '../../cli/voter-project.js';
+import { resolveAndLogVoterProject, VoterProjectInputSchema } from '../../cli/voter-project.js';
 import { checkSimulationAllowed, simulationDeniedResult } from './simulation-guard.js';
 import { getToolAnnotations } from '../tool-annotations.js';
 import { recordDecisionCost } from './decision-cost-recording.js';
@@ -50,18 +48,12 @@ import type { DecisionCostSummary } from '../../observability/decision-cost.js';
 // #3731 / epic #2631: async-mode dispatch via the shared `runAsJob` helper.
 import { runAsJob } from '../jobs/run-as-job.js';
 import { attachPartialsOnCancel, throwIfVoteCancelled } from './consensus-vote-cancelled.js';
-import type { Finding } from './pr-review-findings.js';
-import {
-  persistReviewRecord,
-  type PrReviewRecordOutcome,
-  type ReviewSanitizationInput,
-} from './pr-review-record-producer.js';
+import { persistReviewRecord, type ReviewSanitizationInput } from './pr-review-record-producer.js';
 import { sanitizationViewOf } from './pr-review-sanitization-view.js';
 // prettier-ignore
 import {
   applyPartialCoverageGate,
   looksLikeUnifiedDiff,
-  type PrReviewBindingCoverage,
   type PrReviewCoverage,
 } from './pr-review-diff-budget.js';
 // #6003: what the panel reads is decided against the voters' context windows.
@@ -69,6 +61,10 @@ import { preparePanelForReview } from './pr-review-panel-budget.js';
 // #4278: split out of this file to stay under the max-lines budget (no behavior change).
 import {
   toPrReviewVote,
+  type PrReviewAggregate,
+  type PrReviewDecision,
+  type PrReviewResponse,
+  type PrReviewVote,
   summarizeReviews,
   aggregateBlockingFindings,
   absoluteQuorumApprove,
@@ -76,6 +72,12 @@ import {
   aggregatePanelVerdict,
 } from './pr-review-result-mapping.js';
 
+export type {
+  PrReviewAggregate,
+  PrReviewDecision,
+  PrReviewResponse,
+  PrReviewVote,
+} from './pr-review-result-mapping.js';
 export type { Finding, VerificationGate, FindingSeverity } from './pr-review-findings.js';
 
 // ============================================================================
@@ -112,16 +114,6 @@ const MAX_TITLE_LENGTH = 500;
 
 /** Hard cap on PR description. */
 export const MAX_DESCRIPTION_LENGTH = 10_000;
-
-/**
- * Discoverability hint (#3731) appended to sync pr_review error/timeout
- * envelopes. The 5-voter panel runs live LLM calls in parallel and can exceed
- * even the interim 900s per-tool cap; async mode is the durable escape hatch.
- */
-const PR_REVIEW_ASYNC_HINT =
-  'A pr_review run fans out to 5 live LLM voters and can exceed the synchronous ' +
-  "MCP request timeout. Retry with `dispatch: 'async'` to get a jobId immediately, " +
-  'then poll get_job_result({ jobId }) for the result.';
 
 // ============================================================================
 // Types
@@ -231,87 +223,6 @@ export const PrReviewInputSchema = z.object({
 });
 
 export type PrReviewInput = z.infer<typeof PrReviewInputSchema>;
-
-export type PrReviewDecision = 'approve' | 'request_changes' | 'abstain';
-
-export interface PrReviewVote {
-  readonly role: VoterRole;
-  readonly decision: PrReviewDecision;
-  readonly confidence: number;
-  /** Free-form reasoning from the voter — full text including the
-   * findings YAML block (which is also parsed into `findings` below). */
-  readonly reasoning: string;
-  /** Structured findings parsed from the voter's reasoning per #2225 +
-   * #2233 Child 3. Each Finding has a verification gate output and a
-   * derived `verified` boolean. Only verified medium-or-higher findings trigger
-   * the finding tier; all request_changes votes count in the soft tier. */
-  readonly findings: readonly Finding[];
-  /** Derived from the canonical union so a new seat kind (#6094) cannot be dropped here. */
-  readonly source: AgentVoteResult['source'];
-  readonly cli?: string | undefined;
-  readonly processingTimeMs: number;
-  readonly errorMessage?: string;
-}
-
-/** Aggregate decision shape (#2250 Child 7). When `summary` is
- * `request_changes`, `verified` distinguishes high-confidence
- * blockers (two distinct roles corroborate verified medium-or-higher findings at the same
- * file within ±3 lines) from unconfirmed findings and majority-dissent blocks.
- * Reviewers should apply the verification gate themselves on
- * unverified soft blocks. */
-export interface PrReviewAggregate {
-  readonly decision: PrReviewDecision;
-  readonly verified: boolean;
-  /** Explains sub-floor findings, unconfirmed findings or panel shortfalls.
-   * Under `absolute_quorum` (#4132), a degraded approval is represented by
-   * `abstain` + `verified:false` + `reason` because there is no `no_quorum` state.
-   * Absent when the verdict needs no such explanation. */
-  readonly reason?: string;
-}
-
-export interface PrReviewResponse {
-  /** Discloses sub-floor findings, unconfirmed findings or quorum shortfalls. */
-  readonly reason?: string;
-  readonly summary: PrReviewDecision;
-  /** True when the request_changes / approve outcome was driven by
-   * corroborated verified findings or complete unanimous approval; false for
-   * unconfirmed findings, majority dissent or an incomplete panel. */
-  readonly verified: boolean;
-  readonly approveCount: number;
-  readonly requestChangesCount: number;
-  readonly abstainCount: number;
-  readonly errorCount: number;
-  /** Seats that could not read the diff (#6094). Always present; not inside `abstainCount`. */
-  readonly unverifiableCount: number;
-  readonly reviews: readonly PrReviewVote[];
-  readonly totalDurationMs: number;
-  /**
-   * The project the panel judged and how the name was decided (#6123): the
-   * caller's `project` input, else derived from the server's working
-   * directory, else `nexus-agents`. Always present.
-   */
-  readonly project: ResolvedVoterProject;
-  /**
-   * Per-decision cost rollup (#3855): per-voter / per-model token + USD totals
-   * for this governed review. Rides the existing response — no new MCP tool.
-   * Totals are a floor when `costSummary.unmeasuredVoters > 0` (voters whose
-   * adapter reported no usage are counted as unmeasured, not a measured $0).
-   */
-  readonly costSummary?: DecisionCostSummary;
-  /**
-   * Option-C audit-record persistence outcome (#4031). Present on every
-   * response: `persisted: true` with the record's binding + sequence when an
-   * authentic record was written, otherwise `persisted: false` with the reason.
-   */
-  readonly recordOutcome?: PrReviewRecordOutcome;
-  /**
-   * Large-diff review coverage (#4140, #6003). Present when the panel read a
-   * packed subset (`panelRead: 'partial'`) OR the audit hash binds only a prefix
-   * of the diff (`binding: 'prefix'`); absent when both are full. Byte fields
-   * are UTF-8.
-   */
-  readonly coverage?: PrReviewBindingCoverage;
-}
 
 export interface PrReviewDeps extends BaseMcpToolDeps {
   /**
@@ -514,19 +425,21 @@ async function executePrReviewBody(
      */
     sanitization?: ReviewSanitizationInput;
     /**
-     * `cancel_job`'s signal (#5393). Reaches the vote launcher, which stops
-     * LAUNCHING seats that have not started; a seat already inside its adapter
-     * call settles (its cost is incurred either way). Absent in sync mode.
+     * Request cancellation for sync reviews or job cancellation for async reviews.
+     * Reaches the vote launcher and the review-ledger append guard.
      */
     signal?: AbortSignal | undefined;
+    requestDeadlineAtMs?: number | undefined;
     /** `runAsJob`'s liveness heartbeat (#6162), fired per settled seat. Absent in sync mode. */
     onVoteCollected?: (() => void) | undefined;
   } = {}
 ): Promise<ToolResult> {
   const start = Date.now();
   const { sanitization } = opts;
+  throwIfVoteCancelled(opts.signal, [], PR_REVIEW_ROLES.length);
   // #6003: seats resolved ONCE, budgeted, then handed to the vote below.
   const panel = await preparePanelForReview(input, PR_REVIEW_ROLES, opts, logger);
+  throwIfVoteCancelled(opts.signal, [], PR_REVIEW_ROLES.length);
   // #6123: resolved ONCE per review; every seat's system prompt names it.
   const project = resolveAndLogVoterProject(input.project, logger);
   const voteResults = await collectReviewVotes(input, panel, project.name, logger, opts);
@@ -585,6 +498,7 @@ function collectReviewVotes(
     gatewayAdapters?: readonly IModelAdapter[];
     signal?: AbortSignal | undefined;
     onVoteCollected?: (() => void) | undefined;
+    requestDeadlineAtMs?: number | undefined;
     /** Set only by the async job body (#3731). */
     jobId?: string | undefined;
   }
@@ -601,6 +515,7 @@ function collectReviewVotes(
     onVoteCollected: opts.onVoteCollected,
     // #7764: a job body is bounded by the async-job guard, not the sync request cap.
     runsAs: opts.jobId !== undefined ? 'async-job' : 'request',
+    requestDeadlineAtMs: opts.requestDeadlineAtMs,
   });
 }
 
@@ -609,13 +524,14 @@ function collectReviewVotes(
  * so the review panel routes through the gateway instead of a CLI subprocess
  * when one is configured.
  */
-function makePrReviewHandler(gatewayAdapters?: readonly IModelAdapter[]) {
+function makePrReviewHandler(timeoutMs: number, gatewayAdapters?: readonly IModelAdapter[]) {
   // #5385: the middleware's view carries what it stripped BEFORE dispatch and a
   // hash of the RAW diff; without it the proposal's own count is 0, the record
   // binds bytes no voter saw, and the disclosure is absent from the one path
   // that persists a governance record.
   const adapterOpt = gatewayAdapters !== undefined ? { gatewayAdapters } : {};
   return async function prReviewHandler(args: unknown, ctx: HandlerContext): Promise<ToolResult> {
+    const start = Date.now();
     const parsed = PrReviewInputSchema.safeParse(args);
     if (!parsed.success) {
       return toolStructuredError({
@@ -660,7 +576,12 @@ function makePrReviewHandler(gatewayAdapters?: readonly IModelAdapter[]) {
           logger: ctx.logger,
         });
       }
-      return await executePrReviewBody(input, ctx.logger, opts);
+      const bufferMs = Math.min(MCP_TIMEOUTS.perToolSafetyBufferMs, Math.ceil(timeoutMs / 2));
+      return await executePrReviewBody(input, ctx.logger, {
+        ...opts,
+        signal: abortSignalStorage.getStore(),
+        requestDeadlineAtMs: start + timeoutMs - bufferMs,
+      });
     } catch (error) {
       // #3731 discoverability: a sync run that times out (or otherwise fails)
       // should point the caller at async mode — the durable fix for runs that
@@ -685,7 +606,8 @@ export function registerPrReviewTool(server: McpServer, deps: PrReviewDeps): voi
     'devex, catfish, scope_steward) each emit approve/request_changes/abstain with reasoning ' +
     'and citations. Reuses consensus_vote infra; experimental.';
 
-  const secureHandler = createSecureHandler(makePrReviewHandler(deps.gatewayAdapters), {
+  const timeoutMs = Math.min(getToolTimeout('pr_review', deps.security), MCP_TIMEOUTS.maxMs);
+  const secureHandler = createSecureHandler(makePrReviewHandler(timeoutMs, deps.gatewayAdapters), {
     toolName: 'pr_review',
     // Everything this tool reviews is attacker-controlled. `buildPrompt`
     // interpolates `prDescription` and `prDiff` into the voter prompt a few
@@ -709,8 +631,11 @@ export function registerPrReviewTool(server: McpServer, deps: PrReviewDeps): voi
     logger,
   });
 
-  const timeoutMs = getToolTimeout('pr_review', deps.security);
-  const wrappedHandler = wrapToolWithTimeout('pr_review', secureHandler, { timeoutMs, logger });
+  const wrappedHandler = wrapToolWithTimeout('pr_review', secureHandler, {
+    timeoutMs,
+    abortOnTimeout: true,
+    logger,
+  });
 
   server.registerTool(
     'pr_review',
