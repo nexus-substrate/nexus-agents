@@ -24,6 +24,7 @@ export function dispatchPrReview(
     input: { ...input, sanitization },
     idempotencyKey: input.idempotencyKey,
     freshJobId: () => `pr-${randomUUID()}`,
+    // #5393: arity 5 — signal, per-seat heartbeat, and job deadline.
     run: (jobId, _input, signal, onVoteCollected, jobDeadlineAtMs) =>
       attachPartialsOnCancel(
         jobId,

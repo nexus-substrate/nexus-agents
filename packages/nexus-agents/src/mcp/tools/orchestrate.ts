@@ -1418,7 +1418,7 @@ function dispatchAsyncOrchestrate(params: {
     // taskId, so get_job_result(jobId) resolves directly from the task-state
     // log (orch-<ts>-<rand>) under the Stage-2 reader.
     freshJobId: () => generateTaskId(),
-    // #5393 / #6305: arity 3 — the pipeline checks the signal before the
+    // #5393 / #6305: arity 5 — the pipeline checks the signal before the
     // worker-dispatch and orchestration stages.
     run: (jobId, _input, signal, _progress, deadlineAtMs) =>
       runOrchestratePipelineAsJob(jobId, params, signal, deadlineAtMs),
@@ -1511,7 +1511,7 @@ export async function runOrchestrateInBackground(
     toolName: 'orchestrate',
     input: params.input,
     freshJobId: () => jobId,
-    // #5393 / #6305: arity 3 — same body as the dispatch above.
+    // #5393 / #6305: arity 5 — same body as the dispatch above.
     run: (id, _input, signal, _progress, deadlineAtMs) =>
       runOrchestratePipelineAsJob(id, params, signal, deadlineAtMs),
     logger: params.logger,
