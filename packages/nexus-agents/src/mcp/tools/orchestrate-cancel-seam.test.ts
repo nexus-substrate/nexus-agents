@@ -50,6 +50,8 @@ function makePark(): Park {
 
 let memoryPark: Park | undefined;
 let dispatchPark: Park | undefined;
+let executorPark: Park | undefined;
+let rejectExecutor = false;
 
 vi.mock('../../context/context-retriever.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../context/context-retriever.js')>();
@@ -101,6 +103,7 @@ import { NOOP_NOTIFIER } from '../mcp-notifier.js';
 import { createLogger } from '../../core/index.js';
 import { registerCancelJobTool } from './cancel-job-tool.js';
 import { RateLimiter } from '../middleware/index.js';
+import { readJobResultFromTaskState } from '../jobs/task-state-source.js';
 import { readJobResult, writeJobPending } from '../jobs/job-result-store.js';
 import { _resetForTests as resetJobConcurrency, getInFlight } from '../jobs/job-concurrency.js';
 import { resetNexusDataDirCache } from '../../config/nexus-data-dir.js';
@@ -137,8 +140,10 @@ function countingOrchestrator(): IOrchestrator {
     ...inner,
     getStatus: inner.getStatus.bind(inner),
     cancel: inner.cancel.bind(inner),
-    execute: (definition, inputs, options) => {
+    execute: async (definition, inputs, options) => {
       stageCalls.push('orchestrator');
+      await executorPark?.wait();
+      if (rejectExecutor) throw new Error('late executor failure');
       return inner.execute(definition, inputs, options);
     },
   };
@@ -200,6 +205,8 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
     stageCalls.length = 0;
     memoryPark = undefined;
     dispatchPark = undefined;
+    executorPark = undefined;
+    rejectExecutor = false;
   });
 
   afterEach(() => {
@@ -295,6 +302,33 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
     expect(stageCalls).toEqual(['memory']);
     expect(readJobResult(jobId)?.status).toBe('cancelled');
   });
+
+  it.each([false, true])(
+    'retains async deadline failure when a late executor rejects: %s',
+    async (reject) => {
+      rejectExecutor = reject;
+      vi.stubEnv('NEXUS_TIMEOUT_CLASS_ASYNC_JOB_BODY_MS', '2000');
+      vi.useFakeTimers();
+      executorPark = makePark();
+      try {
+        const { orchestrate } = handlers();
+        const jobId = await startJob(orchestrate);
+        await executorPark.started;
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(readJobResult(jobId)?.status).toBe('failed');
+        expect(readJobResultFromTaskState(jobId)?.status).toBe('failed');
+        executorPark.release();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(readJobResultFromTaskState(jobId)).toMatchObject({
+          status: 'failed',
+          error: expect.stringContaining('orchestration overall deadline exceeded'),
+        });
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+      }
+    }
+  );
 
   it('runs every stage when nothing cancels — the empty case', async () => {
     const { orchestrate } = handlers();

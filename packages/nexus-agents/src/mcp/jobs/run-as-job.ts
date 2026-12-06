@@ -19,6 +19,7 @@
  * @module mcp/jobs/run-as-job
  */
 
+import { abortSignalStorage } from '../mcp-notifier.js';
 import { requestDeadlineStorage } from '../middleware/request-deadline.js';
 import { randomUUID } from 'node:crypto';
 import { VERSION } from '../../version.js';
@@ -603,7 +604,9 @@ export async function runJobInBackground<I, R, E>(
       jobId,
       () =>
         requestDeadlineStorage.exit(() =>
-          params.run(jobId, params.input, controller.signal, guard.progress, deadlineAtMs)
+          abortSignalStorage.run(controller.signal, () =>
+            params.run(jobId, params.input, controller.signal, guard.progress, deadlineAtMs)
+          )
         ),
       dispatchId
     );

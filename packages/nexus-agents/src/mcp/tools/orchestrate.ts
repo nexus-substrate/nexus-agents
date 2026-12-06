@@ -736,6 +736,7 @@ async function executeOrchestration(
       ...(signal !== undefined ? { signal } : {}),
     });
   } catch (error) {
+    throwIfOrchestrateCancelled(signal, 'execution');
     recordTaskStateBlocker(taskId, error instanceof Error ? error.message : String(error), logger);
     // #3091: terminal failure → 'failed' (not the recoverable 'blocked'), so
     // the job-result reader maps it to a terminal `failed` status rather than
