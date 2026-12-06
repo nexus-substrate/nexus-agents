@@ -15,6 +15,7 @@
  * @module mcp/tools/pr-review-tool
  */
 
+import { readRequestDeadline } from '../middleware/request-deadline.js';
 import { z } from 'zod';
 import { asyncDispatchInputDefaultSync } from './async-dispatch-input.js';
 import { randomUUID } from 'node:crypto';
@@ -27,11 +28,7 @@ import {
   type IModelAdapter,
 } from '../../core/index.js';
 import { wrapToolWithTimeout, toSdkCallback, getToolTimeout } from '../middleware/tool-wrapper.js';
-import {
-  MCP_TIMEOUTS,
-  PR_REVIEW_ASYNC_HINT,
-  getSafeInnerTimeoutMs,
-} from '../../config/timeouts.js';
+import { MCP_TIMEOUTS, PR_REVIEW_ASYNC_HINT } from '../../config/timeouts.js';
 import { abortSignalStorage } from '../mcp-notifier.js';
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
 import { computeReviewedDiffHash } from '../../audit/reviewed-diff-hash.js';
@@ -562,7 +559,7 @@ function makePrReviewHandler(timeoutMs: number, gatewayAdapters?: readonly IMode
   // binds bytes no voter saw, and the disclosure is absent from the one path
   // that persists a governance record.
   return async function prReviewHandler(args: unknown, ctx: HandlerContext): Promise<ToolResult> {
-    const requestDeadlineAtMs = Date.now() + getSafeInnerTimeoutMs(timeoutMs, timeoutMs);
+    const requestDeadlineAtMs = readRequestDeadline(timeoutMs);
     const parsed = PrReviewInputSchema.safeParse(args);
     if (!parsed.success) {
       return toolStructuredError({

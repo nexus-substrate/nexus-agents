@@ -212,6 +212,36 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  it('charges preparation against the registered request override', async () => {
+    vi.useFakeTimers();
+    try {
+      memoryPark = makePark();
+      const orchestrate = captureHandler((server) => {
+        registerOrchestrateTool(server, {
+          ...orchestrateDeps(),
+          security: {
+            timeout: {
+              defaultTimeoutMs: 30_000,
+              maxTimeoutMs: 300_000,
+              enableLogging: true,
+              uriValidation: true,
+              perToolTimeout: { orchestrate: 2_000 },
+            },
+          },
+        });
+      });
+      const result = orchestrate({ task: COMPLEX_TASK });
+      await memoryPark.started;
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect((await result).content[0]?.text).toContain('orchestration overall deadline exceeded');
+      memoryPark.release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(stageCalls).toEqual(['memory']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a cancel during the memory read stops before worker dispatch', async () => {
     memoryPark = makePark();
     const { orchestrate, cancel } = handlers();

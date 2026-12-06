@@ -155,6 +155,6 @@ describe('public custom adapter worker eligibility migration', () => {
     expect(body.workerDispatch.errorCount).toBe(0);
     expect(body.workerDispatch.totalModelCalls).toBe(2);
     expect(adapter.complete).toHaveBeenCalledTimes(2);
-    expect(transportQuery).toHaveBeenCalledWith('read-only-analysis', undefined);
+    expect(transportQuery).toHaveBeenCalledWith('read-only-analysis', expect.any(AbortSignal));
   });
 });

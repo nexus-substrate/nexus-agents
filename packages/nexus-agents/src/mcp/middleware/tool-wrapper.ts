@@ -8,6 +8,8 @@
  * (Source: Issue #271, CVE-2026-0621 mitigation)
  */
 
+import { requestDeadlineStorage } from './request-deadline.js';
+import { getSafeInnerTimeoutMs } from '../../config/timeouts.js';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -208,13 +210,20 @@ export function wrapToolWithTimeout(
     logger?: ILogger;
   }
 ): ToolHandler {
-  return withMiddleware(toolName, handler, {
-    timeout: {
-      ...getTimeoutConfig(undefined, options?.timeoutMs),
-      abortOnTimeout: options?.abortOnTimeout,
-    },
+  const timeout = getTimeoutConfig(undefined, options?.timeoutMs);
+  const wrapped = withMiddleware(toolName, handler, {
+    timeout: { ...timeout, abortOnTimeout: options?.abortOnTimeout },
     logger: options?.logger,
   });
+  const guardMs = Math.min(timeout?.defaultTimeoutMs ?? MCP_TIMEOUTS.defaultMs, MCP_TIMEOUTS.maxMs);
+  if (options?.abortOnTimeout !== true || !Number.isFinite(guardMs) || guardMs <= 0) return wrapped;
+  return (args) => {
+    const local = Date.now() + getSafeInnerTimeoutMs(guardMs, guardMs);
+    return requestDeadlineStorage.run(
+      Math.min(local, requestDeadlineStorage.getStore() ?? local),
+      () => wrapped(args)
+    );
+  };
 }
 
 /** Shape of the MCP SDK's extra._meta for progress tokens. */

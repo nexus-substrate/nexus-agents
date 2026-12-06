@@ -19,6 +19,7 @@
  * @module mcp/jobs/run-as-job
  */
 
+import { requestDeadlineStorage } from '../middleware/request-deadline.js';
 import { randomUUID } from 'node:crypto';
 import { VERSION } from '../../version.js';
 import {
@@ -600,7 +601,10 @@ export async function runJobInBackground<I, R, E>(
     // never fire afterward.
     const body = withAsyncTaskStateDispatch(
       jobId,
-      () => params.run(jobId, params.input, controller.signal, guard.progress, deadlineAtMs),
+      () =>
+        requestDeadlineStorage.exit(() =>
+          params.run(jobId, params.input, controller.signal, guard.progress, deadlineAtMs)
+        ),
       dispatchId
     );
     const result = await Promise.race([body, guard.expired]);
