@@ -280,16 +280,17 @@ export class ModelToCliAdapter implements ICliAdapter {
     result: Result<CompletionResponse, ModelError | CliError>,
     breaker: ICircuitBreaker | undefined
   ): Result<CliResponse, CliError> {
-    if (!result.ok && isCliBudgetError(result.error)) return err(result.error);
     if (!result.ok) {
-      const cliError = this.toCliError(result.error);
-      const category = mapModelErrorToCategory(result.error);
+      const error = result.error;
+      if (isCliBudgetError(error)) return err(error);
+      const cliError = this.toCliError(error);
+      const category = mapModelErrorToCategory(error);
       // Transient throttles clear on their own; durable quota caps still count
       // (#3423/#5359), matching the API and gateway-arm recorders.
       const transientRateLimit =
-        !isDurableCapacityError(result.error) &&
-        (category === 'rate_limit' || isRateLimitLikeError(result.error));
-      if (!isCallerCancelled(result.error) && !transientRateLimit) {
+        !isDurableCapacityError(error) &&
+        (category === 'rate_limit' || isRateLimitLikeError(error));
+      if (!isCallerCancelled(error) && !transientRateLimit) {
         breaker?.recordFailure(category);
       }
       this.recordQuotaSignal(cliError);
