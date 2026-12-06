@@ -535,6 +535,7 @@ function dispatchPrReview(
     toolName: 'pr_review',
     input,
     freshJobId: () => `pr-${randomUUID()}`,
+    // #5393: arity 5 — signal, per-seat heartbeat, and the independent job deadline.
     run: (jobId, _input, signal, onVoteCollected, jobDeadlineAtMs) =>
       attachPartialsOnCancel(
         jobId,

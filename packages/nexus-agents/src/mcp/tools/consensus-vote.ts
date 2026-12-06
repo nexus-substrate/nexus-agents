@@ -1008,7 +1008,7 @@ function dispatchAsyncConsensusVote(
     // callback RESOLVES — so a dead voter panel produced a job a caller polling
     // `get_job_result` read as a success. Reject instead, mirroring the sync
     // sibling's `toolStructuredError` on the same condition.
-    // #5393: arity 4 — signal + #6162 progress. `runAsJob` derives
+    // #5393: arity 5 — signal, #6162 progress, and job deadline. `runAsJob` derives
     // `signalAccepted` from `run.length`, so taking the signal is what makes the
     // job record say cancellation works — the claim follows the capability.
     // `progress` is the liveness heartbeat, fired as each seat settles, so a
