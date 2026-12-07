@@ -55,7 +55,7 @@ function captureAdvertisedShape(
 
 interface ToolRow {
   readonly tool: string;
-  /** Source file, so the table is checked against the `runAsJob` callers on disk. */
+  /** Source file containing the `runAsJob` call checked by the on-disk scan. */
   readonly file: string;
   /** The handler's internal schema (what `safeParse` runs). */
   readonly schema: z.ZodObject<z.ZodRawShape>;
@@ -110,7 +110,7 @@ const TOOLS: readonly ToolRow[] = [
   },
   {
     tool: 'pr_review',
-    file: 'pr-review-tool.ts',
+    file: 'pr-review-async.ts',
     schema: PrReviewInputSchema,
     advertised: () => PrReviewInputSchema.shape,
     base: { prTitle: 'x', prDiff: 'diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n-a\n+b\n' },
