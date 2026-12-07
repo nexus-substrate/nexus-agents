@@ -18,7 +18,11 @@ import {
 import { FAKE_ANTHROPIC_KEY } from '../../testing/test-secrets.js';
 import { stepBus } from '../../core/step-bus.js';
 import { abortJob } from './job-abort-registry.js';
-import { registerIdempotentJob, resolveIdempotency } from './job-idempotency.js';
+import {
+  claimIdempotentJob,
+  registerIdempotentJob,
+  resolveIdempotency,
+} from './job-idempotency.js';
 import {
   _resetForTests as resetConcurrency,
   getInFlight,
@@ -83,6 +87,28 @@ describe('runAsJob', () => {
     });
     expect(readJobResult('job-fixed-2')?.status).toBe('pending');
     expect(getInFlight('orchestrate')).toBe(1);
+  });
+
+  it('retries a claimed submission without exposing its job ID before publication', () => {
+    const run = vi.fn(() => new Promise<never>(() => {}));
+    const params = {
+      toolName: 'pr_review',
+      input: { task: 'x' },
+      idempotencyKey: 'same-submission',
+      freshJobId: () => 'unused',
+      run,
+    };
+    claimIdempotentJob({
+      tool: params.toolName,
+      inputs: params.input,
+      idempotencyKey: params.idempotencyKey,
+      jobId: 'winner',
+    });
+    expect(parseEnvelope(runAsJob(params))).toMatchObject({ status: 'busy' });
+    expect(parseEnvelope(runAsJob(params))).not.toHaveProperty('jobId');
+    writeJobPending('winner', params.toolName);
+    expect(parseEnvelope(runAsJob(params))).toMatchObject({ status: 'replay', jobId: 'winner' });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('marks task state initialized by async-dispatched work', async () => {
@@ -208,7 +234,7 @@ describe('runAsJob', () => {
 
   it('returns a replay envelope when an idempotency key matches a prior dispatch', () => {
     const input: DummyInput = { task: 'idem' };
-    // Pre-seed an index entry as a prior dispatch would.
+    // Pre-seed the index and pending record from a prior dispatch.
     const resolved = resolveIdempotency('orchestrate', 'k1', input);
     expect(resolved.kind).toBe('fresh');
     if (resolved.kind === 'fresh') {
@@ -218,6 +244,7 @@ describe('runAsJob', () => {
         inputs: input,
         jobId: resolved.jobId,
       });
+      writeJobPending(resolved.jobId, 'orchestrate');
       const result = runAsJob<DummyInput, { ok: true }>({
         toolName: 'orchestrate',
         input,

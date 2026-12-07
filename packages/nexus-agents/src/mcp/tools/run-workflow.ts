@@ -423,7 +423,7 @@ function dispatchAsyncRunWorkflow(deps: RunWorkflowDeps, args: RunWorkflowInput)
         successResponse({
           status: 'busy',
           retryAfterMs,
-          note: 'Async-mode concurrency cap reached for run_workflow. Retry later or use dispatch: "sync".',
+          note: 'Async submission is busy for run_workflow. Retry the same request later.',
         }),
       replay: buildRunWorkflowReplayEnvelope,
       collision: buildRunWorkflowCollisionEnvelope,

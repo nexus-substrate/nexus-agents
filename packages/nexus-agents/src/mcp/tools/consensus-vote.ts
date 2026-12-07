@@ -1177,7 +1177,7 @@ const ASYNC_ENVELOPES: JobEnvelopeBuilders<ToolResult> = {
     structuredToolSuccess(z.object(CONSENSUS_VOTE_OUTPUT_SCHEMA), {
       status: 'busy',
       retryAfterMs,
-      note: `Async-mode concurrency cap reached for ${toolName}. Retry later or use dispatch: "sync".`,
+      note: `Async submission is busy for ${toolName}. Retry the same request later.`,
     }),
   replay: (jobId) =>
     structuredToolSuccess(z.object(CONSENSUS_VOTE_OUTPUT_SCHEMA), {

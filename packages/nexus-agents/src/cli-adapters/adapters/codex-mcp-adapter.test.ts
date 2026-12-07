@@ -425,10 +425,13 @@ describe('CodexMcpAdapter', () => {
           });
 
           expect(result.ok).toBe(true);
-          expect(client.callTool).toHaveBeenCalledExactlyOnceWith({
-            name: 'codex',
-            arguments: { prompt: 'review', sandbox: 'read-only', 'approval-policy': 'never' },
-          });
+          expect(client.callTool).toHaveBeenCalledExactlyOnceWith(
+            {
+              name: 'codex',
+              arguments: { prompt: 'review', sandbox: 'read-only', 'approval-policy': 'never' },
+            },
+            expect.objectContaining({ signal: expect.any(AbortSignal) })
+          );
         }
       );
     });
@@ -617,15 +620,18 @@ describe('CodexMcpAdapter', () => {
 
       // Codex MCP server exposes 'codex' tool with these arguments
       // @see https://developers.openai.com/codex/mcp/
-      expect(mockClient.callTool).toHaveBeenCalledWith({
-        name: 'codex',
-        arguments: {
-          prompt: 'Test task',
-          model: 'o3-mini',
-          sandbox: 'read-only',
-          'approval-policy': 'never',
+      expect(mockClient.callTool).toHaveBeenCalledWith(
+        {
+          name: 'codex',
+          arguments: {
+            prompt: 'Test task',
+            model: 'o3-mini',
+            sandbox: 'read-only',
+            'approval-policy': 'never',
+          },
         },
-      });
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
     });
 
     it('translates a registry id in task.model to the codex slug (#5091)', async () => {
@@ -642,10 +648,13 @@ describe('CodexMcpAdapter', () => {
       const newAdapter = new CodexMcpAdapter();
       await newAdapter.execute({ content: 'Test task', model: 'codex-5.3' });
 
-      expect(mockClient.callTool).toHaveBeenCalledWith({
-        name: 'codex',
-        arguments: expect.objectContaining({ model: 'gpt-5.6-terra' }),
-      });
+      expect(mockClient.callTool).toHaveBeenCalledWith(
+        {
+          name: 'codex',
+          arguments: expect.objectContaining({ model: 'gpt-5.6-terra' }),
+        },
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
     });
 
     it('passes a model unknown to the registry through verbatim and warns (#5091)', async () => {
@@ -670,10 +679,13 @@ describe('CodexMcpAdapter', () => {
       const newAdapter = new CodexMcpAdapter({ logger: mockLogger });
       await newAdapter.execute({ content: 'Test task', model: 'codex-unknown-xyz' });
 
-      expect(mockClient.callTool).toHaveBeenCalledWith({
-        name: 'codex',
-        arguments: expect.objectContaining({ model: 'codex-unknown-xyz' }),
-      });
+      expect(mockClient.callTool).toHaveBeenCalledWith(
+        {
+          name: 'codex',
+          arguments: expect.objectContaining({ model: 'codex-unknown-xyz' }),
+        },
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
       expect(mockLogger.warn).toHaveBeenCalledWith(
         expect.stringContaining('not in the model registry'),
         expect.objectContaining({ model: 'codex-unknown-xyz' })
@@ -698,13 +710,16 @@ describe('CodexMcpAdapter', () => {
         sessionId: 'thread-123',
       });
 
-      expect(mockClient.callTool).toHaveBeenCalledWith({
-        name: 'codex-reply',
-        arguments: {
-          prompt: 'Follow up question',
-          threadId: 'thread-123',
+      expect(mockClient.callTool).toHaveBeenCalledWith(
+        {
+          name: 'codex-reply',
+          arguments: {
+            prompt: 'Follow up question',
+            threadId: 'thread-123',
+          },
         },
-      });
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
     });
   });
 
