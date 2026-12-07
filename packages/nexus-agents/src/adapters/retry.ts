@@ -347,7 +347,7 @@ function notifyRetry(
  * leaves nothing pending — a leaked timer would keep the process alive past the
  * work it belonged to.
  */
-function sleepUnlessAborted(ms: number, signal: AbortSignal | undefined): Promise<boolean> {
+export function sleepUnlessAborted(ms: number, signal: AbortSignal | undefined): Promise<boolean> {
   if (signal === undefined) return sleep(ms).then(() => true);
   if (signal.aborted) return Promise.resolve(false);
 

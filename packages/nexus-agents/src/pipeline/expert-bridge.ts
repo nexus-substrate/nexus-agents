@@ -9,8 +9,9 @@
  * @module pipeline/expert-bridge
  */
 
-import { createLogger, getTimeProvider } from '../core/index.js';
-import type { ExecutionAccessMode } from '../core/index.js';
+import { sleepUnlessAborted } from '../adapters/retry.js';
+import { throwIfAborted } from '../adapters/abort-utils.js';
+import { createLogger, getTimeProvider, type ExecutionAccessMode } from '../core/index.js';
 import type { CommandWrapper } from '../cli-adapters/exec-file-tree.js';
 import type { GeneratedMcpConfig } from '../cli-adapters/child-mcp-config.js';
 import {
@@ -43,10 +44,6 @@ import type {
  * Returns undefined only when no model is present (the bridge failed before
  * dispatch — no execution to attribute).
  */
-function resolveCliFromModelString(model: string | undefined): CliNameLiteral | undefined {
-  return resolveCliSlot(model);
-}
-
 const logger = createLogger({ component: 'expert-bridge' });
 
 /** Base delay for rate limit retry backoff (ms). Scales linearly: 3s, 6s, 9s. */
@@ -187,7 +184,7 @@ function routedAttribution(
   routed: { routedCli?: CliNameLiteral; routedArm?: RoutingArmId; routedDurationMs?: number },
   model: string | undefined
 ): RoutedAttribution {
-  const cli = routed.routedCli ?? resolveCliFromModelString(model);
+  const cli = routed.routedCli ?? resolveCliSlot(model);
   return {
     ...(cli !== undefined && { cli }),
     ...(routed.routedArm !== undefined && { routedArm: routed.routedArm }),
@@ -499,6 +496,7 @@ async function dispatchWithRateLimitRetry(
 ): Promise<ExpertBridgeResult> {
   const maxAttempts = 3;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    throwIfAborted(signal, 'Execution aborted before it started');
     const result =
       signal === undefined
         ? await router.executeTask(task)
@@ -519,7 +517,7 @@ async function dispatchWithRateLimitRetry(
     if (failure.retryable && attempt < maxAttempts - 1 && signal?.aborted !== true) {
       const backoffMs = RATE_LIMIT_BASE_DELAY_MS * (attempt + 1);
       logger.warn('Expert rate limited, retrying', { expertType, attempt: attempt + 1, backoffMs });
-      await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      await sleepUnlessAborted(backoffMs, signal);
       continue;
     }
 
