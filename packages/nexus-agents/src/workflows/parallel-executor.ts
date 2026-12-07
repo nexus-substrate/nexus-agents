@@ -37,6 +37,8 @@ export interface ExecutionContext {
   inputs: Record<string, unknown>;
   /** Abort signal for cancellation */
   signal?: AbortSignal;
+  /** Inherited operation or phase cutoff, in Unix milliseconds. */
+  deadlineAtMs?: number;
 }
 
 /**
@@ -95,15 +97,19 @@ async function executeStepWithTimeout(
   stepExecutor: StepExecutor,
   signal: AbortSignal
 ): Promise<StepResult> {
-  if (signal.aborted) {
+  if (
+    signal.aborted ||
+    (context.deadlineAtMs !== undefined && Date.now() >= context.deadlineAtMs)
+  ) {
     return createCancelledResult(step.id);
   }
 
   const stepTimeout = step.timeout ?? 0;
   const startTime = getTimeProvider().now();
   const stepContext: ExecutionContext = { ...context, signal };
+  const remainingMs = (context.deadlineAtMs ?? Infinity) - Date.now();
 
-  if (stepTimeout === 0) {
+  if (stepTimeout === 0 || stepTimeout >= remainingMs) {
     return stepExecutor(step, stepContext);
   }
 
@@ -121,11 +127,19 @@ function executeWithTimeout(
   startTime: number
 ): Promise<StepResult> {
   return new Promise<StepResult>((resolve) => {
+    const controller = new AbortController();
+    const signal =
+      context.signal === undefined
+        ? controller.signal
+        : AbortSignal.any([context.signal, controller.signal]);
+    const deadlineAtMs = Math.min(context.deadlineAtMs ?? Infinity, Date.now() + timeout);
     const timeoutId = setTimeout(() => {
-      resolve(createTimeoutResult(step.id, getTimeProvider().now() - startTime, timeout));
+      const result = createTimeoutResult(step.id, getTimeProvider().now() - startTime, timeout);
+      controller.abort(new DOMException(result.error, 'TimeoutError'));
+      resolve(result);
     }, timeout);
 
-    executor(step, context)
+    executor(step, { ...context, signal, deadlineAtMs })
       .then((result) => {
         clearTimeout(timeoutId);
         resolve(result);
@@ -163,8 +177,10 @@ function createStepError(stepId: string, errorMsg: string | undefined): Workflow
 
 /** Creates WorkflowError for timeout */
 function createTimeoutError(timeoutMs: number): WorkflowError {
-  return new WorkflowError(`Parallel execution timed out after ${String(timeoutMs)}ms`, {
+  const message = `Parallel execution timed out after ${String(timeoutMs)}ms`;
+  return new WorkflowError(message, {
     context: { timeoutMs, isTimeout: true },
+    cause: new DOMException(message, 'TimeoutError'),
   });
 }
 
@@ -175,7 +191,7 @@ function setupOverallTimeout(state: ParallelState, opts: Required<ParallelOption
   state.timeoutId = setTimeout(() => {
     if (!state.completed) {
       state.firstError = createTimeoutError(opts.timeoutMs);
-      state.abortController.abort();
+      state.abortController.abort(state.firstError.cause);
       state.queue.cancel();
     }
   }, opts.timeoutMs);
@@ -201,6 +217,39 @@ function sortResultsByStepOrder(results: StepResult[], steps: WorkflowStep[]): v
   results.sort((a, b) => (stepOrder.get(a.stepId) ?? 0) - (stepOrder.get(b.stepId) ?? 0));
 }
 
+function resolvePhaseDeadline(
+  timeoutMs: number,
+  parentDeadlineAtMs?: number
+): Result<{ timeoutMs: number; deadlineAtMs?: number }, WorkflowError> {
+  if (
+    !Number.isFinite(timeoutMs) ||
+    timeoutMs < 0 ||
+    (parentDeadlineAtMs !== undefined && !Number.isFinite(parentDeadlineAtMs))
+  ) {
+    return err(new WorkflowError('Invalid parallel execution deadline or timeout'));
+  }
+  const now = Date.now();
+  const phaseDeadlineAtMs = timeoutMs === 0 ? Infinity : now + timeoutMs;
+  const deadlineAtMs = Math.min(parentDeadlineAtMs ?? Infinity, phaseDeadlineAtMs);
+  if (deadlineAtMs <= now) return err(createTimeoutError(0));
+  if (!Number.isFinite(deadlineAtMs)) return ok({ timeoutMs: 0 });
+  return ok({ timeoutMs: deadlineAtMs - now, deadlineAtMs });
+}
+
+function linkParallelCancellation(state: ParallelState, signal?: AbortSignal): void {
+  if (signal === undefined) return;
+  const handler = (): void => {
+    state.abortController.abort(signal.reason);
+    state.queue.cancel();
+  };
+  if (signal.aborted) {
+    handler();
+    return;
+  }
+  signal.addEventListener('abort', handler, { once: true });
+  state.abortCleanup = { signal, handler };
+}
+
 /**
  * Executes steps in parallel with concurrency limiting.
  */
@@ -215,6 +264,10 @@ export async function executeParallel(
   }
 
   const opts = { ...DEFAULT_OPTIONS, ...options };
+  const runBudget = resolvePhaseDeadline(opts.timeoutMs, context.deadlineAtMs);
+  if (!runBudget.ok) return runBudget;
+  const { timeoutMs, deadlineAtMs } = runBudget.value;
+  opts.timeoutMs = timeoutMs;
   const state: ParallelState = {
     results: [],
     firstError: null,
@@ -224,23 +277,18 @@ export async function executeParallel(
     abortController: new AbortController(),
   };
 
-  const abortHandler = (): void => {
-    state.abortController.abort();
-  };
-  if (context.signal !== undefined) {
-    context.signal.addEventListener('abort', abortHandler);
-    state.abortCleanup = { signal: context.signal, handler: abortHandler };
-  }
+  linkParallelCancellation(state, context.signal);
+  const phaseContext = { ...context, ...(deadlineAtMs !== undefined && { deadlineAtMs }) };
 
   try {
     setupOverallTimeout(state, opts);
-    await runAllSteps(steps, context, stepExecutor, opts, state);
+    await runAllSteps(steps, phaseContext, stepExecutor, opts, state);
     state.completed = true;
     cleanupExecution(state);
 
-    if (state.firstError !== null) {
-      return err(state.firstError);
-    }
+    if (deadlineAtMs !== undefined && Date.now() >= deadlineAtMs)
+      return err(createTimeoutError(timeoutMs));
+    if (state.firstError !== null) return err(state.firstError);
 
     sortResultsByStepOrder(state.results, steps);
     return ok(state.results);
@@ -251,10 +299,6 @@ export async function executeParallel(
         cause: error instanceof Error ? error : new Error(String(error)),
       })
     );
-  } finally {
-    if (context.signal !== undefined) {
-      context.signal.removeEventListener('abort', abortHandler);
-    }
   }
 }
 

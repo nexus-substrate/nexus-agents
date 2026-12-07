@@ -405,7 +405,11 @@ describe('run_workflow tool execution', () => {
 
       expect(mockEngine.execute).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'code-review' }),
-        { target: 'src/main.ts', options: { verbose: true } }
+        { target: 'src/main.ts', options: { verbose: true } },
+        expect.objectContaining({
+          deadlineAtMs: expect.any(Number),
+          signal: expect.any(AbortSignal),
+        })
       );
     });
 
