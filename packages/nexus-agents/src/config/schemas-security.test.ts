@@ -141,16 +141,16 @@ describe('TimeoutConfigSchema', () => {
   it('enforces max timeout for perToolTimeout', () => {
     expect(() =>
       TimeoutConfigSchema.parse({
-        perToolTimeout: { orchestrate: 700000 },
+        perToolTimeout: { orchestrate: 3_600_001 },
       })
     ).toThrow();
   });
 
   it('allows max timeout at boundary', () => {
     const result = TimeoutConfigSchema.parse({
-      perToolTimeout: { orchestrate: 600000 },
+      perToolTimeout: { orchestrate: 3_600_000 },
     });
-    expect(result.perToolTimeout?.orchestrate).toBe(600000);
+    expect(result.perToolTimeout?.orchestrate).toBe(3_600_000);
   });
 });
 

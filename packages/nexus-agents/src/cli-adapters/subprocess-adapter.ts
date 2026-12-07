@@ -38,6 +38,7 @@ import {
   classifyExtractedError,
   isAuthFailureText,
 } from './cli-error-envelope.js';
+import { sleepUnlessAborted } from '../adapters/retry.js';
 import { createCallerAbortCliError, isTimeoutText } from './cli-error-helpers.js';
 import { generateHyphenId } from '../utils/id-utils.js';
 import { recordAbortObservation } from '../adapters/abort-observation.js';
@@ -456,6 +457,7 @@ export abstract class SubprocessCliAdapter extends BaseCliAdapter {
     // breakdown emitted by `logTimingBreakdown`) can be grouped by a
     // single ID. Doesn't propagate up to MCP — it's purely an
     // adapter-internal correlation key.
+    const deadlineAt = performance.now() + options.timeoutMs;
     const requestId = generateHyphenId('cli-req', 8);
     const result = await this.spawnSubprocess(task, options, requestId);
     if (
@@ -467,7 +469,7 @@ export abstract class SubprocessCliAdapter extends BaseCliAdapter {
       return result;
     if (!shouldRetryInPlace(result.error, options.signal)) return result;
 
-    return this.retryTransient(task, options, result, 0, requestId);
+    return this.retryTransient(task, options, result, { attempt: 0, requestId, deadlineAt });
   }
 
   /**
@@ -476,36 +478,41 @@ export abstract class SubprocessCliAdapter extends BaseCliAdapter {
   private async retryTransient(
     task: CliTask,
     options: ResolvedExecutionOptions,
-    lastResult: Result<CliResponse, CliError>,
-    attempt: number,
-    requestId: string
+    lastResult: Extract<Result<CliResponse, CliError>, { ok: false }>,
+    state: { attempt: number; requestId: string; deadlineAt: number }
   ): Promise<Result<CliResponse, CliError>> {
-    const isParseError = !lastResult.ok && lastResult.error.code === 'PARSE_ERROR';
+    const { attempt, requestId, deadlineAt } = state;
+    const isParseError = lastResult.error.code === 'PARSE_ERROR';
     const maxRetries = isParseError ? MAX_PARSE_RETRIES : MAX_TRANSIENT_RETRIES;
     if (attempt >= maxRetries) return lastResult;
 
     // Guard above ensures attempt < maxRetries ≤ TRANSIENT_RETRY_DELAYS_MS.length
     const delayMs = TRANSIENT_RETRY_DELAYS_MS[attempt] as number;
-    const isTimeout = !lastResult.ok && lastResult.error.code === 'TIMEOUT';
+    if (performance.now() + delayMs >= deadlineAt) return lastResult;
     subprocessLogger.debug('Retrying transient error', {
       cli: this.name,
       requestId,
       attempt: attempt + 1,
       delayMs,
-      errorCode: !lastResult.ok ? lastResult.error.code : undefined,
+      errorCode: lastResult.error.code,
     });
 
-    await this.delay(delayMs);
-
-    // Extend timeout on TIMEOUT retries so near-miss tasks can complete (#1401)
-    const retryOptions = isTimeout
-      ? { ...options, timeoutMs: Math.round(options.timeoutMs * TIMEOUT_RETRY_MULTIPLIER) }
-      : options;
+    if (!(await sleepUnlessAborted(delayMs, options.signal))) {
+      return err(
+        createCallerAbortCliError(
+          options.signal?.reason as unknown,
+          'Aborted during subprocess retry backoff',
+          this.name
+        )
+      );
+    }
+    const timeoutMs = Math.floor(deadlineAt - performance.now());
+    if (timeoutMs <= 0) return lastResult;
+    const retryOptions = { ...options, timeoutMs };
     const result = await this.spawnSubprocess(task, retryOptions, requestId);
-    if (result.ok) return result;
-    if (!shouldRetryInPlace(result.error, options.signal)) return result;
+    if (result.ok || !shouldRetryInPlace(result.error, options.signal)) return result;
 
-    return this.retryTransient(task, retryOptions, result, attempt + 1, requestId);
+    return this.retryTransient(task, retryOptions, result, { ...state, attempt: attempt + 1 });
   }
 
   /**
