@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "fetchedAt": "2026-12-06",
+  "fetchedAt": "2026-12-07",
   "sourceUrl": "https://models.dev/api.json",
   "entries": [
     {
@@ -2363,7 +2363,7 @@
         "inputPer1M": 0.3,
         "outputPer1M": 2.5
       },
-      "inputModalities": ["text", "image"],
+      "inputModalities": ["text", "image", "pdf"],
       "outputModalities": ["text", "image"]
     },
     {
@@ -2747,7 +2747,7 @@
         "outputPer1M": 12
       },
       "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
+      "inputModalities": ["text", "image", "pdf"],
       "outputModalities": ["text", "image"]
     },
     {
@@ -3452,7 +3452,7 @@
       "displayName": "Gemini 4 Argon",
       "verifiedAt": "2026-10-13",
       "contextWindow": 1048576,
-      "maxOutputTokens": 32768,
+      "maxOutputTokens": 65536,
       "pricing": {
         "inputPer1M": 4,
         "outputPer1M": 20
@@ -3517,7 +3517,7 @@
       "displayName": "Gemini 4 Carbon",
       "verifiedAt": "2026-11-10",
       "contextWindow": 1048576,
-      "maxOutputTokens": 32768,
+      "maxOutputTokens": 65536,
       "pricing": {
         "inputPer1M": 4,
         "outputPer1M": 20
