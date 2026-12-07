@@ -24,7 +24,8 @@ import {
   getToolTimeout,
 } from '../middleware/tool-wrapper.js';
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
-import { createMcpNotifier, NOOP_NOTIFIER } from '../mcp-notifier.js';
+import { readRequestDeadline } from '../middleware/request-deadline.js';
+import { abortSignalStorage, createMcpNotifier, NOOP_NOTIFIER } from '../mcp-notifier.js';
 import type {
   RunWorkflowInput,
   WorkflowToolResult,
@@ -52,10 +53,16 @@ import {
 } from './run-workflow-helpers.js';
 import { getToolMemory } from './tool-memory.js';
 import { getToolAnnotations } from '../tool-annotations.js';
+import {
+  runWithinWorkflowDeadline,
+  workflowEngineOptions,
+  workflowInterruption,
+  type EngineRunOptions,
+  type WorkflowRunScope,
+} from './run-workflow-deadline.js';
 // #3044 / epic #2631 Stage 3 — async-mode dispatch via the shared `runAsJob`
 // helper (#3729).
 import { runAsJob } from '../jobs/run-as-job.js';
-import { heartbeatJob } from '../jobs/job-result-store.js';
 import { randomUUID } from 'node:crypto';
 
 // Re-export types for backward compatibility
@@ -125,46 +132,14 @@ function resolveExecutionEngineOrError(
  * @param inputs - Workflow inputs
  * @returns Tool result
  */
-/** Per-run engine overrides: phase timeout (#3017), token ceiling (#4754), async-job hooks. */
-interface EngineRunOptions extends Partial<AsyncJobHooks> {
-  readonly phaseTimeoutMs?: number;
-  readonly budget?: { readonly maxTokens: number };
-}
-
-/** The async-job hooks: heartbeat per settled phase (#6162), `cancel_job`'s signal (#6305). */
-interface AsyncJobHooks {
-  readonly onPhaseComplete: () => void;
-  readonly signal: AbortSignal;
-}
-
 /**
- * Run the engine, passing the third arg only when an option is set — keeps the
- * `(workflow, inputs)` call shape for existing tests that
- * toHaveBeenCalledWith exactly two args (vitest treats explicit `undefined`
- * as a third arg).
+ * Execute the workflow with the inherited deadline and per-run overrides.
  */
-function runEngine(
-  engine: IWorkflowEngine,
-  workflow: WorkflowDefinition,
-  inputs: Record<string, unknown>,
-  options: EngineRunOptions | undefined
-): ReturnType<IWorkflowEngine['execute']> {
-  const engineOptions = {
-    ...(options?.phaseTimeoutMs !== undefined ? { phaseTimeoutMs: options.phaseTimeoutMs } : {}),
-    ...(options?.onPhaseComplete !== undefined ? { onPhaseComplete: options.onPhaseComplete } : {}),
-    ...(options?.budget !== undefined ? { budget: options.budget } : {}),
-    ...(options?.signal !== undefined ? { signal: options.signal } : {}),
-  };
-  return Object.keys(engineOptions).length > 0
-    ? engine.execute(workflow, inputs, engineOptions)
-    : engine.execute(workflow, inputs);
-}
-
 async function executeWorkflow(
   deps: RunWorkflowDeps,
   workflow: WorkflowDefinition,
   inputs: Record<string, unknown>,
-  options?: EngineRunOptions
+  options: EngineRunOptions
 ): Promise<Result<WorkflowToolResult, WorkflowError>> {
   const { logger } = deps;
 
@@ -174,11 +149,11 @@ async function executeWorkflow(
   logger?.info('Executing workflow', {
     workflowName: workflow.name,
     inputCount: Object.keys(inputs).length,
-    ...(options?.phaseTimeoutMs !== undefined ? { phaseTimeoutMs: options.phaseTimeoutMs } : {}),
+    ...(options.phaseTimeoutMs !== undefined ? { phaseTimeoutMs: options.phaseTimeoutMs } : {}),
   });
 
   const startTime = getTimeProvider().now();
-  const result = await runEngine(engineOrError.value, workflow, inputs, options);
+  const result = await engineOrError.value.execute(workflow, inputs, options);
 
   if (!result.ok) {
     logger?.error('Workflow execution failed', result.error, {
@@ -192,7 +167,7 @@ async function executeWorkflow(
   }
 
   const workflowResult = result.value;
-  const budget = reportedBudget(options?.budget, workflowResult.budget);
+  const budget = reportedBudget(options.budget, workflowResult.budget);
   const stepResults = workflowResult.stepResults.map(toStepResultSummary);
   const status = deriveWorkflowStatus(stepResults);
 
@@ -306,8 +281,7 @@ function buildFailureEnvelope(
 async function handleRunWorkflow(
   deps: RunWorkflowDeps,
   args: RunWorkflowInput,
-  /** Absent in sync mode. */
-  job?: AsyncJobHooks
+  scope: WorkflowRunScope
 ): Promise<ToolResponse> {
   const { template, inputs, dryRun, timeoutMs, maxTokens } = args;
   deps.logger?.debug('run_workflow called', {
@@ -318,6 +292,8 @@ async function handleRunWorkflow(
   });
 
   const loadResult = await loadWorkflow(deps, template);
+  const afterLoad = workflowInterruption(scope.deadlineAtMs, scope.signal);
+  if (afterLoad !== undefined) return afterLoad;
   if (!loadResult.ok) {
     return errorResponse(loadResult.error.message);
   }
@@ -337,11 +313,10 @@ async function handleRunWorkflow(
   // workflow engine. Wins over both `workflow.timeout` and the engine's
   // `defaultTimeoutMs` for known-long templates.
   const { budget, notice } = resolveWorkflowBudget(deps, workflow.name, maxTokens);
-  const executeResult = await executeWorkflow(deps, workflow, inputs, {
-    ...(timeoutMs !== undefined ? { phaseTimeoutMs: timeoutMs } : {}),
-    ...job,
-    ...(budget !== undefined ? { budget } : {}),
-  });
+  const options = workflowEngineOptions(scope, timeoutMs, budget);
+  const executeResult = await executeWorkflow(deps, workflow, inputs, options);
+  const afterExecution = workflowInterruption(scope.deadlineAtMs, scope.signal);
+  if (afterExecution !== undefined) return afterExecution;
   if (!executeResult.ok) {
     recordWorkflowError(template, executeResult.error.message);
     return buildFailureEnvelope(workflow.name, executeResult.error);
@@ -403,14 +378,14 @@ function dispatchAsyncRunWorkflow(deps: RunWorkflowDeps, args: RunWorkflowInput)
     // `handleRunWorkflow` already encapsulates the full sync path (dry-run +
     // validation + recording); recording its whole envelope as the job result
     // preserves the success/error discriminator + stepResults for polling.
-    // #5393 / #6305: arity 3 — the engine checks the signal before each phase
-    // and each step dispatch. #6162: heartbeats by jobId after each settled phase.
-    run: (jobId, input, signal) => {
-      const onPhaseComplete = (): void => {
-        heartbeatJob(jobId);
-      };
-      return handleRunWorkflow(deps, input, { onPhaseComplete, signal });
-    },
+    // #5393: arity 5 threads the job signal, heartbeat, and independent cutoff.
+    run: (_jobId, input, signal, progress, deadlineAtMs) =>
+      runWithinWorkflowDeadline(
+        (scope) => handleRunWorkflow(deps, input, scope),
+        deadlineAtMs,
+        signal,
+        progress
+      ),
     toEnvelope: {
       pending: (jobId) =>
         successResponse({
@@ -440,7 +415,8 @@ function dispatchAsyncRunWorkflow(deps: RunWorkflowDeps, args: RunWorkflowInput)
  * @returns Context-aware handler function
  */
 function createRunWorkflowHandler(
-  deps: RunWorkflowDeps
+  deps: RunWorkflowDeps,
+  guardMs: number
 ): (args: unknown, ctx: HandlerContext) => Promise<ToolResponse> {
   const notifier = deps.notifier ?? NOOP_NOTIFIER;
   return async (args: unknown, ctx: HandlerContext): Promise<ToolResponse> => {
@@ -453,6 +429,10 @@ function createRunWorkflowHandler(
     }
 
     const dispatch = validated.data.dispatch;
+    const deadlineAtMs = readRequestDeadline(guardMs);
+    const signal = abortSignalStorage.getStore();
+    const interruption = workflowInterruption(deadlineAtMs, signal);
+    if (interruption !== undefined) return interruption;
     ctx.logger.debug('Running workflow', {
       template: validated.data.template,
       dryRun: validated.data.dryRun,
@@ -474,7 +454,11 @@ function createRunWorkflowHandler(
       return asyncResult;
     }
 
-    const result = await handleRunWorkflow(deps, validated.data);
+    const result = await runWithinWorkflowDeadline(
+      (scope) => handleRunWorkflow(deps, validated.data, scope),
+      deadlineAtMs,
+      signal
+    );
 
     // Notify on completion (only for non-error responses)
     if (result.isError !== true) {
@@ -504,15 +488,19 @@ export function registerRunWorkflowTool(server: McpServer, deps: RunWorkflowDeps
   const depsWithNotifier = { ...deps, notifier: deps.notifier ?? createMcpNotifier(server) };
 
   // Wrap handler with secure handler for rate limiting and request context (Issue #531)
-  const secureHandler = createSecureHandler(createRunWorkflowHandler(depsWithNotifier), {
+  const timeoutMs = getToolTimeout('run_workflow', deps.security);
+  const secureHandler = createSecureHandler(createRunWorkflowHandler(depsWithNotifier, timeoutMs), {
     toolName: 'run_workflow',
     rateLimiter: deps.rateLimiter,
     logger,
   });
 
   // Wrap with timeout protection (Issue #271, CVE-2026-0621)
-  const timeoutMs = getToolTimeout('run_workflow', deps.security);
-  const wrappedHandler = wrapToolWithTimeout('run_workflow', secureHandler, { timeoutMs, logger });
+  const wrappedHandler = wrapToolWithTimeout('run_workflow', secureHandler, {
+    timeoutMs,
+    logger,
+    abortOnTimeout: true,
+  });
 
   const tool = server.registerTool(
     'run_workflow',

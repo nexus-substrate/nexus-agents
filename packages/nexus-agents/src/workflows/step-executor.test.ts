@@ -6,9 +6,10 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Result, WorkflowStep, Task, TaskResult, AgentRole } from '../core/index.js';
-import { ok, err, AgentError } from '../core/index.js';
+import { ok, err, AgentError, ModelError } from '../core/index.js';
 import type { Expert } from '../agents/index.js';
 import { StepExecutor, createStepExecutor, type IExpertFactory } from './step-executor.js';
+import { withDeadlineClock } from '../testing/__tests__/deadline-conformance/fixtures.js';
 import {
   createExecutionContext,
   storeStepResult,
@@ -578,6 +579,69 @@ describe('StepExecutor', () => {
   });
 
   describe('retry logic', () => {
+    it('keeps an explicit backend refusal nonretryable through the step wrapper', async () => {
+      const refusal = new ModelError('Host unavailable', { retryable: false });
+      const factory = vi.fn(() => ok(createMockExpert({ executeResult: err(refusal) })));
+      const executor = createStepExecutor({ expertFactory: { createForRole: factory } });
+      const result = await executor.execute(
+        { id: 'step1', agent: 'code_expert', action: 'analyze', inputs: {}, retries: 2 },
+        context
+      );
+      expect(result).toMatchObject({ ok: false, error: { cause: refusal } });
+      expect(factory).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not launch an expert when synchronous construction consumes the cutoff', async () => {
+      await withDeadlineClock(async (clock) => {
+        const expert = createMockExpert();
+        const execute = vi.spyOn(expert, 'execute');
+        const factory = vi.fn(() => {
+          clock.shiftWallBy(525);
+          return ok(expert);
+        });
+        const executor = createStepExecutor({ expertFactory: { createForRole: factory } });
+        const result = await executor.execute(
+          { id: 'step1', agent: 'code_expert', action: 'analyze', inputs: {} },
+          context,
+          { deadlineAtMs: clock.now() + 500 }
+        );
+        expect(result).toMatchObject({ ok: false, error: { context: { isTimeout: true } } });
+        expect(execute).not.toHaveBeenCalled();
+      });
+    });
+
+    it.each(['cancelled', 'cannot fit'] as const)(
+      'does not restart an expert when retry backoff is %s',
+      async (scenario) => {
+        await withDeadlineClock(async (clock) => {
+          const factory = vi.fn(() =>
+            ok(createMockExpert({ executeResult: err(new AgentError('ECONNRESET')) }))
+          );
+          const executor = createStepExecutor({ expertFactory: { createForRole: factory } });
+          const controller = new AbortController();
+          const result = executor.execute(
+            { id: 'step1', agent: 'code_expert', action: 'analyze', inputs: {}, retries: 2 },
+            context,
+            {
+              signal: controller.signal,
+              retryDelayMs: 200,
+              deadlineAtMs: clock.now() + (scenario === 'cancelled' ? 1_000 : 200),
+            }
+          );
+          await clock.advanceBy(10);
+          if (scenario === 'cancelled') {
+            controller.abort(new Error('Stopped by caller'));
+          }
+          const stopped = await result;
+          expect(stopped.ok).toBe(false);
+          if (!stopped.ok && scenario === 'cancelled') {
+            expect(stopped.error.cause).toBe(controller.signal.reason);
+          }
+          expect(factory).toHaveBeenCalledTimes(1);
+        });
+      }
+    );
+
     // #4672 seam test. `isNonRetryableError` was structurally unable to fire —
     // every failure reaches it wrapped in a `WorkflowError`, whose code is
     // hardcoded and whose name is never 'ValidationError'. Unit-testing the

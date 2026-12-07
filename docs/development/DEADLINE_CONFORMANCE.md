@@ -58,7 +58,9 @@ The lifecycle test pins an 800 ms client deadline and separate 30,000 ms server 
 
 ## Current boundaries
 
-The orchestration, review, and consensus changes propagate deadlines through the migrated paths. Panel calls that receive no inherited cutoff still use the legacy declared guard. `run_workflow` retains a per-phase timeout and its request wrapper does not opt into abort-on-timeout. These are migration sites for a single effective cutoff. [#7794](https://github.com/nexus-substrate/nexus-agents/pull/7794) · [#7795](https://github.com/nexus-substrate/nexus-agents/pull/7795)
+The orchestration, review, and consensus changes propagate deadlines through the migrated paths. Panel calls that receive no inherited cutoff still use the legacy declared guard. [#7794](https://github.com/nexus-substrate/nexus-agents/pull/7794) · [#7795](https://github.com/nexus-substrate/nexus-agents/pull/7795)
+
+The linear `run_workflow` seam tests reuse the virtual clock and exercise the registered tool, engine, queue, and real step executor with a fake expert. The request or detached job cutoff includes template loading and every phase. The input `timeoutMs` remains a per-phase limit inside that cutoff. Deadline expiry aborts running experts and prevents late results from recording success. Template loading can finish after expiry because its interface does not accept a signal. Graph workflows have their own execution path.
 
 The retry properties use on-time virtual timers. The CLI adapter owns setup admission, rechecks the budget after an overslept backoff, and supplies in-flight cancellation. Keep the existing module-level regression tests alongside these cross-boundary cases. [#7797](https://github.com/nexus-substrate/nexus-agents/pull/7797)
 
