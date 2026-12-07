@@ -50,6 +50,10 @@ function makePark(): Park {
 
 let memoryPark: Park | undefined;
 let dispatchPark: Park | undefined;
+let executorPark: Park | undefined;
+let rejectExecutor = false;
+let reflectionPark: Park | undefined;
+let reflectionSignal: AbortSignal | undefined;
 
 vi.mock('../../context/context-retriever.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../context/context-retriever.js')>();
@@ -88,7 +92,16 @@ vi.mock('./orchestrate-dispatch.js', async (importOriginal) => ({
 
 // The reflection call spends a model call on the dummy adapter; keep it inert.
 vi.mock('./orchestrate-reflection.js', () => ({
-  generateReflection: () => Promise.resolve(undefined),
+  generateReflection: async (
+    _task: string,
+    _results: unknown,
+    _adapter: unknown,
+    signal: AbortSignal
+  ): Promise<undefined> => {
+    reflectionSignal = signal;
+    await reflectionPark?.wait();
+    return undefined;
+  },
 }));
 
 import {
@@ -101,9 +114,11 @@ import { NOOP_NOTIFIER } from '../mcp-notifier.js';
 import { createLogger } from '../../core/index.js';
 import { registerCancelJobTool } from './cancel-job-tool.js';
 import { RateLimiter } from '../middleware/index.js';
+import { readJobResultFromTaskState } from '../jobs/task-state-source.js';
 import { readJobResult, writeJobPending } from '../jobs/job-result-store.js';
 import { _resetForTests as resetJobConcurrency, getInFlight } from '../jobs/job-concurrency.js';
 import { resetNexusDataDirCache } from '../../config/nexus-data-dir.js';
+import { SecurityConfigSchema } from '../../config/schemas-security.js';
 import type { IModelAdapter } from '../../core/index.js';
 import type { IOrchestrator } from '../../core/types/orchestrator.js';
 
@@ -137,8 +152,10 @@ function countingOrchestrator(): IOrchestrator {
     ...inner,
     getStatus: inner.getStatus.bind(inner),
     cancel: inner.cancel.bind(inner),
-    execute: (definition, inputs, options) => {
+    execute: async (definition, inputs, options) => {
       stageCalls.push('orchestrator');
+      await executorPark?.wait();
+      if (rejectExecutor) throw new Error('late executor failure');
       return inner.execute(definition, inputs, options);
     },
   };
@@ -200,6 +217,10 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
     stageCalls.length = 0;
     memoryPark = undefined;
     dispatchPark = undefined;
+    executorPark = undefined;
+    rejectExecutor = false;
+    reflectionPark = undefined;
+    reflectionSignal = undefined;
   });
 
   afterEach(() => {
@@ -210,6 +231,36 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
     resetNexusDataDirCache();
     resetJobConcurrency();
     rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('charges preparation against the registered request override', async () => {
+    vi.useFakeTimers();
+    try {
+      memoryPark = makePark();
+      const orchestrate = captureHandler((server) => {
+        registerOrchestrateTool(server, {
+          ...orchestrateDeps(),
+          security: SecurityConfigSchema.parse({
+            timeout: {
+              defaultTimeoutMs: 30_000,
+              maxTimeoutMs: 300_000,
+              enableLogging: true,
+              uriValidation: true,
+              perToolTimeout: { orchestrate: 2_000 },
+            },
+          }),
+        });
+      });
+      const result = orchestrate({ task: COMPLEX_TASK });
+      await memoryPark.started;
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect((await result).content[0]?.text).toContain('orchestration overall deadline exceeded');
+      memoryPark.release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(stageCalls).toEqual(['memory']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a cancel during the memory read stops before worker dispatch', async () => {
@@ -264,6 +315,48 @@ describe('cancel_job interrupts an in-flight orchestrate (#6305)', () => {
 
     expect(stageCalls).toEqual(['memory']);
     expect(readJobResult(jobId)?.status).toBe('cancelled');
+  });
+
+  it.each([false, true])(
+    'retains async deadline failure when a late executor rejects: %s',
+    async (reject) => {
+      rejectExecutor = reject;
+      vi.stubEnv('NEXUS_TIMEOUT_CLASS_ASYNC_JOB_BODY_MS', '2000');
+      vi.useFakeTimers();
+      executorPark = makePark();
+      try {
+        const { orchestrate } = handlers();
+        const jobId = await startJob(orchestrate);
+        await executorPark.started;
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(readJobResult(jobId)?.status).toBe('failed');
+        expect(readJobResultFromTaskState(jobId)?.status).toBe('failed');
+        executorPark.release();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(readJobResultFromTaskState(jobId)).toMatchObject({
+          status: 'failed',
+          error: expect.stringContaining('orchestration overall deadline exceeded'),
+        });
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+      }
+    }
+  );
+
+  it('completes the primary orchestration while optional reflection is still pending', async () => {
+    reflectionPark = makePark();
+    try {
+      const { orchestrate } = handlers();
+      const jobId = await startJob(orchestrate);
+      await reflectionPark.started;
+      await settle();
+      expect(stageCalls).toEqual(['memory', 'dispatch', 'orchestrator']);
+      expect(readJobResult(jobId)?.status).toBe('complete');
+      expect(reflectionSignal?.aborted).toBe(true);
+    } finally {
+      reflectionPark.release();
+    }
   });
 
   it('runs every stage when nothing cancels — the empty case', async () => {

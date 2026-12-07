@@ -30,6 +30,8 @@ import type { RequestContext } from './request-context.js';
 import type { MiddlewareContext } from './middleware-chain.js';
 import { createDefaultPolicyFirewall, PolicyFirewall } from './policy.js';
 import { RateLimiter } from './rate-limiter.js';
+import { abortSignalStorage } from '../mcp-notifier.js';
+import { ERROR_ENVELOPE_META_KEY } from '../error-envelope.js';
 
 // =============================================================================
 // Test Utilities
@@ -1509,4 +1511,35 @@ describe('ambient request context (#4981)', () => {
 
     expect(getCurrentRequestContext()).toBeUndefined();
   });
+});
+
+describe('timeout guard failure classification', () => {
+  it.each([
+    ['GUARD_ERROR', 'internal', 1_000, undefined],
+    ['INVALID_TIMEOUT', 'validation', 0, undefined],
+    ['OPERATION_CANCELLED', 'business', 1_000, AbortSignal.abort()],
+  ] as const)(
+    'reports %s without a retry hint or private error text',
+    async (code, category, timeoutMs, signal) => {
+      const handler = vi.fn(() => Promise.reject(new Error('private provider diagnostic')));
+      const wrapped = createMiddlewareChain({
+        toolName: 'pr_review',
+        timeout: { defaultTimeoutMs: timeoutMs },
+        logger: createMockLogger(),
+      })(handler);
+      const result = await (signal === undefined
+        ? wrapped({})
+        : abortSignalStorage.run(signal, () => wrapped({})));
+      expect(result._meta).toMatchObject({
+        [ERROR_ENVELOPE_META_KEY]: {
+          errorCategory: category,
+          isRetryable: false,
+          detail: { code },
+        },
+      });
+      expect(JSON.stringify(result)).not.toContain('private provider diagnostic');
+      expect(JSON.stringify(result)).not.toContain('dispatch');
+      expect(handler).toHaveBeenCalledTimes(code === 'GUARD_ERROR' ? 1 : 0);
+    }
+  );
 });

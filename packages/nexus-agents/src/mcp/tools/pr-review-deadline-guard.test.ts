@@ -13,22 +13,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { VoterRole } from '../../cli/vote-types.js';
+import type { CollectRealVotesOptions } from '../../cli/voter-agents.js';
 
 vi.mock('../middleware/tool-wrapper.js', () => ({
   wrapToolWithTimeout: (_name: string, fn: unknown) => fn,
   toSdkCallback: (fn: unknown) => fn,
-  getToolTimeout: () => 900_000,
+  getToolTimeout: () => 30_000,
 }));
 vi.mock('../middleware/secure-handler.js', () => ({
   createSecureHandler: (fn: unknown) => fn,
 }));
-const collectRealVotesMock =
-  vi.fn<(opts: { roles: readonly VoterRole[]; runsAs?: string }) => Promise<unknown>>();
+const collectRealVotesMock = vi.fn<(opts: CollectRealVotesOptions) => Promise<unknown>>();
 vi.mock('../../cli/voter-agents.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../cli/voter-agents.js')>()),
-  collectRealVotes: (opts: { roles: readonly VoterRole[]; runsAs?: string }): Promise<unknown> =>
-    collectRealVotesMock(opts),
+  collectRealVotes: (opts: CollectRealVotesOptions): Promise<unknown> => collectRealVotesMock(opts),
 }));
 
 import { registerPrReviewTool } from './pr-review-tool.js';
@@ -102,6 +100,7 @@ describe('pr_review panel deadline guard (#7764)', () => {
     ['async', 'async-job'],
     ['sync', 'request'],
   ] as const)('a %s review hands the collector runsAs %s', async (dispatch, runsAs) => {
+    const startedAt = Date.now();
     const result = await captureHandler()(
       { prTitle: 'x', prDiff: DIFF, simulate: true, dispatch },
       CTX
@@ -112,12 +111,20 @@ describe('pr_review panel deadline guard (#7764)', () => {
       ] as string;
       await vi.waitFor(
         () => {
-          expect(readJobResult(jobId)?.status).not.toBe('pending');
+          expect(readJobResult(jobId)?.status).toBe('complete');
         },
         { timeout: 10_000, interval: 20 }
       );
     }
     expect(collectRealVotesMock).toHaveBeenCalled();
-    expect(collectRealVotesMock.mock.calls[0]?.[0].runsAs).toBe(runsAs);
+    const voteOptions = collectRealVotesMock.mock.calls[0]?.[0];
+    expect(voteOptions?.runsAs).toBe(runsAs);
+    if (dispatch === 'sync') {
+      expect(voteOptions?.requestDeadlineAtMs).toBeGreaterThanOrEqual(startedAt + 20_000);
+      expect(voteOptions?.requestDeadlineAtMs).toBeLessThanOrEqual(Date.now() + 20_000);
+    } else {
+      expect(voteOptions?.requestDeadlineAtMs).toBeUndefined();
+      expect(voteOptions?.jobDeadlineAtMs).toBeGreaterThan(startedAt + 20_000);
+    }
   });
 });

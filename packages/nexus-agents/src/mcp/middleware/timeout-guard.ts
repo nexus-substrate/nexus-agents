@@ -25,10 +25,7 @@ import {
  * Error codes for timeout-related failures.
  */
 export type TimeoutErrorCode =
-  | 'OPERATION_TIMEOUT'
-  | 'OPERATION_CANCELLED'
-  | 'INVALID_TIMEOUT'
-  | 'GUARD_ERROR';
+  'OPERATION_TIMEOUT' | 'OPERATION_CANCELLED' | 'INVALID_TIMEOUT' | 'GUARD_ERROR';
 
 /**
  * Timeout guard error.
@@ -92,7 +89,10 @@ const NEAR_TIMEOUT_THRESHOLD = TIMEOUT_GUARD.nearTimeoutThreshold;
 interface TimeoutState {
   timeoutId: ReturnType<typeof setTimeout> | undefined;
   timedOut: boolean;
+  removeAbortListener?: () => void;
 }
+
+const CLIENT_CANCELLED = new Error('Operation cancelled by client');
 
 /**
  * Creates a timeout error for operation timeout.
@@ -165,8 +165,11 @@ export class TimeoutGuard {
     timeoutMs: number;
     operationName: string;
   } {
+    const requestedMs = options?.timeoutMs ?? this.defaultTimeoutMs;
     return {
-      timeoutMs: Math.min(options?.timeoutMs ?? this.defaultTimeoutMs, this.maxTimeoutMs),
+      timeoutMs: Number.isFinite(requestedMs)
+        ? Math.min(requestedMs, this.maxTimeoutMs)
+        : requestedMs,
       operationName: options?.operationName ?? 'unknown',
     };
   }
@@ -208,12 +211,10 @@ export class TimeoutGuard {
         options?.signal
       );
       return this.handleSuccess(result, startTime, timeoutMs, operationName);
-    } catch {
-      const cancelled = options?.signal?.aborted === true && !state.timedOut;
-      return err(
-        this.handleFailure(state.timedOut, operationName, timeoutMs, startTime, cancelled)
-      );
+    } catch (cause) {
+      return err(this.handleFailure(state.timedOut, operationName, timeoutMs, startTime, cause));
     } finally {
+      state.removeAbortListener?.();
       if (state.timeoutId !== undefined) {
         clearTimeout(state.timeoutId);
       }
@@ -221,7 +222,7 @@ export class TimeoutGuard {
   }
 
   private validateTimeout(timeoutMs: number, operationName: string): TimeoutError | null {
-    if (timeoutMs <= 0) {
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
       return {
         code: 'INVALID_TIMEOUT',
         message: `Invalid timeout: ${String(timeoutMs)}ms`,
@@ -244,30 +245,31 @@ export class TimeoutGuard {
     onTimeout?: () => void,
     signal?: AbortSignal
   ): Promise<T> {
+    if (signal?.aborted === true) throw CLIENT_CANCELLED;
+
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
       state.timeoutId = setTimeout(() => {
         state.timedOut = true;
-        onTimeout?.();
         reject(new Error(`Operation timed out after ${String(timeoutMs)}ms`));
+        onTimeout?.();
       }, timeoutMs);
     });
 
-    const promises: Array<Promise<T>> = [operation(), timeoutPromise];
-
-    // Race against client AbortSignal if provided
-    if (signal !== undefined && !signal.aborted) {
-      const abortPromise = new Promise<never>((_resolve, reject) => {
-        signal.addEventListener(
-          'abort',
-          () => {
-            reject(new Error('Operation cancelled by client'));
-          },
-          { once: true }
-        );
-      });
-      promises.push(abortPromise);
+    const promises: Array<Promise<T>> = [timeoutPromise];
+    if (signal !== undefined) {
+      promises.push(
+        new Promise<never>((_resolve, reject) => {
+          const onAbort = (): void => {
+            reject(CLIENT_CANCELLED);
+          };
+          signal.addEventListener('abort', onAbort, { once: true });
+          state.removeAbortListener = () => {
+            signal.removeEventListener('abort', onAbort);
+          };
+        })
+      );
     }
-
+    promises.push((async () => operation())());
     return Promise.race(promises);
   }
 
@@ -301,11 +303,11 @@ export class TimeoutGuard {
     operationName: string,
     timeoutMs: number,
     startTime: number,
-    cancelled = false
+    cause: unknown
   ): TimeoutError {
     const durationMs = getTimeProvider().now() - startTime;
 
-    if (cancelled) {
+    if (cause === CLIENT_CANCELLED && !timedOut) {
       this.logger.info('Operation cancelled by client', {
         operation: operationName,
         durationMs,
@@ -326,7 +328,7 @@ export class TimeoutGuard {
       return createTimeoutError(operationName, timeoutMs);
     }
 
-    return createGuardError(new Error('Unknown error'), operationName);
+    return createGuardError(cause, operationName);
   }
 
   /**

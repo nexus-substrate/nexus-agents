@@ -483,14 +483,9 @@ Sending the removed alias alongside `dispatch` also fails validation, even when 
 
 ### Operator diagnostic
 
-`toSdkCallbackWithTimeoutCheck` (`packages/nexus-agents/src/mcp/middleware/tool-wrapper.ts`) emits a WARN at invocation time when a tool's configured budget exceeds the SDK default AND the request arrived without `_meta.progressToken`. The WARN names the tool, the configured budget, and the SDK default — operators can grep server logs to confirm whether a "tool timed out" failure is actually a client-config mismatch rather than a real CLI failure. (Source: audit on #2619 / #2631.)
+Run `nexus-agents doctor` to see the resolved operation-class defaults, the requested values, and the applicable class caps. The shared resolver gives precedence to an explicit registration override. The `pr_review` registration supplies none, so its request guard comes from `security.timeout.perToolTimeout.pr_review` or, when absent, the operation class resolver. The wrapper caps that result at 3,600,000 ms. The security schema's 300,000 ms default maximum applies to factory paths that consume it. The `pr_review` wrapper uses its own 3,600,000 ms maximum. An async review body has an independent job lifetime.
 
-```
-[warn] MCP tool budget exceeds client default and no progressToken received — request likely to be killed by client before server-side deadline
-  tool=consensus_vote configuredTimeoutMs=600000 mcpSdkDefaultMs=60000
-```
-
-If you see this WARN on every long-running tool call, the client is misconfigured — fix the client, not the server timeout.
+`toSdkCallbackWithTimeoutCheck` warns when the configured tool budget exceeds the SDK default and the request arrives without `_meta.progressToken`. This compares the server guard with a baseline. The server cannot infer the actual client deadline or whether progress resets it, even when it receives a token. Check the client settings or use async dispatch for long calls.
 
 ### Correlation-keyed event log (#2703)
 
