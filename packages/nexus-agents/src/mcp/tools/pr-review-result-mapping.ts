@@ -9,7 +9,11 @@
  */
 
 import { MAX_SUMMARY_RECORD_CHARS } from '../../audit/pr-review-record-store.js';
-import type { AgentVoteResult } from '../../cli/vote-types.js';
+import type { AgentVoteResult, VoterRole } from '../../cli/vote-types.js';
+import type { ResolvedVoterProject } from '../../cli/voter-project.js';
+import type { DecisionCostSummary } from '../../observability/decision-cost.js';
+import type { PrReviewRecordOutcome } from './pr-review-record-producer.js';
+import type { PrReviewBindingCoverage } from './pr-review-diff-budget.js';
 import { isAbsentSeat } from '../../cli/voter-unverifiable.js';
 import {
   BLOCKING_SEVERITY_FLOOR,
@@ -19,12 +23,91 @@ import {
   parseFindings,
   type Finding,
 } from './pr-review-findings.js';
-import {
-  mapVoteDecisionToPrDecision,
-  PR_REVIEW_ROLES,
-  type PrReviewAggregate,
-  type PrReviewVote,
-} from './pr-review-tool.js';
+import { mapVoteDecisionToPrDecision, PR_REVIEW_ROLES } from './pr-review-tool.js';
+
+export type PrReviewDecision = 'approve' | 'request_changes' | 'abstain';
+
+export interface PrReviewVote {
+  readonly role: VoterRole;
+  readonly decision: PrReviewDecision;
+  readonly confidence: number;
+  /** Free-form reasoning from the voter — full text including the
+   * findings YAML block (which is also parsed into `findings` below). */
+  readonly reasoning: string;
+  /** Structured findings parsed from the voter's reasoning per #2225 +
+   * #2233 Child 3. Each Finding has a verification gate output and a
+   * derived `verified` boolean. Only verified medium-or-higher findings trigger
+   * the finding tier; all request_changes votes count in the soft tier. */
+  readonly findings: readonly Finding[];
+  /** Derived from the canonical union so a new seat kind (#6094) cannot be dropped here. */
+  readonly source: AgentVoteResult['source'];
+  readonly cli?: string | undefined;
+  /** Configured model and provider-reported identity, when each is known. */
+  readonly model?: string | undefined;
+  readonly servedModel?: string | undefined;
+  readonly processingTimeMs: number;
+  readonly errorMessage?: string;
+}
+
+/** Aggregate decision shape (#2250 Child 7). When `summary` is
+ * `request_changes`, `verified` distinguishes high-confidence
+ * blockers (two distinct roles corroborate verified medium-or-higher findings at the same
+ * file within ±3 lines) from unconfirmed findings and majority-dissent blocks.
+ * Reviewers should apply the verification gate themselves on
+ * unverified soft blocks. */
+export interface PrReviewAggregate {
+  readonly decision: PrReviewDecision;
+  readonly verified: boolean;
+  /** Explains sub-floor findings, unconfirmed findings or panel shortfalls.
+   * Under `absolute_quorum` (#4132), a degraded approval is represented by
+   * `abstain` + `verified:false` + `reason` because there is no `no_quorum` state.
+   * Absent when the verdict needs no such explanation. */
+  readonly reason?: string;
+}
+
+export interface PrReviewResponse {
+  /** Discloses sub-floor findings, unconfirmed findings or quorum shortfalls. */
+  readonly reason?: string;
+  readonly summary: PrReviewDecision;
+  /** True when the request_changes / approve outcome was driven by
+   * corroborated verified findings or complete unanimous approval; false for
+   * unconfirmed findings, majority dissent or an incomplete panel. */
+  readonly verified: boolean;
+  readonly approveCount: number;
+  readonly requestChangesCount: number;
+  readonly abstainCount: number;
+  readonly errorCount: number;
+  /** Seats that could not read the diff (#6094). Always present; not inside `abstainCount`. */
+  readonly unverifiableCount: number;
+  readonly reviews: readonly PrReviewVote[];
+  readonly totalDurationMs: number;
+  /**
+   * The project the panel judged and how the name was decided (#6123): the
+   * caller's `project` input, else derived from the server's working
+   * directory, else `nexus-agents`. Always present.
+   */
+  readonly project: ResolvedVoterProject;
+  /**
+   * Per-decision cost rollup (#3855): per-voter / per-model token + USD totals
+   * for this governed review. Rides the existing response — no new MCP tool.
+   * Totals are a floor when `costSummary.unmeasuredVoters > 0` (voters whose
+   * adapter reported no usage are counted as unmeasured, not a measured $0).
+   */
+  readonly costSummary?: DecisionCostSummary;
+  /**
+   * Option-C audit-record persistence outcome (#4031). Present on every
+   * response: `persisted: true` with the record's binding + sequence when an
+   * authentic record was written, otherwise `persisted: false` with the reason.
+   */
+  readonly recordOutcome?: PrReviewRecordOutcome;
+  /**
+   * Large-diff review coverage (#4140, #6003). Present when the panel read a
+   * packed subset (`panelRead: 'partial'`) OR the audit hash binds only a prefix
+   * of the diff (`binding: 'prefix'`); absent when both are full. Byte fields
+   * are UTF-8.
+   */
+  readonly coverage?: PrReviewBindingCoverage;
+}
 
 /** Resolves findings for a voter result. Preferred path is the top-level
  * `vote.findings` array (#2245 v4 follow-up — JSON-native, lossless). Falls
@@ -55,6 +138,8 @@ export function toPrReviewVote(result: AgentVoteResult): PrReviewVote {
     findings: resolveFindings(result),
     source: result.source,
     cli: result.cli,
+    ...(result.model !== undefined && { model: result.model }),
+    ...(result.servedModel !== undefined && { servedModel: result.servedModel }),
     processingTimeMs: result.processingTimeMs,
     ...(result.error !== undefined && { errorMessage: result.error }),
   };

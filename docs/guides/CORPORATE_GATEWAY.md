@@ -78,6 +78,39 @@ NEXUS_GATEWAY_COST = "openai-compat=free"
 
 Without `env_vars` (or an `env` entry), Codex starts the server without the gateway variables and nexus-agents falls back to CLI subprocesses.
 
+For a bounded PR review from Codex Cloud, use the absolute path to the verified
+Nexus build as the stdio server command and set `cwd` to the checked-out PR head.
+`repoPath` controls where review evidence is stored. It does not choose the
+reviewers' working directory. Keep the server definition task-local.
+
+```toml
+[mcp_servers.nexus-review]
+command = "node"
+args = ["/absolute/path/to/nexus-agents/packages/nexus-agents/dist/cli.js", "--mode=server"]
+cwd = "/absolute/path/to/reviewed-checkout"
+env_vars = ["NEXUS_OPENAI_COMPAT_URL", "NEXUS_OPENAI_COMPAT_KEY"]
+enabled_tools = ["pr_review", "consensus_vote", "list_available_models", "get_job_result", "list_jobs", "cancel_job"]
+```
+
+Supply both gateway variables through the authorized runtime environment. Run
+`node /absolute/path/to/nexus-agents/packages/nexus-agents/dist/cli.js doctor --gateway`
+in that environment to check authenticated catalog discovery without a
+completion. A populated catalog does not establish that any particular model
+can complete a request. For the first authorized live call, check the completed
+seats for provider-reported `servedModel`. The adjacent `model` field records the
+configured identity.
+
+Check out and record the exact PR head. Pass the canonical diff from its
+merge-base, within the tool input limit, along with `baseSha`, `prNumber`,
+`project`, and `simulate: false`. For a long review, use `dispatch: "async"`,
+poll `get_job_result` with the returned `jobId`, and use `cancel_job` if the client
+stops waiting. Synchronous reviews use the effective `pr_review` request guard
+(900 seconds by default). An async job uses the independent `async-job-body`
+guard (3,600 seconds by default). A cancelled review cannot publish a verdict
+or append a PR-review record. A timeout hint directs clients to async dispatch
+when the synchronous guard expires. Async dispatch still requires a usable,
+authorized reviewer transport.
+
 ### OpenCode (`opencode.json`)
 
 ```json

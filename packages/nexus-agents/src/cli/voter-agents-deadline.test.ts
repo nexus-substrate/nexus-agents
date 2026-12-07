@@ -989,13 +989,34 @@ describe('resolvePanelDeadline clamps below the guard that bounds the run (#7764
     expect(overallDeadlineMs).toBe(getMcpSafeDeadlineMs(computed, 'consensus_vote'));
   });
 
+  it('keeps a short remaining review budget below the sync guard', () => {
+    const requestDeadlineAtMs = Date.now() + 20_000;
+    const result = resolvePanelDeadline({ ...budget, requestDeadlineAtMs }, quietLogger());
+    expect(result.deadlineAtMs).toBe(requestDeadlineAtMs);
+    expect(result.overallDeadlineMs).toBeLessThanOrEqual(20_000);
+  });
+
   it('an async-job panel keeps the full computed budget, because the job guard is far larger', () => {
     const { overallDeadlineMs } = resolvePanelDeadline(
-      { ...budget, runsAs: 'async-job' },
+      { ...budget, runsAs: 'async-job', requestDeadlineAtMs: Date.now() + 20_000 },
       quietLogger()
     );
     expect(overallDeadlineMs).toBe(computed);
     expect(overallDeadlineMs).toBeGreaterThan(getMcpSafeDeadlineMs(computed, 'consensus_vote'));
+  });
+
+  it('deducts preparation time from the inherited job deadline', () => {
+    vi.useFakeTimers();
+    try {
+      const jobDeadlineAtMs = Date.now() + 20_000;
+      vi.advanceTimersByTime(15_000);
+      const options = { ...budget, runsAs: 'async-job' as const, jobDeadlineAtMs };
+      expect(resolvePanelDeadline(options, quietLogger()).overallDeadlineMs).toBe(5_000);
+      vi.advanceTimersByTime(5_001);
+      expect(resolvePanelDeadline(options, quietLogger()).overallDeadlineMs).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('omitting runsAs keeps the request clamp (no behaviour change for existing callers)', () => {
@@ -1004,7 +1025,7 @@ describe('resolvePanelDeadline clamps below the guard that bounds the run (#7764
     expect(omitted.overallDeadlineMs).toBe(request.overallDeadlineMs);
   });
 
-  it('getAsyncJobSafeDeadlineMs caps at the job guard less the buffer, and never drops below the floor', () => {
+  it('getAsyncJobSafeDeadlineMs caps at the job guard less the buffer, without inflating short durations', () => {
     const huge = getAsyncJobSafeDeadlineMs(Number.MAX_SAFE_INTEGER);
     expect(huge).toBeLessThan(Number.MAX_SAFE_INTEGER);
     expect(getAsyncJobSafeDeadlineMs(huge + 1)).toBe(huge);
