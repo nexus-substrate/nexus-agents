@@ -1005,13 +1005,27 @@ describe('resolvePanelDeadline clamps below the guard that bounds the run (#7764
     expect(overallDeadlineMs).toBeGreaterThan(getMcpSafeDeadlineMs(computed, 'consensus_vote'));
   });
 
+  it('deducts preparation time from the inherited job deadline', () => {
+    vi.useFakeTimers();
+    try {
+      const jobDeadlineAtMs = Date.now() + 20_000;
+      vi.advanceTimersByTime(15_000);
+      const options = { ...budget, runsAs: 'async-job' as const, jobDeadlineAtMs };
+      expect(resolvePanelDeadline(options, quietLogger()).overallDeadlineMs).toBe(5_000);
+      vi.advanceTimersByTime(5_001);
+      expect(resolvePanelDeadline(options, quietLogger()).overallDeadlineMs).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('omitting runsAs keeps the request clamp (no behaviour change for existing callers)', () => {
     const omitted = resolvePanelDeadline(budget, quietLogger());
     const request = resolvePanelDeadline({ ...budget, runsAs: 'request' }, quietLogger());
     expect(omitted.overallDeadlineMs).toBe(request.overallDeadlineMs);
   });
 
-  it('getAsyncJobSafeDeadlineMs caps at the job guard less the buffer, and never drops below the floor', () => {
+  it('getAsyncJobSafeDeadlineMs caps at the job guard less the buffer, without inflating short durations', () => {
     const huge = getAsyncJobSafeDeadlineMs(Number.MAX_SAFE_INTEGER);
     expect(huge).toBeLessThan(Number.MAX_SAFE_INTEGER);
     expect(getAsyncJobSafeDeadlineMs(huge + 1)).toBe(huge);

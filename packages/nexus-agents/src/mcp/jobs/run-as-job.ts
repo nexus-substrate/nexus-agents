@@ -43,7 +43,7 @@ import { registerJobAbort, unregisterJobAbort } from './job-abort-registry.js';
 import { bridgePipelineEventsToHeartbeat } from './job-heartbeat-bridge.js';
 import { registerIdempotentJob, shortCircuitOrFreshJobId } from './job-idempotency.js';
 import { release, suggestRetryAfterMs, tryAcquire } from './job-concurrency.js';
-import { MCP_TIMEOUTS, resolveClassGuardMs } from '../../config/timeouts.js';
+import { MCP_TIMEOUTS, getSafeInnerTimeoutMs, resolveClassGuardMs } from '../../config/timeouts.js';
 import { withAsyncTaskStateDispatch } from '../../context/structured-task-state.js';
 
 /**
@@ -369,7 +369,13 @@ export interface RunAsJobParams<I, R, E = ToolResult> {
    * valid (trailing params are ignored). Its resolved value is recorded as the
    * job's `complete` result; a rejection is recorded as `failed`.
    */
-  readonly run: (jobId: string, input: I, signal: AbortSignal, progress: () => void) => Promise<R>;
+  readonly run: (
+    jobId: string,
+    input: I,
+    signal: AbortSignal,
+    progress: () => void,
+    deadlineAtMs: number
+  ) => Promise<R>;
   /** Per-tool envelope builders. Defaults to the {@link ToolResult} set. */
   readonly toEnvelope?: JobEnvelopeBuilders<E>;
   /** Optional logger for the background failure path. */
@@ -568,7 +574,9 @@ export async function runJobInBackground<I, R, E>(
   jobId: string,
   params: RunAsJobParams<I, R, E>
 ): Promise<void> {
+  const startedAtMs = Date.now();
   const guardMs = resolveClassGuardMs(ASYNC_JOB_BODY_GUARD_CLASS);
+  const deadlineAtMs = startedAtMs + getSafeInnerTimeoutMs(guardMs, guardMs);
   // Once per job, at info: the guard is operator-tunable (#5995), so the value
   // a job actually ran under is the record, not the config that produced it.
   params.logger?.info(`Async ${params.toolName} job started under runaway guard`, {
@@ -592,7 +600,7 @@ export async function runJobInBackground<I, R, E>(
     // never fire afterward.
     const body = withAsyncTaskStateDispatch(
       jobId,
-      () => params.run(jobId, params.input, controller.signal, guard.progress),
+      () => params.run(jobId, params.input, controller.signal, guard.progress, deadlineAtMs),
       dispatchId
     );
     const result = await Promise.race([body, guard.expired]);

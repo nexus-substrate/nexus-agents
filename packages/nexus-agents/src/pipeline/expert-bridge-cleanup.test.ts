@@ -97,7 +97,7 @@ describe('expert MCP config cleanup (#4631)', () => {
       });
       expect(result.success).toBe(exit === 'success');
       if (exit !== 'success') expect(result.error).toContain(EXIT_ERRORS[exit]);
-      expect(executeTask).toHaveBeenCalledTimes(1);
+      expect(executeTask).toHaveBeenCalledTimes(exit === 'pre-abort' ? 0 : 1);
       expect(readdirSync(scratch)).toEqual([]);
     }
   );

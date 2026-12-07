@@ -434,6 +434,7 @@ async function executePrReviewBody(
      */
     signal?: AbortSignal | undefined;
     requestDeadlineAtMs?: number | undefined;
+    jobDeadlineAtMs?: number | undefined;
     /** `runAsJob`'s liveness heartbeat (#6162), fired per settled seat. Absent in sync mode. */
     onVoteCollected?: (() => void) | undefined;
   } = {}
@@ -503,6 +504,7 @@ function collectReviewVotes(
     signal?: AbortSignal | undefined;
     onVoteCollected?: (() => void) | undefined;
     requestDeadlineAtMs?: number | undefined;
+    jobDeadlineAtMs?: number | undefined;
     /** Set only by the async job body (#3731). */
     jobId?: string | undefined;
   }
@@ -520,6 +522,33 @@ function collectReviewVotes(
     // #7764: a job body is bounded by the async-job guard, not the sync request cap.
     runsAs: opts.jobId !== undefined ? 'async-job' : 'request',
     requestDeadlineAtMs: opts.requestDeadlineAtMs,
+    jobDeadlineAtMs: opts.jobDeadlineAtMs,
+  });
+}
+
+function dispatchPrReview(
+  input: PrReviewInput,
+  logger: ILogger,
+  opts: { gatewayAdapters?: readonly IModelAdapter[]; sanitization: ReviewSanitizationInput }
+): ToolResult {
+  return runAsJob<PrReviewInput, ToolResult>({
+    toolName: 'pr_review',
+    input,
+    freshJobId: () => `pr-${randomUUID()}`,
+    // #5393: arity 5 — signal, per-seat heartbeat, and the independent job deadline.
+    run: (jobId, _input, signal, onVoteCollected, jobDeadlineAtMs) =>
+      attachPartialsOnCancel(
+        jobId,
+        'pr_review',
+        executePrReviewBody(input, logger, {
+          ...opts,
+          jobId,
+          signal,
+          onVoteCollected,
+          jobDeadlineAtMs,
+        })
+      ),
+    logger,
   });
 }
 
@@ -533,9 +562,8 @@ function makePrReviewHandler(timeoutMs: number, gatewayAdapters?: readonly IMode
   // hash of the RAW diff; without it the proposal's own count is 0, the record
   // binds bytes no voter saw, and the disclosure is absent from the one path
   // that persists a governance record.
-  const adapterOpt = gatewayAdapters !== undefined ? { gatewayAdapters } : {};
   return async function prReviewHandler(args: unknown, ctx: HandlerContext): Promise<ToolResult> {
-    const start = Date.now();
+    const requestDeadlineAtMs = Date.now() + getSafeInnerTimeoutMs(timeoutMs, timeoutMs);
     const parsed = PrReviewInputSchema.safeParse(args);
     if (!parsed.success) {
       return toolStructuredError({
@@ -555,35 +583,20 @@ function makePrReviewHandler(timeoutMs: number, gatewayAdapters?: readonly IMode
     }
 
     try {
-      const opts = { ...adapterOpt, sanitization: sanitizationViewOf(ctx) };
+      const opts = {
+        ...(gatewayAdapters !== undefined && { gatewayAdapters }),
+        sanitization: sanitizationViewOf(ctx),
+      };
       // #3731: async dispatch — the 5-voter live fan-out can exceed the MCP
       // request timeout. pr_review has no sessionId, so a fresh `pr-<uuid>` jobId
       // is always minted (no idempotency surface). Returns a pending envelope.
       if (input.dispatch === 'async') {
-        return runAsJob<PrReviewInput, ToolResult>({
-          toolName: 'pr_review',
-          input,
-          freshJobId: () => `pr-${randomUUID()}`,
-          // #6750: on a cancel the body throws VoteCancelledError; the seats it
-          // had collected are attached to the `cancelled` record, with no verdict.
-          // #5393: arity 4 — signal + #6162 progress (heartbeat per settled
-          // seat). `runAsJob` derives `signalAccepted` from `run.length`, so
-          // taking the signal is what makes the job record say cancellation
-          // works — the claim follows the capability. The signal reaches
-          // `collectRealVotes`, so `cancel_job` stops the seats not yet launched.
-          run: (jobId, _input, signal, onVoteCollected) =>
-            attachPartialsOnCancel(
-              jobId,
-              'pr_review',
-              executePrReviewBody(input, ctx.logger, { ...opts, jobId, signal, onVoteCollected })
-            ),
-          logger: ctx.logger,
-        });
+        return dispatchPrReview(input, ctx.logger, opts);
       }
       return await executePrReviewBody(input, ctx.logger, {
         ...opts,
         signal: abortSignalStorage.getStore(),
-        requestDeadlineAtMs: start + getSafeInnerTimeoutMs(timeoutMs, timeoutMs),
+        requestDeadlineAtMs,
       });
     } catch (error) {
       // #3731 discoverability: a sync run that times out (or otherwise fails)

@@ -17,6 +17,7 @@
  * (Source: Issue #6148)
  */
 
+import { raceAgainstDeadline } from '../../core/race/race-against-deadline.js';
 import type { ILogger, IModelAdapter } from '../../core/index.js';
 import { boundArtifactForReview, type BoundedArtifact } from '../../utils/bounded-artifact.js';
 import type { ResolvedVoterProject } from '../../cli/voter-project.js';
@@ -29,6 +30,7 @@ import type {
   ExtendedVotingResult,
   VotingStrategy,
 } from './consensus-vote-types.js';
+import type { ExpertBridgeResult } from '../../pipeline/expert-bridge.js';
 import type { PanelRunsAs } from '../../cli/voter-agents-deadline.js';
 
 /** Options forwarded unchanged to the full-panel re-vote (#4040, #5393, #6110). */
@@ -45,6 +47,7 @@ interface RevoteOpts {
   onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined;
   /** #7764: an escalation re-vote inside a job body is bounded by the same async-job guard. */
   runsAs?: PanelRunsAs | undefined;
+  operationDeadlineAtMs?: number | undefined;
 }
 
 /**
@@ -108,6 +111,41 @@ function logPartialProposal(bounded: BoundedArtifact, log: ILogger): void {
   });
 }
 
+async function executeContrarian(
+  proposal: string,
+  options: readonly string[] | undefined,
+  log: ILogger,
+  opts: RevoteOpts | undefined
+): Promise<ExpertBridgeResult> {
+  const { executeExpert } = await import('../../pipeline/expert-bridge.js');
+  const bounded = boundArtifactForReview(proposal, CONTRARIAN_PROPOSAL_BUDGET, 'proposal');
+  logPartialProposal(bounded, log);
+  const deadlineAtMs = opts?.operationDeadlineAtMs;
+  const parent = opts?.signal;
+  const invoke = (signal = parent): Promise<ExpertBridgeResult> => {
+    signal?.throwIfAborted();
+    return executeExpert('architecture', buildContrarianPrompt(bounded, options, opts), {
+      workDir: opts?.workspace,
+      ...(signal !== undefined && { signal }),
+    });
+  };
+  if (deadlineAtMs === undefined) return invoke();
+
+  const remainingMs = deadlineAtMs - Date.now();
+  const timeout = new DOMException('Contrarian deadline exceeded', 'TimeoutError');
+  if (remainingMs <= 0) throw timeout;
+  const controller = new AbortController();
+  const signal =
+    parent === undefined ? controller.signal : AbortSignal.any([controller.signal, parent]);
+  const result = await raceAgainstDeadline(invoke(signal), remainingMs, () => {
+    controller.abort(timeout);
+    throw timeout;
+  });
+  signal.throwIfAborted();
+  if (Date.now() >= deadlineAtMs) throw timeout;
+  return result;
+}
+
 /**
  * Run a single contrarian agent to check for YAGNI/MISALIGNED/SECURITY_RISK
  * (#1799). `errored` (#4132) is true when the contrarian voice could NOT be
@@ -122,23 +160,7 @@ async function runContrarianCheck(
   opts?: RevoteOpts
 ): Promise<{ shouldEscalate: boolean; reason: string; confidence: number; errored: boolean }> {
   try {
-    const { executeExpert } = await import('../../pipeline/expert-bridge.js');
-    // #5301: the proposal was cut to 2000 chars with no marker. A `pr_review`
-    // proposal carries the whole diff whenever it fits the panel's context
-    // (#6003; up to the 2 MB input cap), so the
-    // contrarian could be deciding whether to escalate having seen ~4% of it —
-    // the header region, where a diff is least informative — and returned the
-    // same `shouldEscalate: false` it returns after reading the whole thing.
-    const bounded = boundArtifactForReview(proposal, CONTRARIAN_PROPOSAL_BUDGET, 'proposal');
-    logPartialProposal(bounded, log);
-    const result = await executeExpert(
-      'architecture',
-      buildContrarianPrompt(bounded, options, opts),
-      {
-        workDir: opts?.workspace,
-      }
-    );
-    // Expert-bridge reported failure — the contrarian voice was NOT obtained.
+    const result = await executeContrarian(proposal, options, log, opts);
     if (!result.success) return { shouldEscalate: false, reason: '', confidence: 0, errored: true };
 
     const jsonMatch = result.text.match(/\{[\s\S]*\}/);
