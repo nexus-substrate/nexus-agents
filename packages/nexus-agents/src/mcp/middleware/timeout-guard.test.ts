@@ -84,6 +84,17 @@ describe('TimeoutGuard', () => {
       expect(result.ok).toBe(true);
     });
 
+    it.each([NaN, Infinity, -Infinity, 0])(
+      'rejects invalid duration %s before dispatch',
+      async (timeoutMs) => {
+        const guard = new TimeoutGuard({ maxTimeoutMs: 2_000 });
+        const operation = vi.fn(() => Promise.resolve('unexpected'));
+        const result = await guard.execute(operation, { timeoutMs });
+        expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_TIMEOUT' } });
+        expect(operation).not.toHaveBeenCalled();
+      }
+    );
+
     it('should reject invalid timeout', async () => {
       const guard = new TimeoutGuard({ defaultTimeoutMs: 1000 });
 
@@ -136,17 +147,24 @@ describe('TimeoutGuard', () => {
     it('should handle operation errors as guard errors', async () => {
       const guard = new TimeoutGuard({ defaultTimeoutMs: 1000 });
 
-      const resultPromise = guard.execute((): Promise<never> => {
-        return Promise.reject(new Error('Operation failed'));
-      });
+      const cause = new Error('Operation failed');
+      const resultPromise = guard.execute(() => Promise.reject(cause));
 
       await vi.runAllTimersAsync();
       const result = await resultPromise;
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.error.code).toBe('GUARD_ERROR');
+        expect(result.error).toMatchObject({ code: 'GUARD_ERROR', cause });
       }
+    });
+
+    it('does not start work for an already cancelled request', async () => {
+      const guard = new TimeoutGuard({ defaultTimeoutMs: 1000 });
+      const operation = vi.fn(() => Promise.resolve('unexpected'));
+      const result = await guard.execute(operation, { signal: AbortSignal.abort() });
+      expect(result).toMatchObject({ ok: false, error: { code: 'OPERATION_CANCELLED' } });
+      expect(operation).not.toHaveBeenCalled();
     });
 
     it('should cancel on AbortSignal', async () => {

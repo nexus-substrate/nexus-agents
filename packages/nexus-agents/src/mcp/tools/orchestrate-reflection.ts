@@ -135,10 +135,11 @@ export function parseLearnings(text: string): ExtractedLearning[] {
 export async function generateReflection(
   taskDescription: string,
   results: readonly WorkerResult[],
-  modelAdapter: IModelAdapter
+  modelAdapter: IModelAdapter,
+  signal?: AbortSignal
 ): Promise<ReflectionResult | undefined> {
   if (!isReflectiveMemoryEnabled()) return undefined;
-  if (results.length === 0) return undefined;
+  if (results.length === 0 || signal?.aborted === true) return undefined;
 
   try {
     const prompt = buildReflectionPrompt(taskDescription, results);
@@ -146,6 +147,7 @@ export async function generateReflection(
       messages: [{ role: 'user', content: prompt }],
       maxTokens: REFLECTION_MAX_TOKENS,
       accessMode: 'read-only-analysis',
+      ...(signal !== undefined && { signal }),
     });
 
     if (!response.ok) {
@@ -158,6 +160,7 @@ export async function generateReflection(
       .map((b) => b.text)
       .join('\n');
 
+    signal?.throwIfAborted();
     const learnings = parseLearnings(text);
     const written = writeLearningsToSession(learnings, taskDescription);
 

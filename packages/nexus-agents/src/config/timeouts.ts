@@ -465,6 +465,10 @@ function generatePerToolView(): Record<string, number> {
   return out;
 }
 
+/** Recovery hint shared by the PR-review handler and its outer guard. */
+export const PR_REVIEW_ASYNC_HINT =
+  "Retry with `dispatch: 'async'` to get a jobId immediately, then poll get_job_result({ jobId }).";
+
 /**
  * MCP tool handler timeouts.
  * Used by the tool middleware wrapper (CVE-2026-0621 mitigation).
@@ -511,51 +515,30 @@ export const MCP_TIMEOUTS = {
    * no hint appended.
    */
   perToolTimeoutHint: {
+    pr_review: PR_REVIEW_ASYNC_HINT,
     run_dev_pipeline:
       "Retry with `dispatch: 'async'` to get a jobId immediately, then poll get_job_result({ jobId }).",
   } as Readonly<Record<string, string>>,
 } as const;
 
-/**
- * Clamps a computed internal wall-clock deadline so it always fires before
- * the outer MCP tool-wrapper timeout. Returns the smaller of:
- *   - the caller's computed deadline,
- *   - `perTool[toolName] - perToolSafetyBufferMs`.
- *
- * Floored at `defaultMs / 2` so the tool remains minimally useful even if a
- * future change lowers the MCP cap far below what the tool's formula expects.
- *
- * @param computedMs - The tool's own wall-clock deadline (e.g. sum of per-vote
- *                     budgets plus stagger + response buffer).
- * @param toolName - Key into `MCP_TIMEOUTS.perTool`; falls back to `defaultMs`
- *                   for unknown tools.
- * @returns Clamped deadline in milliseconds.
- * (Source: Issue #2105 — consensus_vote overallDeadlineMs > MCP wrapper)
- */
-export function getMcpSafeDeadlineMs(computedMs: number, toolName: string): number {
-  const perToolCap = MCP_TIMEOUTS.perTool[toolName] ?? MCP_TIMEOUTS.defaultMs;
-  const safeCap = perToolCap - MCP_TIMEOUTS.perToolSafetyBufferMs;
-  const floor = Math.floor(MCP_TIMEOUTS.defaultMs / 2);
-  // Never return less than the floor (keeps tools usable under tight caps).
-  const capped = Math.min(computedMs, safeCap);
-  return Math.max(capped, floor);
+/** Reserve response time without raising a short operation or guard budget. */
+export function getSafeInnerTimeoutMs(computedMs: number, guardMs: number): number {
+  if (!Number.isFinite(computedMs) || computedMs < 0 || !Number.isFinite(guardMs) || guardMs <= 0) {
+    throw new RangeError('Invalid inner deadline budget or timeout guard');
+  }
+  const responseBuffer = Math.min(MCP_TIMEOUTS.perToolSafetyBufferMs, Math.ceil(guardMs / 2));
+  return Math.max(0, Math.min(computedMs, guardMs - responseBuffer));
 }
 
-/**
- * Clamp a deadline that is raced inside a backgrounded job body (#7764). A job body runs under the
- * `async-job-body` class, with no MCP request to outlive, so the request cap of the tool that dispatched
- * it does not bound it: its effective guard does (honouring `NEXUS_TIMEOUT_CLASS_ASYNC_JOB_BODY_MS`),
- * less the same safety buffer, so the internal deadline fires before the job's own guard. One exception:
- * the floor below wins, so a guard overridden below `floor + perToolSafetyBufferMs` reaps the job before
- * the panel deadline fires (the same floor `getMcpSafeDeadlineMs` applies to a request cap).
- *
- * @param computedMs - The internal deadline the caller derived (e.g. the consensus overall deadline).
- * @returns Clamped deadline in milliseconds, never below the floor `getMcpSafeDeadlineMs` uses.
- */
+/** Legacy callers use the declared wrapper guard. */
+export function getMcpSafeDeadlineMs(computedMs: number, toolName: string): number {
+  const guardMs = MCP_TIMEOUTS.perTool[toolName] ?? MCP_TIMEOUTS.defaultMs;
+  return getSafeInnerTimeoutMs(computedMs, guardMs);
+}
+
+/** The async body guard is independent of the MCP request that dispatched it. */
 export function getAsyncJobSafeDeadlineMs(computedMs: number): number {
-  const safeCap = resolveClassGuardMs('async-job-body') - MCP_TIMEOUTS.perToolSafetyBufferMs;
-  const floor = Math.floor(MCP_TIMEOUTS.defaultMs / 2);
-  return Math.max(Math.min(computedMs, safeCap), floor);
+  return getSafeInnerTimeoutMs(computedMs, resolveClassGuardMs('async-job-body'));
 }
 
 /**

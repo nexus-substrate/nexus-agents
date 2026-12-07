@@ -22,14 +22,18 @@
  */
 
 import type { z } from 'zod';
-import type { ILogger } from '../../core/index.js';
+import type { ILogger, Result } from '../../core/index.js';
 import { createLogger, getTimeProvider } from '../../core/index.js';
 import { validateToolInput } from './validation.js';
 import { RateLimiter, type RateLimiterConfig } from './rate-limiter.js';
 import { type IPolicyFirewall, type ExecutionMode, createPolicyContext } from './policy.js';
-import { TimeoutGuard, type TimeoutGuardConfig } from './timeout-guard.js';
+import {
+  TimeoutGuard,
+  type GuardedResult,
+  type TimeoutError,
+  type TimeoutGuardConfig,
+} from './timeout-guard.js';
 import { getGlobalExecutionMode } from './policy-registry.js';
-import { MCP_TIMEOUTS } from '../../config/timeouts.js';
 import {
   createRequestContext,
   contextForLogging,
@@ -39,6 +43,7 @@ import {
 } from './request-context.js';
 import { createMetricsMiddleware } from './tool-metrics.js';
 import { abortSignalStorage } from '../mcp-notifier.js';
+import { timeoutFailure } from './timeout-failure.js';
 import { toolStructuredError, type ToolResult } from '../tools/tool-result.js';
 import type { ErrorCategory } from '../error-envelope.js';
 
@@ -91,7 +96,7 @@ export interface MiddlewareChainConfig {
   /** Rate limiter configuration (optional) */
   rateLimiter?: RateLimiterConfig | RateLimiter | undefined;
   /** Timeout configuration (optional) */
-  timeout?: TimeoutGuardConfig | undefined;
+  timeout?: (TimeoutGuardConfig & { abortOnTimeout?: boolean | undefined }) | undefined;
   /** Logger instance (optional) */
   logger?: ILogger | undefined;
   /** Skip specific middleware steps */
@@ -219,7 +224,10 @@ const URI_SCHEME_PATTERN = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/|\{)/i;
 
 function appendDiscoveredUris(key: string, value: unknown, results: DiscoveredUri[]): void {
   if (typeof value === 'string') {
-    if (URI_FIELD_KEY_PATTERN.test(key) || (URI_SCHEME_PATTERN.test(value) && value.includes('{'))) {
+    if (
+      URI_FIELD_KEY_PATTERN.test(key) ||
+      (URI_SCHEME_PATTERN.test(value) && value.includes('{'))
+    ) {
       results.push({ key, value });
     }
   } else if (Array.isArray(value) && URI_FIELD_KEY_PATTERN.test(key)) {
@@ -263,11 +271,40 @@ function validateArgsUris(
   return null;
 }
 
+async function runGuardedHandler(
+  guard: TimeoutGuard,
+  operationName: string,
+  operation: () => Promise<ToolResult>,
+  abortOnTimeout?: boolean
+): Promise<Result<GuardedResult<ToolResult>, TimeoutError>> {
+  const signal = abortSignalStorage.getStore();
+  const options = { operationName, ...(signal !== undefined ? { signal } : {}) };
+  if (abortOnTimeout !== true) return guard.execute(operation, options);
+
+  const controller = new AbortController();
+  const operationSignal =
+    signal === undefined ? controller.signal : AbortSignal.any([signal, controller.signal]);
+  const result = await guard.execute(
+    () => abortSignalStorage.run(operationSignal, operation),
+    options
+  );
+  // Abort after classification so a handler that settles on abort cannot
+  // win the timeout race and return a success.
+  if (!result.ok && result.error.code === 'OPERATION_TIMEOUT') {
+    controller.abort(new DOMException(result.error.message, 'TimeoutError'));
+  }
+  return result;
+}
+
 /**
  * Creates timeout middleware.
  * Reads AbortSignal from AsyncLocalStorage for client cancellation support.
  */
-function createTimeoutMiddleware(guard: TimeoutGuard, toolName: string): Middleware {
+function createTimeoutMiddleware(
+  guard: TimeoutGuard,
+  toolName: string,
+  abortOnTimeout?: boolean
+): Middleware {
   return async (args, ctx, next) => {
     if (guard.uriValidation) {
       const uriError = validateArgsUris(guard, args, ctx.requestContext.requestId, ctx.logger);
@@ -276,24 +313,9 @@ function createTimeoutMiddleware(guard: TimeoutGuard, toolName: string): Middlew
       }
     }
 
-    const signal = abortSignalStorage.getStore();
-    const result = await guard.execute(() => next(args, ctx), {
-      operationName: toolName,
-      ...(signal !== undefined ? { signal } : {}),
-    });
-
+    const result = await runGuardedHandler(guard, toolName, () => next(args, ctx), abortOnTimeout);
     if (!result.ok) {
-      ctx.logger.error('Operation timed out', undefined, {
-        code: result.error.code,
-        timeoutMs: result.error.timeoutMs,
-      });
-      // #3726 discoverability: append the per-tool hint (e.g. "retry in async
-      // job-mode") so a sync long-running tool that hits its ceiling tells the
-      // caller how to escape it. Absent hint → message unchanged.
-      const hint = MCP_TIMEOUTS.perToolTimeoutHint[toolName];
-      const message = hint !== undefined ? `${result.error.message} ${hint}` : result.error.message;
-      // Timeout — transient, a retry with more headroom may succeed.
-      return errorResult('transient', message, ctx.requestContext.requestId);
+      return timeoutFailure(result.error, toolName, ctx);
     }
 
     if (result.value.nearTimeout) {
@@ -430,7 +452,10 @@ function addTimeoutMiddleware(
 ): void {
   if (skip.timeout !== true && config.timeout !== undefined) {
     const guard = new TimeoutGuard(config.timeout);
-    stages.push({ name: 'timeout', middleware: createTimeoutMiddleware(guard, config.toolName) });
+    stages.push({
+      name: 'timeout',
+      middleware: createTimeoutMiddleware(guard, config.toolName, config.timeout.abortOnTimeout),
+    });
   }
 }
 

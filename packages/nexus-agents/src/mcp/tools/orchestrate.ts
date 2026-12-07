@@ -5,11 +5,13 @@
  * @module mcp/tools/orchestrate
  */
 
+import { readRequestDeadline } from '../middleware/request-deadline.js';
+import { isTimeoutAbortReason } from '../../adapters/abort-utils.js';
 import type { McpServer } from '../sdk-types.js';
 import type { ILogger, Result, Task, TaskContext } from '../../core/index.js';
 import { getErrorMessage } from '../../core/index.js';
 import { parseBoolEnv } from '../../config/defaults-env.js';
-import { MCP_TIMEOUTS, HEARTBEAT_TIMEOUTS, getMcpSafeDeadlineMs } from '../../config/timeouts.js';
+import { MCP_TIMEOUTS, HEARTBEAT_TIMEOUTS, getSafeInnerTimeoutMs } from '../../config/timeouts.js';
 import {
   classifyStallTick,
   getHeartbeatMonitor,
@@ -46,7 +48,11 @@ import type {
   OrchestratorDefinition,
   OrchestratorType,
 } from '../../core/types/orchestrator.js';
-import { wrapToolWithTimeout, toSdkCallbackWithTimeoutCheck } from '../middleware/tool-wrapper.js';
+import {
+  getToolTimeout,
+  wrapToolWithTimeout,
+  toSdkCallbackWithTimeoutCheck,
+} from '../middleware/tool-wrapper.js';
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
 import { withDepthGuard } from '../middleware/spawn-depth-guard.js';
 import { toolStructuredError, toolSuccess, type ToolResult } from './tool-result.js';
@@ -714,6 +720,7 @@ async function executeOrchestration(
   logger.info('Starting orchestration', { taskId, taskLength: input.task.length });
   recordTaskStateInit(taskId, input.task, logger);
   const task = await createTaskFromInput(input, taskId);
+  throwIfOrchestrateCancelled(signal, 'execution');
   const definition: OrchestratorDefinition = { type: 'task', task };
   const hb = startHeartbeatTracking(`orchestrate-${taskId}`, logger);
   try {
@@ -729,6 +736,7 @@ async function executeOrchestration(
       ...(signal !== undefined ? { signal } : {}),
     });
   } catch (error) {
+    throwIfOrchestrateCancelled(signal, 'execution');
     recordTaskStateBlocker(taskId, error instanceof Error ? error.message : String(error), logger);
     // #3091: terminal failure → 'failed' (not the recoverable 'blocked'), so
     // the job-result reader maps it to a terminal `failed` status rather than
@@ -762,10 +770,15 @@ async function runOrchestratorWithStateTracking(params: {
 }): Promise<Result<OrchestrateOutput, OrchestrationError>> {
   const { taskId, taskInput, definition, orchestrator, logger } = params;
   recordTaskStateStage(taskId, 'executing', logger);
-  const result = await orchestrator.execute(definition, {});
+  const result = await orchestrator.execute(
+    definition,
+    {},
+    params.signal === undefined ? {} : { signal: params.signal }
+  );
   if (isOrchestrateCancelled(params.signal)) {
-    recordTaskStateBlocker(taskId, 'cancelled by cancel_job', logger);
-    recordTaskStateStage(taskId, 'failed', logger);
+    if (!isTimeoutAbortReason(params.signal?.reason)) {
+      recordTaskStateFailure(taskId, 'cancelled by caller', logger);
+    }
     return err(
       new OrchestrationError('Orchestration cancelled', createErrorOptions(taskId, undefined))
     );
@@ -1024,17 +1037,22 @@ export function assembleOrchestrateOutput(
     : toolSuccess(body);
 }
 
-/** Record worker outcomes + fire-and-forget reflection (Issue #1323, #1392). */
-function recordAndReflect(
+/** Record worker outcomes and start best-effort reflection alongside orchestration. */
+function recordAndStartReflection(
   dispatchResult: Awaited<ReturnType<typeof executeWorkerDispatch>> | undefined,
   task: string,
-  deps: OrchestrateDeps
-): void {
-  if (dispatchResult === undefined) return;
+  deps: OrchestrateDeps,
+  signal?: AbortSignal
+): AbortController | undefined {
+  if (dispatchResult === undefined) return undefined;
   recordWorkerOutcomes(dispatchResult.results, task);
-  if (deps.modelAdapter !== undefined) {
-    void generateReflection(task, dispatchResult.results, deps.modelAdapter);
-  }
+  if (deps.modelAdapter === undefined) return undefined;
+
+  const reflection = new AbortController();
+  const reflectionSignal =
+    signal === undefined ? reflection.signal : AbortSignal.any([signal, reflection.signal]);
+  void generateReflection(task, dispatchResult.results, deps.modelAdapter, reflectionSignal);
+  return reflection;
 }
 
 /**
@@ -1093,46 +1111,43 @@ export function buildTimeoutOrchestrationResult(
  * the MCP wrapper cap (sub-issue B of #2104). On timeout, returns a
  * structured partial result. See buildTimeoutOrchestrationResult.
  */
-async function executeOrchestrationWithDeadline(params: {
-  readonly input: OrchestrateInput;
-  readonly deps: OrchestrateDeps;
-  readonly notifier: ReturnType<typeof createMcpNotifier>;
-  readonly logger: ILogger;
-  /** #3091: pre-minted taskId (async mode) so jobId === taskId. */
-  readonly taskId?: string;
-  readonly signal?: AbortSignal;
-}): Promise<Result<OrchestrateOutput, OrchestrationError>> {
-  const { input, deps, notifier, logger, taskId, signal } = params;
-  const overallDeadlineMs = getMcpSafeDeadlineMs(
-    MCP_TIMEOUTS.perTool['orchestrate'] ?? MCP_TIMEOUTS.defaultMs,
-    'orchestrate'
-  );
-  const timeoutTaskId = taskId ?? generateTaskId();
-  // Shared snapshot: executeOrchestration fills it as sub-steps complete; the
-  // timeout handler reads it to produce a richer partial result (#2111).
+async function executeOrchestrationWithDeadline(
+  params: OrchestratePipelineParams,
+  deadlineAtMs: number
+): Promise<ToolResult> {
+  const { logger, signal: parent, taskId } = params;
+  const deadline = new AbortController();
+  const signal =
+    parent === undefined ? deadline.signal : AbortSignal.any([parent, deadline.signal]);
+  throwIfOrchestrateCancelled(signal, 'preparation');
   const snapshot = createOrchestrationStateSnapshot(getTimeProvider().now());
-  return raceAgainstDeadline(
-    withProgressHeartbeat('orchestrate', notifier, () =>
-      executeOrchestration(input, deps, {
-        snapshot,
-        ...(taskId !== undefined ? { taskId } : {}),
-        ...(signal !== undefined ? { signal } : {}),
-      })
-    ),
-    overallDeadlineMs,
-    (elapsedMs) => {
-      logger.warn('Orchestration overall deadline reached; returning partial result', {
-        overallDeadlineMs,
-        elapsedMs,
-        stage: snapshot.stage,
+  const remainingMs = deadlineAtMs - Date.now();
+  const onTimeout = (elapsedMs: number): ToolResult => {
+    const reason = 'orchestration overall deadline exceeded';
+    deadline.abort(new DOMException(reason, 'TimeoutError'));
+    logger.warn(reason, { elapsedMs, stage: snapshot.stage });
+    const partial = buildTimeoutOrchestrationResult(
+      taskId ?? generateTaskId(),
+      elapsedMs,
+      reason,
+      snapshot
+    );
+    if (!partial.ok)
+      return toolStructuredError({ errorCategory: 'internal', message: partial.error.message });
+    if (taskId !== undefined) {
+      recordTaskStateFailure(taskId, reason, logger);
+      return toolStructuredError({
+        errorCategory: 'transient',
+        message: JSON.stringify(partial.value),
       });
-      return buildTimeoutOrchestrationResult(
-        timeoutTaskId,
-        elapsedMs,
-        'orchestration overall deadline exceeded',
-        snapshot
-      );
     }
+    return assembleOrchestrateOutput(partial.value, undefined, undefined);
+  };
+  if (remainingMs <= 0) return onTimeout(0);
+  return raceAgainstDeadline(
+    runOrchestratePipeline({ ...params, signal }, snapshot),
+    remainingMs,
+    onTimeout
   );
 }
 
@@ -1192,7 +1207,10 @@ function resolveWorkerPlan(
 }
 
 /** Body of the depth-guarded orchestration pipeline (extracted for line limit). */
-async function runOrchestratePipeline(params: OrchestratePipelineParams): Promise<ToolResult> {
+async function runOrchestratePipeline(
+  params: OrchestratePipelineParams,
+  snapshot: OrchestrationStateSnapshot
+): Promise<ToolResult> {
   const { input, deps, notifier, logger, trustTier, taskId, signal } = params;
   logger.debug('Starting orchestration', { taskLength: input.task.length });
   notifier.info('orchestrate', { event: 'orchestrate_start', taskLength: input.task.length });
@@ -1220,17 +1238,18 @@ async function runOrchestratePipeline(params: OrchestratePipelineParams): Promis
   // of which spend model calls. A dispatch that finished is left unrecorded:
   // the job is cancelled, not a partial success.
   throwIfOrchestrateCancelled(signal, 'orchestration');
-  recordAndReflect(workerDispatchResult, input.task, deps);
+  const reflection = recordAndStartReflection(workerDispatchResult, input.task, deps, signal);
 
-  // Wall-clock safeguard (sub-issue B of #2104): see helper doc.
-  const result = await executeOrchestrationWithDeadline({
-    input,
-    deps,
-    notifier,
-    logger,
-    ...(taskId !== undefined ? { taskId } : {}),
-    ...(signal !== undefined ? { signal } : {}),
+  const result = await withProgressHeartbeat('orchestrate', notifier, () =>
+    executeOrchestration(input, deps, {
+      snapshot,
+      ...(taskId !== undefined ? { taskId } : {}),
+      ...(signal !== undefined ? { signal } : {}),
+    })
+  ).finally(() => {
+    reflection?.abort();
   });
+  throwIfOrchestrateCancelled(signal, 'result');
   if (!result.ok) {
     return toolStructuredError({
       errorCategory: 'internal',
@@ -1294,9 +1313,11 @@ async function injectMemoryContextForOrchestrate(
   }
 }
 
-function createOrchestrateHandler(deps: OrchestrateDeps) {
+function createOrchestrateHandler(deps: OrchestrateDeps, guardMs: number) {
   const notifier = deps.notifier ?? NOOP_NOTIFIER;
   return async (args: unknown, ctx: HandlerContext) => {
+    const deadlineAtMs = readRequestDeadline(guardMs);
+    const signal = abortSignalStorage.getStore();
     const validated = OrchestrateInputSchema.safeParse(args);
     if (!validated.success) {
       ctx.logger.warn('Invalid orchestrate input', { errors: validated.error.issues });
@@ -1311,6 +1332,7 @@ function createOrchestrateHandler(deps: OrchestrateDeps) {
     // MCP-SDK 60s client-request timeout that was killing long
     // orchestrations. Caller polls `get_job_result(jobId)`.
     if (dispatch === 'async') {
+      throwIfOrchestrateCancelled(signal, 'dispatch');
       return dispatchAsyncOrchestrate({
         input: validated.data,
         deps,
@@ -1322,14 +1344,17 @@ function createOrchestrateHandler(deps: OrchestrateDeps) {
     // Depth guard: prevent runaway nested orchestration (#1500)
     try {
       const result = await withDepthGuard('orchestrate', () =>
-        runOrchestratePipeline({
-          input: validated.data,
-          deps,
-          notifier,
-          logger: ctx.logger,
-          // Threaded from the secure-handler RequestContext (#2957).
-          trustTier: measuredTrustTier(ctx.requestContext),
-        })
+        executeOrchestrationWithDeadline(
+          {
+            input: validated.data,
+            deps,
+            notifier,
+            logger: ctx.logger,
+            trustTier: measuredTrustTier(ctx.requestContext),
+            ...(signal !== undefined ? { signal } : {}),
+          },
+          deadlineAtMs
+        )
       );
       return result;
     } catch (depthError: unknown) {
@@ -1393,9 +1418,10 @@ function dispatchAsyncOrchestrate(params: {
     // taskId, so get_job_result(jobId) resolves directly from the task-state
     // log (orch-<ts>-<rand>) under the Stage-2 reader.
     freshJobId: () => generateTaskId(),
-    // #5393 / #6305: arity 3 — the pipeline checks the signal before the
+    // #5393 / #6305: arity 5 — the pipeline checks the signal before the
     // worker-dispatch and orchestration stages.
-    run: (jobId, _input, signal) => runOrchestratePipelineAsJob(jobId, params, signal),
+    run: (jobId, _input, signal, _progress, deadlineAtMs) =>
+      runOrchestratePipelineAsJob(jobId, params, signal, deadlineAtMs),
     toEnvelope: {
       pending: defaultPendingEnvelope,
       busy: defaultBusyEnvelope,
@@ -1426,26 +1452,31 @@ export async function runOrchestratePipelineAsJob(
     readonly trustTier?: string | undefined;
   },
   /** `cancel_job`'s signal (#6305); a cancel rejects at the next stage boundary. */
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  deadlineAtMs = Date.now() + getSafeInnerTimeoutMs(MCP_TIMEOUTS.maxMs, MCP_TIMEOUTS.maxMs)
 ): Promise<ToolResult> {
   // #3091: jobId === taskId — thread it into the pipeline so the task-state
   // log is keyed identically and get_job_result can resolve from it.
   const taskId = jobId;
   try {
     const result = await withDepthGuard('orchestrate', () =>
-      runOrchestratePipeline({
-        input: params.input,
-        deps: params.deps,
-        notifier: params.notifier,
-        logger: params.logger,
-        taskId,
-        ...(params.trustTier !== undefined ? { trustTier: params.trustTier } : {}),
-        ...(signal !== undefined ? { signal } : {}),
-      })
+      executeOrchestrationWithDeadline(
+        {
+          input: params.input,
+          deps: params.deps,
+          notifier: params.notifier,
+          logger: params.logger,
+          taskId,
+          ...(params.trustTier !== undefined ? { trustTier: params.trustTier } : {}),
+          ...(signal !== undefined ? { signal } : {}),
+        },
+        deadlineAtMs
+      )
     );
+    throwIfOrchestrateCancelled(signal, 'result');
     // #3091: mirror the result payload into the Stage-2 task-state log so the
     // dual-read reader returns an identical record. Best-effort, never throws.
-    recordTaskStateResult(taskId, result, params.logger);
+    if (result.isError !== true) recordTaskStateResult(taskId, result, params.logger);
     return result;
   } catch (err: unknown) {
     const errObj = err instanceof Error ? err : new Error(String(err));
@@ -1480,8 +1511,9 @@ export async function runOrchestrateInBackground(
     toolName: 'orchestrate',
     input: params.input,
     freshJobId: () => jobId,
-    // #5393 / #6305: arity 3 — same body as the dispatch above.
-    run: (id, _input, signal) => runOrchestratePipelineAsJob(id, params, signal),
+    // #5393 / #6305: arity 5 — same body as the dispatch above.
+    run: (id, _input, signal, _progress, deadlineAtMs) =>
+      runOrchestratePipelineAsJob(id, params, signal, deadlineAtMs),
     logger: params.logger,
   });
 }
@@ -1498,17 +1530,23 @@ export function registerOrchestrateTool(server: McpServer, deps: OrchestrateDeps
   const description =
     'Orchestrate a task by analyzing it, breaking it into subtasks if needed, and coordinating expert agents';
 
-  const secureHandler = createSecureHandler(createOrchestrateHandler(depsWithNotifier), {
-    toolName: 'orchestrate',
-    securityTier: 'user-facing',
-    rateLimiter: deps.rateLimiter,
-    logger,
-  });
+  const configuredTimeoutMs = Math.min(
+    getToolTimeout('orchestrate', deps.security),
+    MCP_TIMEOUTS.maxMs
+  );
+  const secureHandler = createSecureHandler(
+    createOrchestrateHandler(depsWithNotifier, configuredTimeoutMs),
+    {
+      toolName: 'orchestrate',
+      securityTier: 'user-facing',
+      rateLimiter: deps.rateLimiter,
+      logger,
+    }
+  );
 
-  // Canonical source: config/timeouts.ts (Issue #1046)
-  const configuredTimeoutMs = MCP_TIMEOUTS.perTool['orchestrate'] ?? MCP_TIMEOUTS.defaultMs;
   const wrappedHandler = wrapToolWithTimeout('orchestrate', secureHandler, {
     timeoutMs: configuredTimeoutMs,
+    abortOnTimeout: true,
     logger,
   });
 
