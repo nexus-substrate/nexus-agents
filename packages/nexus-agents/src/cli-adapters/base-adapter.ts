@@ -12,7 +12,7 @@
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import semver from 'semver';
-import { CLI_SUBPROCESS_TIMEOUTS } from '../config/timeouts.js';
+import { CLI_SUBPROCESS_TIMEOUTS, MCP_TIMEOUTS } from '../config/timeouts.js';
 
 import type { Result } from '../core/index.js';
 import { err, ok, getTimeProvider } from '../core/index.js';
@@ -43,7 +43,11 @@ import { executeCliRetryLoop } from './cli-retry-loop.js';
 import { getDefaultCliCircuitBreakerRegistry } from './cli-circuit-breaker.js';
 import { breakerKeys } from './breaker-key.js';
 import { withCliOutcomeOwner, transferCliOutcomeOwner } from './cli-outcome-ownership.js';
-import { createCliError } from './cli-error-helpers.js';
+import {
+  createCallerAbortCliError,
+  createCallerInputCliError,
+  createCliError,
+} from './cli-error-helpers.js';
 import { hasIssuedNativeExecutionPolicy } from './native-execution-policy.js';
 import { unenforcedAccessModeRefusal, withEnforcedAccessMode } from './access-mode.js';
 import type { AuthProbeResult } from '../cli/cli-auth-probe.js';
@@ -190,6 +194,7 @@ export abstract class BaseCliAdapter implements ICliAdapter {
    * 3. getTimeoutForTaskAuto() - computed from task complexity and CLI
    */
   async execute(task: CliTask, options?: ExecutionOptions): Promise<Result<CliResponse, CliError>> {
+    const startedAt = performance.now();
     // #6754/#6792: checked before anything else runs, so a refused restricted task
     // never initializes, spawns or counts against the breaker.
     const refusal = await this.accessModeRefusal(task);
@@ -197,6 +202,14 @@ export abstract class BaseCliAdapter implements ICliAdapter {
 
     const effectiveTimeout = this.computeTimeout(task, options);
     const opts = { ...DEFAULT_OPTIONS, ...options, timeoutMs: effectiveTimeout };
+    if (
+      !hasIssuedNativeExecutionPolicy(opts) &&
+      (!Number.isFinite(effectiveTimeout) ||
+        effectiveTimeout <= 0 ||
+        effectiveTimeout > MCP_TIMEOUTS.maxMs)
+    ) {
+      return err(createCallerInputCliError('Invalid CLI execution duration', this.name));
+    }
 
     if (!this.initialized) {
       await this.initialize();
@@ -209,7 +222,7 @@ export abstract class BaseCliAdapter implements ICliAdapter {
       timeoutMs: effectiveTimeout,
     });
 
-    const result = await this.executeWithRetry(task, opts);
+    const result = await this.executeWithRetry(task, opts, startedAt + effectiveTimeout);
     // #6792: the refusal above passed, so this adapter ran the task under the
     // task's mode; the response says so for the caller's record.
     return result.ok
@@ -251,7 +264,8 @@ export abstract class BaseCliAdapter implements ICliAdapter {
    */
   private async executeWithRetry(
     task: CliTask,
-    opts: ResolvedExecutionOptions
+    opts: ResolvedExecutionOptions,
+    deadlineAt: number
   ): Promise<Result<CliResponse, CliError>> {
     // #4330: this used to pass no breaker, which made the `recordFailure` in
     // `executeCliRetryLoop` unreachable for every subprocess CLI. The voter
@@ -261,15 +275,22 @@ export abstract class BaseCliAdapter implements ICliAdapter {
     const circuitBreaker = getDefaultCliCircuitBreakerRegistry().getArmBreaker(
       breakerKeys.forArm({ name: this.name, model: task.model })
     );
-    const result = await executeCliRetryLoop(() => this.executeTask(task, opts), {
-      maxRetries: opts.maxRetries,
-      allowRetry: this.shouldOuterRetry(opts),
-      baseDelayMs: 1_000,
-      maxDelayMs: 16_000,
-      circuitBreaker,
-      cli: this.name,
-      logger: this.logger,
-    });
+    const native = hasIssuedNativeExecutionPolicy(opts);
+    const remainingMs = (): number => Math.floor(deadlineAt - performance.now());
+    const result = await executeCliRetryLoop(
+      () => this.executeWithinBudget(task, opts, remainingMs),
+      {
+        remainingMs: native ? undefined : remainingMs,
+        signal: opts.signal,
+        maxRetries: opts.maxRetries,
+        allowRetry: this.shouldOuterRetry(opts),
+        baseDelayMs: 1_000,
+        maxDelayMs: 16_000,
+        circuitBreaker,
+        cli: this.name,
+        logger: this.logger,
+      }
+    );
 
     if (result.ok) {
       // Recording the success is the caller's job (`executeCliRetryLoop` only
@@ -295,6 +316,33 @@ export abstract class BaseCliAdapter implements ICliAdapter {
       retryable: result.error.retryable,
     });
     return withCliOutcomeOwner(err(result.error), this, circuitBreaker);
+  }
+
+  private async executeWithinBudget(
+    task: CliTask,
+    opts: ResolvedExecutionOptions,
+    remainingMs: () => number
+  ): Promise<Result<CliResponse, CliError>> {
+    if (hasIssuedNativeExecutionPolicy(opts)) return this.executeTask(task, opts);
+    const timeoutMs = remainingMs();
+    const readFailure = (): CliError | undefined => {
+      if (opts.signal?.aborted === true) {
+        return createCallerAbortCliError(
+          opts.signal.reason as unknown,
+          'Aborted by caller signal',
+          this.name
+        );
+      }
+      if (remainingMs() > 0) return undefined;
+      const reason = new DOMException('CLI deadline exceeded', 'TimeoutError');
+      return createCallerAbortCliError(reason, reason.message, this.name);
+    };
+    const failure = readFailure();
+    if (failure !== undefined) return err(failure);
+    const result = await this.executeTask(task, { ...opts, timeoutMs });
+    if (!result.ok) return result;
+    const lateFailure = readFailure();
+    return lateFailure === undefined ? result : err(lateFailure);
   }
 
   /**

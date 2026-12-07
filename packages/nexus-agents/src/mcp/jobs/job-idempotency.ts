@@ -30,7 +30,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 
 import { z } from 'zod';
 
@@ -186,6 +186,52 @@ export function registerIdempotentJob(params: {
   };
   writeFileSync(path, JSON.stringify(entry, null, 2));
   logger.debug('Wrote idempotency index entry', { tool: params.tool, jobId: params.jobId });
+}
+
+/**
+ * Atomically publishes an initialized index entry before any keyed work starts.
+ * A competing process sees either the complete entry or no entry.
+ */
+export function claimIdempotentJob(params: {
+  tool: string;
+  idempotencyKey: string;
+  inputs: unknown;
+  jobId: string;
+}): boolean {
+  const path = indexFilePath(params.tool, params.idempotencyKey);
+  const stagingPath = `${path}.${randomUUID()}.tmp`;
+  const entry: IdempotencyIndexEntry = {
+    v: 1,
+    tool: params.tool,
+    key: params.idempotencyKey,
+    inputsHash: computeInputsHash(params.inputs),
+    jobId: params.jobId,
+    createdAt: new Date().toISOString(),
+  };
+  writeFileSync(stagingPath, JSON.stringify(entry), { flag: 'wx', mode: 0o600 });
+  try {
+    linkSync(stagingPath, path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw error;
+  } finally {
+    try {
+      unlinkSync(stagingPath);
+    } catch {
+      logger.warn('Could not remove staging file for idempotency key', { tool: params.tool });
+    }
+  }
+}
+
+export function rollbackIdempotentJobClaim(tool: string, key: string, jobId: string): void {
+  const path = indexFilePathReadOnly(tool, key);
+  if (readIndexEntry(path)?.jobId !== jobId) return;
+  try {
+    unlinkSync(path);
+  } catch {
+    logger.warn('Could not roll back idempotency claim', { tool, jobId });
+  }
 }
 
 /**

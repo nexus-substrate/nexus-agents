@@ -25,10 +25,12 @@ import { err, ok, getRandomProvider } from '../core/index.js';
 import type { ILogger } from '../core/index.js';
 import type { CliResponse, CliError, CliErrorCode, CliName } from './types.js';
 import type { ICircuitBreaker, FailureCategory } from './circuit-breaker-types.js';
-import { delay } from '../utils/async-utils.js';
+import { sleepUnlessAborted } from '../adapters/retry.js';
 import {
   RETRYABLE_ERROR_CODES,
+  createCallerAbortCliError,
   isCallerInputCliError,
+  isCallerAbortError,
   isNativePreSpawnRefusal,
 } from './cli-error-helpers.js';
 import { isCallerCancelled } from '../adapters/abort-utils.js';
@@ -45,6 +47,8 @@ export interface CliRetryLoopConfig {
   readonly circuitBreaker?: ICircuitBreaker | null;
   readonly cli: CliName;
   readonly logger: ILogger;
+  readonly remainingMs?: (() => number) | undefined;
+  readonly signal?: AbortSignal | undefined;
 }
 
 export interface CliRetryResult {
@@ -149,13 +153,7 @@ export async function executeCliRetryLoop(
 
     // #7532/#7533/#6691: input, pre-spawn refusal and cancellation are not provider health
     // signals or worth retrying. The admitting caller owns probe release.
-    if (
-      isCallerInputCliError(lastError) ||
-      isCallerCancelled(lastError) ||
-      isNativePreSpawnRefusal(lastError)
-    ) {
-      return err(lastError);
-    }
+    if (isCallerExit(lastError, config.remainingMs)) return err(lastError);
 
     // Record failure with circuit breaker if present
     config.circuitBreaker?.recordFailure(categorizeError(lastError));
@@ -173,7 +171,8 @@ export async function executeCliRetryLoop(
       delayMs: Math.round(delayMs),
     });
 
-    await delay(delayMs);
+    const stopped = await waitForRetry(delayMs, lastError, config);
+    if (stopped !== undefined) return err(stopped);
   }
 
   return err(
@@ -183,6 +182,29 @@ export async function executeCliRetryLoop(
       cli: config.cli,
       retryable: false,
     }
+  );
+}
+
+function isCallerExit(error: CliError, remainingMs?: () => number): boolean {
+  return (
+    isCallerInputCliError(error) ||
+    isCallerCancelled(error) ||
+    isNativePreSpawnRefusal(error) ||
+    (remainingMs !== undefined && remainingMs() <= 0 && isCallerAbortError(error))
+  );
+}
+
+async function waitForRetry(
+  delayMs: number,
+  lastError: CliError,
+  config: CliRetryLoopConfig
+): Promise<CliError | undefined> {
+  if (config.remainingMs !== undefined && delayMs >= config.remainingMs()) return lastError;
+  if (await sleepUnlessAborted(delayMs, config.signal)) return undefined;
+  return createCallerAbortCliError(
+    config.signal?.reason as unknown,
+    'Aborted during CLI retry backoff',
+    config.cli
   );
 }
 
