@@ -579,7 +579,7 @@ describe('selectModel with catalog model hints (#6625)', () => {
     const output = buildDelegateOutput(selection, req);
     expect(output).not.toBeNull();
     expect(output?.recommended_model).toBe('deepseek-v4-flash');
-    expect(output?.capabilities.contextWindow).toBe(1_000_000);
+    expect(output?.capabilities.contextWindow).toBe(1_048_576);
   });
 
   it('resolves capability profile with in-tree precedence', () => {
