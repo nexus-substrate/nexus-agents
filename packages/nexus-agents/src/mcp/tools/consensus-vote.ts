@@ -4,8 +4,9 @@
  * @module mcp/tools/consensus-vote
  */
 
+import { readRequestDeadline } from '../middleware/request-deadline.js';
 import { randomUUID } from 'node:crypto';
-import { MCP_TIMEOUTS, getSafeInnerTimeoutMs } from '../../config/timeouts.js';
+import { MCP_TIMEOUTS } from '../../config/timeouts.js';
 import { basename } from 'node:path';
 import { z } from 'zod';
 import type { McpServer } from '../sdk-types.js';
@@ -1111,7 +1112,7 @@ async function prepareVoteArtifact(
 function createConsensusVoteHandler(deps: ConsensusVoteDeps, timeoutMs: number) {
   const notifier = deps.notifier ?? NOOP_NOTIFIER;
   return async (args: unknown, ctx: HandlerContext): Promise<ConsensusVoteToolResponse> => {
-    const deadlineAtMs = Date.now() + getSafeInnerTimeoutMs(timeoutMs, timeoutMs);
+    const deadlineAtMs = readRequestDeadline(timeoutMs);
     const validationResult = ConsensusVoteInputSchema.safeParse(args);
     if (!validationResult.success) {
       return toolStructuredError({
