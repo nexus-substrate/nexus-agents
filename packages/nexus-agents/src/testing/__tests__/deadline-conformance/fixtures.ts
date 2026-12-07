@@ -34,11 +34,11 @@ export async function withDeadlineClock<T>(
   }
 }
 
-const seed = Number(process.env['NEXUS_TEST_DEADLINE_SEED'] ?? '20261207');
+const seed = Number(process.env['DEADLINE_CONFORMANCE_SEED'] ?? '20261207');
 if (!Number.isInteger(seed) || seed < -2_147_483_648 || seed > 2_147_483_647) {
-  throw new RangeError('NEXUS_TEST_DEADLINE_SEED must be a signed 32-bit integer');
+  throw new RangeError('DEADLINE_CONFORMANCE_SEED must be a signed 32-bit integer');
 }
-const path = process.env['NEXUS_TEST_DEADLINE_PATH'];
+const path = process.env['DEADLINE_CONFORMANCE_PATH'];
 
 export const deadlinePropertyOptions = { seed, numRuns: 32, ...(path !== undefined && { path }) };
 

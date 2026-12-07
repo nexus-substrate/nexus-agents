@@ -26,12 +26,12 @@ pnpm --dir packages/nexus-agents exec vitest run src/testing/__tests__/deadline-
 The suite runs in the usual Vitest configuration. Its fast-check properties use seed `20261207` and 32 cases per property. Fast-check prints a seed, a shrink path, and the smallest counterexample it found. Replace the example values below with the reported seed, path, and property name.
 
 ```bash
-NEXUS_TEST_DEADLINE_SEED=42 NEXUS_TEST_DEADLINE_PATH='0' \
+DEADLINE_CONFORMANCE_SEED=42 DEADLINE_CONFORMANCE_PATH='0' \
   pnpm --dir packages/nexus-agents exec vitest run src/testing/__tests__/deadline-conformance \
   -t 'charges each attempt' --reporter=verbose
 ```
 
-Use another seed by omitting the path. Quote an empty shrink path as `''`. Keep the seed, path, starting SHA, and exact failing assertion in review evidence. If a fixture requires a location outside Git, set `VITEST_SYSTEM_TMPDIR` to a writable scratch directory with no Git ancestor.
+The seed and path variables apply only to the test harness. Use another seed by omitting the path. Quote an empty shrink path as `''`. Keep the seed, path, starting SHA, and exact failing assertion in review evidence. If a fixture requires a location outside Git, set `VITEST_SYSTEM_TMPDIR` to a writable scratch directory with no Git ancestor.
 
 ## What prompted these tests
 
