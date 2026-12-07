@@ -98,7 +98,7 @@ describe('trace-pricing', () => {
       // reason, and historical records of real spend cannot be costed at all.
       // Lifecycle belongs in the `deprecated` / `replacedBy` fields.
       expect(calculateCost('gpt-4o', 1_000_000, 1_000_000)).toBeCloseTo(12.5, 5);
-      expect(calculateCost('gpt-3.5-turbo', 1_000_000, 1_000_000)).toBeDefined();
+      expect(calculateCost('gpt-3.5-turbo', 1_000_000, 1_000_000)).toBe(2);
     });
 
     it('still returns undefined for a model no source has ever priced', () => {

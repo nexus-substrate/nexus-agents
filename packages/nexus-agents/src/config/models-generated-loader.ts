@@ -27,6 +27,11 @@ import { resolveModelIdentitySync } from './model-identity.js';
 import { deriveEntry } from './model-derivation.js';
 import type { ModelEntry, ModelPricingProvenance } from './model-registry.js';
 
+// Preserve historical bare IDs when the gateway snapshot no longer lists them.
+const LEGACY_PRICED_ALIASES = new Map<string, Pick<ModelEntry, 'aliases'>>([
+  ['openai/gpt-3.5-turbo', { aliases: ['gpt-3.5-turbo'] }],
+]);
+
 /** Shape of a record in `model-registry.generated.json`'s `entries` array. */
 interface GeneratedRecord {
   readonly id?: unknown;
@@ -158,7 +163,7 @@ function toModelEntry(rec: GeneratedRecord): ModelEntry | undefined {
     ...(typeof rec.displayName === 'string' ? { displayName: rec.displayName } : {}),
     ...(typeof rec.contextWindow === 'number' ? { contextWindow: rec.contextWindow } : {}),
     ...(typeof rec.maxOutputTokens === 'number' ? { maxOutputTokens: rec.maxOutputTokens } : {}),
-    ...(pricing !== undefined ? { pricing } : {}),
+    ...(pricing !== undefined ? { pricing, ...LEGACY_PRICED_ALIASES.get(id) } : {}),
     ...(pricingProvenance !== undefined ? { pricingProvenance } : {}),
   };
 }
