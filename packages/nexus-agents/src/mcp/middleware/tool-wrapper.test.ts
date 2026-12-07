@@ -16,6 +16,7 @@ import {
   getToolTimeout,
 } from './tool-wrapper.js';
 import { progressContextStorage, abortSignalStorage } from '../mcp-notifier.js';
+import type { ToolResult } from './middleware-chain.js';
 import type { SecurityConfig } from '../../config/schemas.js';
 
 describe('tool-wrapper', () => {
@@ -106,6 +107,33 @@ describe('tool-wrapper', () => {
 
       expect(result.isError).toBe(true);
       expect(result.content[0]?.text).toContain('timed out');
+    });
+
+    it('aborts cooperative work when the tool guard expires', async () => {
+      const onAbort = vi.fn();
+      const handler = wrapToolWithTimeout(
+        'pr_review',
+        () => {
+          const signal = abortSignalStorage.getStore();
+          return new Promise<ToolResult>((resolve) => {
+            signal?.addEventListener(
+              'abort',
+              () => {
+                onAbort();
+                resolve({ content: [] });
+              },
+              { once: true }
+            );
+          });
+        },
+        { timeoutMs: 100, abortOnTimeout: true }
+      );
+      const result = handler({});
+      await vi.advanceTimersByTimeAsync(100);
+      const response = await result;
+      expect(response.isError).toBe(true);
+      expect(response.content[0]?.text).toContain("dispatch: 'async'");
+      expect(onAbort).toHaveBeenCalledOnce();
     });
 
     it('should pass arguments to the handler', async () => {

@@ -5,7 +5,7 @@
  * (Source: Issue #984 — Centralize timeout configuration)
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   CLI_TIMEOUTS,
   VOTE_TIMEOUTS,
@@ -29,6 +29,8 @@ import {
   getCliTimeout,
   getExpertTaskTimeout,
   getMcpSafeDeadlineMs,
+  getAsyncJobSafeDeadlineMs,
+  getSafeInnerTimeoutMs,
   resolveVoteTimeout,
   resolveEnvTimeout,
   validateTimeout,
@@ -143,9 +145,7 @@ describe('Centralized Timeout Configuration', () => {
       expect(result).toBeLessThan(MCP_TIMEOUTS.perTool['consensus_vote']!);
     });
 
-    it('leaves a computed deadline between the floor and the safe cap unchanged', () => {
-      // A call with a computed deadline above the floor (defaultMs/2 = 150_000)
-      // and below the safe cap must not be inflated or clamped.
+    it('leaves a computed deadline below the safe cap unchanged', () => {
       const computed = 200_000;
       expect(getMcpSafeDeadlineMs(computed, 'consensus_vote')).toBe(200_000);
     });
@@ -156,15 +156,28 @@ describe('Centralized Timeout Configuration', () => {
       expect(getMcpSafeDeadlineMs(computed, 'not_a_real_tool')).toBe(290_000);
     });
 
-    it('floors the return value so tools remain minimally useful', () => {
-      // If a future change set perTool.x to a tiny value, we never return
-      // less than defaultMs / 2 (= 30_000) — the tool is still callable.
-      // We can't mutate the frozen record, so we simulate via the unknown-
-      // tool path with a computed deadline much smaller than the safe cap.
-      const tiny = 1;
-      const out = getMcpSafeDeadlineMs(tiny, 'consensus_vote');
-      // min(tiny, safeCap) = 1 → floored to 30_000
-      expect(out).toBe(Math.floor(MCP_TIMEOUTS.defaultMs / 2));
+    it('does not inflate short budgets', () => {
+      expect(getMcpSafeDeadlineMs(1, 'consensus_vote')).toBe(1);
+      expect(getSafeInnerTimeoutMs(900_000, 30_000)).toBe(20_000);
+      expect(getSafeInnerTimeoutMs(900_000, 5_000)).toBe(2_500);
+      expect(getSafeInnerTimeoutMs(900_000, 1)).toBe(0);
+    });
+
+    it('distinguishes exhausted time from invalid duration inputs', () => {
+      expect(getSafeInnerTimeoutMs(0, 30_000)).toBe(0);
+      expect(() => getSafeInnerTimeoutMs(Number.NaN, 30_000)).toThrow(RangeError);
+      expect(() => getSafeInnerTimeoutMs(100, Infinity)).toThrow(RangeError);
+      expect(() => getSafeInnerTimeoutMs(100, 0)).toThrow(RangeError);
+    });
+
+    it('uses the independent async body guard', () => {
+      vi.stubEnv('NEXUS_TIMEOUT_CLASS_ASYNC_JOB_BODY_MS', '30000');
+      try {
+        expect(getAsyncJobSafeDeadlineMs(900_000)).toBe(20_000);
+        expect(getMcpSafeDeadlineMs(900_000, 'consensus_vote')).toBe(890_000);
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it('the clamped consensus_vote deadline always fires before the MCP wrapper', () => {

@@ -203,11 +203,16 @@ export function wrapToolWithTimeout(
   handler: ContextAwareToolHandler | ToolHandler,
   options?: {
     timeoutMs?: number;
+    /** Signal the handler when the server's timeout wins. */
+    abortOnTimeout?: boolean;
     logger?: ILogger;
   }
 ): ToolHandler {
   return withMiddleware(toolName, handler, {
-    timeout: getTimeoutConfig(undefined, options?.timeoutMs),
+    timeout: {
+      ...getTimeoutConfig(undefined, options?.timeoutMs),
+      abortOnTimeout: options?.abortOnTimeout,
+    },
     logger: options?.logger,
   });
 }
@@ -477,14 +482,14 @@ async function runMismatchedCall(ctx: MismatchCallContext): Promise<SdkToolResul
   const eventId = randomUUID();
   const t0 = Date.now();
   ctx.log.warn(
-    'MCP tool budget exceeds client default and no progressToken received — request likely to be killed by client before server-side deadline',
+    'MCP tool budget exceeds client default and no progressToken was received. Actual client deadline is unknown',
     {
       tool: ctx.toolName,
       eventId,
       configuredTimeoutMs: ctx.configuredTimeoutMs,
       mcpSdkDefaultMs: MCP_SDK_DEFAULT_REQUEST_TIMEOUT_MS,
       remediation:
-        'Client should pass `onprogress` and `resetTimeoutOnProgress: true` when calling, or extend `options.timeout`. See docs/architecture/MCP_PROTOCOL.md.',
+        'Check the client request deadline and reset policy. Use async dispatch where supported. See docs/architecture/MCP_PROTOCOL.md.',
     }
   );
   try {
@@ -505,11 +510,8 @@ async function runMismatchedCall(ctx: MismatchCallContext): Promise<SdkToolResul
 /**
  * Like `toSdkCallback`, but emits a one-shot WARN at invocation start when
  * the configured per-tool TIMEOUT exceeds the MCP SDK client default AND the
- * client did not send a `progressToken`. The call is almost certainly going
- * to die at the client default (~60s) regardless of server-side timeout
- * config or progress heartbeats — surface that at the moment of invocation
- * so operators can spot the mismatch in logs without waiting for the
- * timeout to fire.
+ * client did not send a `progressToken`. The SDK default is a baseline.
+ * The actual client deadline and reset policy are unknown to the server.
  *
  * Wrap a long-running tool (`orchestrate`, `consensus_vote`,
  * `execute_expert`, `run_workflow`) with this instead of plain

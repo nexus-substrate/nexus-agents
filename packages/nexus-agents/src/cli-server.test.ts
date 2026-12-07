@@ -38,7 +38,8 @@ vi.mock('./mcp/sdk-facade/index.js', async (importOriginal) => ({
   StdioServerTransport: vi.fn(),
 }));
 
-vi.mock('./core/index.js', () => ({
+vi.mock('./core/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./core/index.js')>()),
   createLogger: vi.fn(() => createMockLogger()),
 }));
 

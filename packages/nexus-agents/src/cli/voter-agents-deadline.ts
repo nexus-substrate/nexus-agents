@@ -68,6 +68,10 @@ export function resolvePanelDeadline(
     readonly interDelayMs: number;
     /** Omitted ⇒ `request`, the pre-#7764 clamp. */
     readonly runsAs?: PanelRunsAs | undefined;
+    /** Effective request deadline, with time reserved for serializing the result. */
+    readonly requestDeadlineAtMs?: number | undefined;
+    /** Effective job deadline, established when the detached body started. */
+    readonly jobDeadlineAtMs?: number | undefined;
   },
   logger: ILogger
 ): { overallDeadlineMs: number; deadlineAtMs: number } {
@@ -79,10 +83,16 @@ export function resolvePanelDeadline(
     roleCount,
     interDelayMs
   );
-  const overallDeadlineMs =
-    runsAs === 'async-job'
-      ? getAsyncJobSafeDeadlineMs(computedDeadlineMs)
-      : getMcpSafeDeadlineMs(computedDeadlineMs, 'consensus_vote');
+  const now = Date.now();
+  const inheritedDeadline =
+    runsAs === 'async-job' ? budget.jobDeadlineAtMs : budget.requestDeadlineAtMs;
+  const deadlineAtMs =
+    inheritedDeadline !== undefined
+      ? Math.min(now + computedDeadlineMs, inheritedDeadline)
+      : runsAs === 'async-job'
+        ? now + getAsyncJobSafeDeadlineMs(computedDeadlineMs)
+        : now + getMcpSafeDeadlineMs(computedDeadlineMs, 'consensus_vote');
+  const overallDeadlineMs = Math.max(0, deadlineAtMs - now);
   if (overallDeadlineMs < computedDeadlineMs) {
     logger.debug('Consensus deadline clamped below the guard bounding the run', {
       runsAs,
@@ -90,7 +100,7 @@ export function resolvePanelDeadline(
       overallDeadlineMs,
     });
   }
-  return { overallDeadlineMs, deadlineAtMs: Date.now() + overallDeadlineMs };
+  return { overallDeadlineMs, deadlineAtMs };
 }
 
 export interface VoteOptions extends Pick<
@@ -366,12 +376,14 @@ function finishOptionSelection(
   input: ReaskVotesInput,
   context: { adapter: IModelAdapter; deadlineAtMs: number }
 ): Promise<AgentVoteResult> {
+  const remainingMs = context.deadlineAtMs - Date.now();
+  if (remainingMs <= 0) return Promise.resolve(vote);
   const settings = input.voteOptions;
   return reaskUnresolvedOption(vote, {
     adapter: context.adapter,
     proposal: input.proposal,
     logger: input.logger,
-    timeoutMs: Math.min(settings.timeoutMs, Math.max(1, context.deadlineAtMs - Date.now())),
+    timeoutMs: Math.min(settings.timeoutMs, remainingMs),
     options: settings.declaredOptions,
     project: settings.project,
     workspace: settings.workspace,
