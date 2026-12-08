@@ -21,7 +21,7 @@
     "@astrojs/markdown-satteri": "^0.4.10",
     "@astrojs/sitemap": "^3.7.6",
     "@astrojs/svelte": "9.1.6",
-    "astro": "7.4.13",
+    "astro": "7.4.14",
     "astro-pagefind": "2.0.1",
     "mermaid": "^11.17.2",
     "remarque-tokens": "0.33.0",
