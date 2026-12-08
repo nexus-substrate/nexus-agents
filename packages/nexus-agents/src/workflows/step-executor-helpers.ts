@@ -8,7 +8,7 @@
  */
 
 import type { WorkflowStep } from '../core/index.js';
-import { WorkflowError, TimeoutError, ErrorCode, NexusError } from '../core/index.js';
+import { WorkflowError, ErrorCode, ModelError, NexusError } from '../core/index.js';
 import type { WorkflowExecutionContext } from './execution-context.js';
 
 /** Maximum retry delay (capped with exponential backoff). */
@@ -87,17 +87,6 @@ export function evaluateCondition(condition: string, context: WorkflowExecutionC
 // ============================================================================
 
 /**
- * Creates a promise that rejects after the specified timeout.
- */
-export function createTimeout(ms: number, stepId: string): Promise<never> {
-  return new Promise((_, reject) => {
-    setTimeout(() => {
-      reject(new TimeoutError(`Step '${stepId}' timed out after ${String(ms)}ms`));
-    }, ms);
-  });
-}
-
-/**
  * Calculates retry delay with exponential backoff, capped at MAX_RETRY_DELAY_MS.
  */
 export function calculateRetryDelay(attempt: number, baseDelayMs: number): number {
@@ -160,6 +149,7 @@ const NON_RETRYABLE_CODES: ReadonlySet<string> = new Set<string>([
 /** Whether THIS error (ignoring its cause) is one we must not retry. */
 function isNonRetryableSelf(error: Error): boolean {
   if (error.name === 'ValidationError') return true;
+  if (error instanceof ModelError && error.retryable === false) return true;
   return error instanceof NexusError && NON_RETRYABLE_CODES.has(error.code);
 }
 

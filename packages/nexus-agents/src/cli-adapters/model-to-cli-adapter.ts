@@ -1,3 +1,4 @@
+import type { ICircuitBreaker } from './circuit-breaker-types.js';
 /**
  * Model-to-CLI Adapter Bridge (#3422)
  *
@@ -12,6 +13,8 @@
  * @module cli-adapters/model-to-cli-adapter
  */
 
+import { MCP_TIMEOUTS } from '../config/timeouts.js';
+import { createCallerAbortCliError, createCallerInputCliError } from './cli-error-helpers.js';
 import type { AuthProbeResult } from '../cli/cli-auth-probe.js';
 import type { LevelOutcome } from '../cli/cli-readiness.js';
 import { adapterReadiness, servesListedModel } from './cli-admission.js';
@@ -38,7 +41,7 @@ import { validatedModelIdentity } from './model-identity.js';
 import { withEnforcedAccessMode } from './access-mode.js';
 import { breakerKeys } from './breaker-key.js';
 import { mapModelErrorToCategory } from './circuit-breaker.js';
-import { isCallerCancelled } from '../adapters/abort-utils.js';
+import { isCallerCancelled, raceAbort } from '../adapters/abort-utils.js';
 import { ownsGatewayCircuitAdmission } from '../adapters/gateway-arm-adapter.js';
 import type { CircuitBreakerRegistry } from './circuit-breaker.js';
 import type {
@@ -91,6 +94,14 @@ const API_TRANSPORT: CliTransport = 'subprocess';
 /**
  * Bridge adapter that wraps `IModelAdapter` to implement `ICliAdapter`.
  */
+function isCliBudgetError(error: ModelError | CliError): error is CliError {
+  return 'cli' in error;
+}
+
+function isValidApiDuration(durationMs: number): boolean {
+  return Number.isFinite(durationMs) && durationMs > 0 && durationMs <= MCP_TIMEOUTS.maxMs;
+}
+
 export class ModelToCliAdapter implements ICliAdapter {
   readonly name: RoutingArmId;
   readonly transport: CliTransport = API_TRANSPORT;
@@ -249,6 +260,7 @@ export class ModelToCliAdapter implements ICliAdapter {
   }
 
   async execute(task: CliTask, options?: ExecutionOptions): Promise<Result<CliResponse, CliError>> {
+    const startedAt = performance.now();
     const gatewayArm = this.gatewayArmField().gatewayArm;
     // Only the gateway SLOT view needs a recorder here. Other model bridges
     // keep their existing recording ownership (no cross-arm aliases).
@@ -259,16 +271,26 @@ export class ModelToCliAdapter implements ICliAdapter {
             .getDefaultCliCircuitBreakerRegistry()
             .getArmBreaker(breakerKeys.forArm({ name: this.name, gatewayArm }))
         : undefined;
-    const result = await this.modelAdapter.complete(this.toCompletionRequest(task, options));
+    const result = await this.completeWithinBudget(task, options, startedAt);
+    return this.recordCompletion(task, result, breaker);
+  }
+
+  private recordCompletion(
+    task: CliTask,
+    result: Result<CompletionResponse, ModelError | CliError>,
+    breaker: ICircuitBreaker | undefined
+  ): Result<CliResponse, CliError> {
     if (!result.ok) {
-      const cliError = this.toCliError(result.error);
-      const category = mapModelErrorToCategory(result.error);
+      const error = result.error;
+      if (isCliBudgetError(error)) return err(error);
+      const cliError = this.toCliError(error);
+      const category = mapModelErrorToCategory(error);
       // Transient throttles clear on their own; durable quota caps still count
       // (#3423/#5359), matching the API and gateway-arm recorders.
       const transientRateLimit =
-        !isDurableCapacityError(result.error) &&
-        (category === 'rate_limit' || isRateLimitLikeError(result.error));
-      if (!isCallerCancelled(result.error) && !transientRateLimit) {
+        !isDurableCapacityError(error) &&
+        (category === 'rate_limit' || isRateLimitLikeError(error));
+      if (!isCallerCancelled(error) && !transientRateLimit) {
         breaker?.recordFailure(category);
       }
       this.recordQuotaSignal(cliError);
@@ -285,6 +307,60 @@ export class ModelToCliAdapter implements ICliAdapter {
     // uses it both to count the window and to retire a stale assertion.
     this.capacityTracker.recordUsage(response.usage);
     return ok(response);
+  }
+
+  private async completeWithinBudget(
+    task: CliTask,
+    options: ExecutionOptions | undefined,
+    startedAt: number
+  ): Promise<Result<CompletionResponse, ModelError | CliError>> {
+    const budget = this.completionBudget(task, options, startedAt);
+    if (!budget.ok) return err(budget.error);
+    const signal = budget.value?.signal;
+    const request = this.toCompletionRequest(task, budget.value);
+    try {
+      const completion = Promise.resolve().then(() => {
+        signal?.throwIfAborted();
+        return this.modelAdapter.complete(request);
+      });
+      const result = await raceAbort(completion, signal);
+      signal?.throwIfAborted();
+      return result;
+    } catch (error) {
+      if (signal?.aborted !== true) throw error;
+      return err(
+        createCallerAbortCliError(
+          signal.reason as unknown,
+          'API execution ended after cancellation',
+          this.name
+        )
+      );
+    }
+  }
+
+  private completionBudget(
+    task: CliTask,
+    options: ExecutionOptions | undefined,
+    startedAt: number
+  ): Result<ExecutionOptions | undefined, CliError> {
+    const requestedMs = options?.timeoutMs ?? task.timeoutMs;
+    const caller = options?.signal;
+    if (caller?.aborted === true) {
+      return err(
+        createCallerAbortCliError(caller.reason as unknown, 'Aborted by caller signal', this.name)
+      );
+    }
+    if (requestedMs === undefined) return ok(options);
+    if (!isValidApiDuration(requestedMs)) {
+      return err(createCallerInputCliError('Invalid API execution duration', this.name));
+    }
+    const timeoutMs = Math.floor(requestedMs - (performance.now() - startedAt));
+    const timeoutReason = new DOMException('API execution deadline exceeded', 'TimeoutError');
+    if (timeoutMs <= 0)
+      return err(createCallerAbortCliError(timeoutReason, timeoutReason.message, this.name));
+    const deadline = AbortSignal.timeout(timeoutMs);
+    const signal = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
+    return ok({ ...options, timeoutMs, signal });
   }
 
   /** Configuration validation is not authentication; this arm has no local auth probe. */

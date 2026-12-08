@@ -10,6 +10,7 @@ import { PluginRegistry } from './plugin-registry.js';
 import type { PlanContract, TaskContract } from './task-contract.js';
 import type { NodeHook } from '../orchestration/graph/graph-types.js';
 import { ok } from '../core/index.js';
+import { withDeadlineClock } from '../testing/__tests__/deadline-conformance/fixtures.js';
 
 const PIPELINE_TIMEOUT_MS = 1_000;
 
@@ -235,40 +236,43 @@ describe('authoritative attempt ownership after node timeout', () => {
     const task = taskFixture();
     const store = new AuthoritativeDecisionStore({ storageDir });
 
-    try {
-      const firstExecution = runner.execute(pipeline, task, {
-        decisionStore: store,
-        decisionAttemptId: 'hook-first',
-        timeout: 25,
-      });
-      await entered;
-      const first = await firstExecution;
-      expect(first).toMatchObject({
-        ok: true,
-        value: {
-          success: false,
-          error: expect.stringContaining('UnsettledExecutionError'),
-        },
-      });
-      expect(active).toBe(1);
+    await withDeadlineClock(async (clock) => {
+      try {
+        const firstExecution = runner.execute(pipeline, task, {
+          decisionStore: store,
+          decisionAttemptId: 'hook-first',
+          timeout: 25,
+        });
+        expect(await Promise.race([entered.then(() => 'entered'), firstExecution])).toBe('entered');
+        await clock.advanceBy(25);
+        const first = await firstExecution;
+        expect(first).toMatchObject({
+          ok: true,
+          value: {
+            success: false,
+            error: expect.stringContaining('UnsettledExecutionError'),
+          },
+        });
+        expect(active).toBe(1);
 
-      const retry = await runner.execute(pipeline, task, {
-        decisionStore: store,
-        decisionAttemptId: 'hook-retry',
-        timeout: 25,
-      });
-      expect(retry).toMatchObject({
-        ok: true,
-        value: { success: false, error: expect.stringContaining('AdmissionConflictError') },
-      });
-      expect(active).toBe(1);
-    } finally {
-      release();
-      await barrier;
-      await new Promise<void>((resolve) => {
-        setImmediate(resolve);
-      });
-    }
+        const retry = await runner.execute(pipeline, task, {
+          decisionStore: store,
+          decisionAttemptId: 'hook-retry',
+          timeout: 25,
+        });
+        expect(retry).toMatchObject({
+          ok: true,
+          value: { success: false, error: expect.stringContaining('AdmissionConflictError') },
+        });
+        expect(active).toBe(1);
+      } finally {
+        release();
+        await barrier;
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+      }
+    });
     expect(active).toBe(0);
   });
 

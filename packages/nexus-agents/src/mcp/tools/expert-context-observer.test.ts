@@ -126,8 +126,8 @@ describe('computeExpertContextUtilization', () => {
       modelId: 'deepseek-v4-flash',
       tokensUsed: 50_000,
     });
-    expect(u.contextWindow).toBe(1_000_000);
-    expect(u.utilization).toBe(0.05);
+    expect(u.contextWindow).toBe(1_048_576);
+    expect(u.utilization).toBe(50_000 / 1_048_576);
     expect(u.warned).toBe(false);
   });
 });
@@ -139,7 +139,7 @@ describe('resolveExpertContextWindow', () => {
   });
 
   it('resolves context window for models.dev catalog models', () => {
-    expect(resolveExpertContextWindow('deepseek-v4-flash')).toBe(1_000_000);
+    expect(resolveExpertContextWindow('deepseek-v4-flash')).toBe(1_048_576);
   });
 
   it('falls back to 8K unknown default for unregistered models', () => {
