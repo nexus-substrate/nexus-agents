@@ -332,6 +332,7 @@ jobs:
         uses: gacts/gitleaks@cefb14c48dd747562cb3de7727c1fdb4001839ec # v1.4.0
         with:
           config-path: .gitleaks.toml
+          generate-summary: 'false'
 
   # Job 6: Repository Index Check
   repo-index:
