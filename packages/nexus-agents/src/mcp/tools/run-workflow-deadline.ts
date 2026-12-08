@@ -26,20 +26,31 @@ export function workflowEngineOptions(
 
 const DEADLINE_MESSAGE = 'Workflow operation deadline exceeded';
 
-function workflowTimeout(): ToolResponse {
-  return toolStructuredError({ errorCategory: 'transient', message: DEADLINE_MESSAGE });
+type FormatInterruption = (kind: 'timeout' | 'cancelled') => ToolResponse;
+
+const defaultInterruption: FormatInterruption = (kind) => {
+  return kind === 'timeout'
+    ? toolStructuredError({ errorCategory: 'transient', message: DEADLINE_MESSAGE })
+    : errorResponse('Workflow cancelled');
+};
+
+function interruptionKind(
+  deadlineAtMs: number,
+  signal?: AbortSignal
+): 'timeout' | 'cancelled' | undefined {
+  if (signal?.aborted === true) {
+    return isTimeoutAbortReason(signal.reason) ? 'timeout' : 'cancelled';
+  }
+  return Date.now() >= deadlineAtMs ? 'timeout' : undefined;
 }
 
 export function workflowInterruption(
   deadlineAtMs: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  format: FormatInterruption = defaultInterruption
 ): ToolResponse | undefined {
-  if (signal?.aborted === true) {
-    return isTimeoutAbortReason(signal.reason)
-      ? workflowTimeout()
-      : errorResponse('Workflow cancelled');
-  }
-  return Date.now() >= deadlineAtMs ? workflowTimeout() : undefined;
+  const kind = interruptionKind(deadlineAtMs, signal);
+  return kind === undefined ? undefined : format(kind);
 }
 
 /** Bound loading and execution together at the request or detached job cutoff. */
@@ -47,25 +58,26 @@ export async function runWithinWorkflowDeadline(
   operation: (scope: WorkflowRunScope) => Promise<ToolResponse>,
   deadlineAtMs: number,
   parent?: AbortSignal,
-  onPhaseComplete?: () => void
+  onPhaseComplete?: () => void,
+  formatInterruption: FormatInterruption = defaultInterruption
 ): Promise<ToolResponse> {
   const controller = new AbortController();
   const signal =
     parent === undefined ? controller.signal : AbortSignal.any([parent, controller.signal]);
   const scope = { deadlineAtMs, signal, ...(onPhaseComplete !== undefined && { onPhaseComplete }) };
   const remainingMs = deadlineAtMs - Date.now();
-  const interruption = workflowInterruption(deadlineAtMs, signal);
+  const interrupted = (): ToolResponse | undefined =>
+    workflowInterruption(deadlineAtMs, signal, formatInterruption);
+  const interruption = interrupted();
   if (interruption !== undefined) return interruption;
-  const run = Promise.resolve().then(
-    () => workflowInterruption(deadlineAtMs, signal) ?? operation(scope)
-  );
+  const run = Promise.resolve().then(() => interrupted() ?? operation(scope));
   try {
     return await raceAgainstDeadline(raceAbort(run, signal), remainingMs, () => {
       controller.abort(new DOMException(DEADLINE_MESSAGE, 'TimeoutError'));
-      return workflowTimeout();
+      return formatInterruption('timeout');
     });
   } catch (error) {
-    const stopped = workflowInterruption(deadlineAtMs, signal);
+    const stopped = interrupted();
     if (stopped !== undefined) return stopped;
     throw error;
   }

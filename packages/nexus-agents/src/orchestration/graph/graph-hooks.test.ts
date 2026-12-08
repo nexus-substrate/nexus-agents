@@ -416,7 +416,8 @@ describe('verification', () => {
       try {
         const result = await executeGraph(graph.value, {}, { timeout: 3_000_000_000 });
         expect(result.ok).toBe(true);
-        expect(requestedDelays).toHaveLength(4);
+        // Graph, hook, and node each own a timer. The node timer also aborts its handler.
+        expect(requestedDelays).toHaveLength(3);
         expect(requestedDelays.every((delay) => delay > 1 && delay <= maxNodeTimeoutMs)).toBe(true);
       } finally {
         timeoutSpy.mockRestore();

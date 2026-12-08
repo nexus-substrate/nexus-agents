@@ -13,12 +13,7 @@ import { asyncDispatchInput, asyncDispatchInputDefaultSync } from './async-dispa
 import { randomUUID } from 'node:crypto';
 import type { McpServer } from '../sdk-types.js';
 import type { ILogger } from '../../core/index.js';
-import {
-  createLogger,
-  formatZodError,
-  getTimeProvider,
-  getRandomProvider,
-} from '../../core/index.js';
+import { createLogger, formatZodError, getTimeProvider } from '../../core/index.js';
 import {
   toolStructuredError,
   toolSuccess,
@@ -28,25 +23,27 @@ import {
 import { executeGraph } from '../../orchestration/graph/index.js';
 import type { CompiledGraph, GraphEvent, GraphState } from '../../orchestration/graph/index.js';
 import { createCheckpointStore } from '../../orchestration/graph/index.js';
+import type { ICheckpointStore } from '../../orchestration/graph/checkpoint-types.js';
 import { getGraphRegistry, getGraphWorkflowList } from './run-graph-workflow-templates.js';
 import { createGraphAuditBridge } from '../../security/audit-trail.js';
 import { createDurableAuditTrail } from '../../security/audit-bridge.js';
 import type { IAuditLogger } from '../../audit/audit-types.js';
 import { wrapToolWithTimeout, toSdkCallback, getToolTimeout } from '../middleware/tool-wrapper.js';
+import { readRequestDeadline } from '../middleware/request-deadline.js';
 import { CLI_SUBPROCESS_TIMEOUTS } from '../../config/timeouts.js';
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
 import type { IMcpNotifier } from '../mcp-notifier.js';
-import { createMcpNotifier } from '../mcp-notifier.js';
-import { getToolMemory } from './tool-memory.js';
-import {
-  getOutcomeStore,
-  categorizeOutcomeErrorMessage,
-} from '../../orchestration/outcomes/index.js';
-import { resolveOutcomeCategory } from '../../orchestration/outcomes/outcome-types.js';
+import { abortSignalStorage, createMcpNotifier } from '../mcp-notifier.js';
 import { getToolAnnotations } from '../tool-annotations.js';
 // #3732 / epic #2631: async-mode dispatch via the shared `runAsJob` helper.
 import { runAsJob } from '../jobs/run-as-job.js';
+import { recordGraphWorkflowResult } from './run-graph-workflow-outcome.js';
 import { formatDetail } from './run-graph-workflow-events.js';
+import {
+  runWithinWorkflowDeadline,
+  workflowInterruption,
+  type WorkflowRunScope,
+} from './run-workflow-deadline.js';
 
 // ============================================================================
 // Types & Schema
@@ -190,44 +187,28 @@ function nodeStatusOf(nodeResults: readonly { status: string }[]): 'failed' | 'c
   return nodeResults.some((n) => n.status === 'failed') ? 'failed' : 'completed';
 }
 
-/** Executes a named graph workflow with full integration. */
-/** What an async dispatch hands the body; absent in sync mode. */
-interface JobControls {
-  /** `cancel_job`'s signal (#5393): the executor gates every super-step on it. */
+interface GraphWorkflowControls {
+  readonly deadlineAtMs: number;
   readonly signal?: AbortSignal | undefined;
-  /** `runAsJob`'s liveness heartbeat (#6162), fired on every graph event. */
   readonly onProgress?: (() => void) | undefined;
 }
 
-/**
- * Every graph event is also the async job's heartbeat (#6162): the executor
- * emits per node start and per settled super-step, so a running graph proves
- * liveness at node granularity. Identity when no heartbeat was supplied.
- */
-function withHeartbeat(
-  collect: (event: GraphEvent) => void,
-  onProgress: (() => void) | undefined
-): (event: GraphEvent) => void {
-  if (onProgress === undefined) return collect;
-  return (event: GraphEvent): void => {
-    onProgress();
-    collect(event);
-  };
+interface GraphWorkflowRun {
+  readonly startTime: number;
+  readonly events: GraphEventSummary[];
+  readonly checkpointStore: ICheckpointStore | undefined;
+  readonly onEvent: (event: GraphEvent) => void;
 }
 
 async function handleRunGraphWorkflow(
   input: RunGraphWorkflowInput,
   logger: ILogger,
-  auditLogger?: IAuditLogger,
-  job?: JobControls
-): Promise<RunGraphWorkflowResponse> {
-  const startTime = getTimeProvider().now();
+  run: GraphWorkflowRun,
+  scope: WorkflowRunScope
+): Promise<RunGraphWorkflowResponse | undefined> {
+  const { startTime, events, checkpointStore } = run;
   const resolved = resolveGraph(input.workflow, startTime);
   if (!resolved.ok) return resolved.error;
-
-  const events: GraphEventSummary[] = [];
-  const checkpointStore = input.enableCheckpointing ? createCheckpointStore() : undefined;
-  const collect = createEventCollector(events, input.enableAuditTrail, logger, auditLogger);
   const executionId = `graph-${input.workflow}-${String(Date.now())}`;
 
   logger.info('Executing graph workflow', {
@@ -237,12 +218,16 @@ async function handleRunGraphWorkflow(
     auditTrail: input.enableAuditTrail,
   });
 
+  const remainingMs = scope.deadlineAtMs - Date.now();
+  if (remainingMs <= 0 || scope.signal.aborted) return undefined;
   const result = await executeGraph(resolved.graph, input.inputs, {
     ...(checkpointStore !== undefined ? { checkpointStore } : {}),
     executionId,
-    onEvent: withHeartbeat(collect, job?.onProgress),
-    timeout: CLI_SUBPROCESS_TIMEOUTS.graphWorkflowMs,
-    ...(job?.signal !== undefined ? { signal: job.signal } : {}),
+    onEvent: (event) => {
+      if (!scope.signal.aborted && Date.now() < scope.deadlineAtMs) run.onEvent(event);
+    },
+    timeout: remainingMs,
+    signal: scope.signal,
   });
 
   const durationMs = getTimeProvider().now() - startTime;
@@ -292,20 +277,83 @@ const GRAPH_WORKFLOW_SCHEMA = {
   ...asyncDispatchInput('Ignored for the `list` sentinel.'),
 };
 
-/**
- * Run the graph workflow body + shape the structured envelope. The sync handler
- * awaits this inline; the async dispatcher backgrounds it via {@link runAsJob}
- * (#3732). Records the outcome + fires the completion notification as a side
- * effect so both dispatch paths report identically.
- */
+/** Both dispatch paths race the graph cap and their inherited operation cutoff. */
 async function executeGraphWorkflowBody(
   input: RunGraphWorkflowInput,
   logger: ILogger,
   notifier: IMcpNotifier,
-  auditLogger?: IAuditLogger,
-  job?: JobControls
+  auditLogger: IAuditLogger | undefined,
+  controls: GraphWorkflowControls
 ): Promise<ToolResult> {
-  const result = await handleRunGraphWorkflow(input, logger, auditLogger, job);
+  const deadlineAtMs = Math.min(
+    controls.deadlineAtMs,
+    Date.now() + CLI_SUBPROCESS_TIMEOUTS.graphWorkflowMs
+  );
+  const startTime = getTimeProvider().now();
+  const events: GraphEventSummary[] = [];
+  const collect = createEventCollector(events, input.enableAuditTrail, logger, auditLogger);
+  const run: GraphWorkflowRun = {
+    startTime,
+    events,
+    checkpointStore: input.enableCheckpointing ? createCheckpointStore() : undefined,
+    onEvent: (event) => {
+      controls.onProgress?.();
+      collect(event);
+    },
+  };
+  let interruption: 'timeout' | 'cancelled' | undefined;
+  const interrupted = (kind: 'timeout' | 'cancelled'): ToolResult => {
+    interruption = kind;
+    return graphInterruptionResponse(input.workflow, run, kind);
+  };
+  const response = await runWithinWorkflowDeadline(
+    async (scope) => {
+      const result = await handleRunGraphWorkflow(input, logger, run, scope);
+      const stopped = workflowInterruption(deadlineAtMs, scope.signal, interrupted);
+      if (stopped !== undefined) return stopped;
+      if (result === undefined) return interrupted('timeout');
+      return publishGraphWorkflowResult(result, notifier);
+    },
+    deadlineAtMs,
+    controls.signal,
+    undefined,
+    interrupted
+  );
+  if (interruption !== undefined) {
+    notifier.info('run_graph_workflow', {
+      event: 'graph_workflow_failed',
+      workflow: input.workflow,
+      reason: interruption,
+    });
+  }
+  return response;
+}
+
+function graphInterruptionResponse(
+  workflow: string,
+  run: GraphWorkflowRun,
+  kind: 'timeout' | 'cancelled'
+): ToolResult {
+  const timeout = kind === 'timeout';
+  const result = createErrorResponse({
+    workflow,
+    startTime: run.startTime,
+    error: timeout ? 'Graph workflow operation deadline exceeded' : 'Graph workflow cancelled',
+    events: run.events,
+    checkpointCount: run.checkpointStore?.size() ?? 0,
+  });
+  return toolStructuredError({
+    errorCategory: timeout ? 'transient' : 'internal',
+    // A graph may have already executed side effects and submission has no replay key.
+    isRetryable: false,
+    message: JSON.stringify(result, null, 2),
+  });
+}
+
+function publishGraphWorkflowResult(
+  result: RunGraphWorkflowResponse,
+  notifier: IMcpNotifier
+): ToolResult {
   const succeeded = result.status === 'completed';
   notifier.info('run_graph_workflow', {
     event: succeeded ? 'graph_workflow_complete' : 'graph_workflow_failed',
@@ -327,7 +375,8 @@ async function executeGraphWorkflowBody(
 function createGraphWorkflowHandler(
   logger: ILogger,
   notifier: IMcpNotifier,
-  auditLogger?: IAuditLogger
+  auditLogger: IAuditLogger | undefined,
+  guardMs: number
 ): (args: unknown, ctx: HandlerContext) => Promise<ToolResult> {
   return async (args: unknown, _ctx: HandlerContext): Promise<ToolResult> => {
     const parsed = RunGraphWorkflowInputSchema.safeParse(args);
@@ -344,6 +393,10 @@ function createGraphWorkflowHandler(
     const code = input.inputs['code'];
     if (input.workflow === 'security-scan' && (typeof code !== 'string' || code.trim() === ''))
       return toolStructuredError({ errorCategory: 'validation', message: 'Missing inputs.code' });
+    const deadlineAtMs = readRequestDeadline(guardMs);
+    const signal = abortSignalStorage.getStore();
+    const stopped = workflowInterruption(deadlineAtMs, signal);
+    if (stopped !== undefined) return stopped;
     notifier.info('run_graph_workflow', {
       event: 'graph_workflow_start',
       workflow: input.workflow,
@@ -358,19 +411,18 @@ function createGraphWorkflowHandler(
         toolName: 'run_graph_workflow',
         input,
         freshJobId: () => `gw-${randomUUID()}`,
-        // #5393: arity 4 — signal + #6162 progress. `runAsJob` derives
-        // `signalAccepted` from `run.length`. The signal reaches `executeGraph`,
-        // which gates every super-step on it; `progress` fires per graph event.
-        run: (_jobId, _input, signal, progress) =>
+        // #5393: arity 5 — job signal, heartbeat, and detached cutoff.
+        run: (_jobId, _input, jobSignal, progress, jobDeadlineAtMs) =>
           executeGraphWorkflowBody(input, logger, notifier, auditLogger, {
-            signal,
+            signal: jobSignal,
             onProgress: progress,
+            deadlineAtMs: jobDeadlineAtMs,
           }),
         logger,
       });
     }
 
-    return executeGraphWorkflowBody(input, logger, notifier, auditLogger);
+    return executeGraphWorkflowBody(input, logger, notifier, auditLogger, { deadlineAtMs, signal });
   };
 }
 
@@ -378,7 +430,8 @@ function createGraphWorkflowHandler(
 export function registerRunGraphWorkflowTool(server: McpServer, deps: RunGraphWorkflowDeps): void {
   const logger = deps.logger ?? createLogger({ tool: 'run_graph_workflow' });
   const notifier = deps.notifier ?? createMcpNotifier(server);
-  const handler = createGraphWorkflowHandler(logger, notifier, deps.auditLogger);
+  const timeoutMs = getToolTimeout('run_graph_workflow', deps.security);
+  const handler = createGraphWorkflowHandler(logger, notifier, deps.auditLogger, timeoutMs);
 
   const secureHandler = createSecureHandler(handler, {
     toolName: 'run_graph_workflow',
@@ -386,8 +439,11 @@ export function registerRunGraphWorkflowTool(server: McpServer, deps: RunGraphWo
     logger,
   });
 
-  const timeoutMs = getToolTimeout('run_graph_workflow', deps.security);
-  const wrapped = wrapToolWithTimeout('run_graph_workflow', secureHandler, { timeoutMs, logger });
+  const wrapped = wrapToolWithTimeout('run_graph_workflow', secureHandler, {
+    timeoutMs,
+    logger,
+    abortOnTimeout: true,
+  });
 
   server.registerTool(
     'run_graph_workflow',
@@ -433,81 +489,4 @@ function createErrorResponse(opts: ErrorResponseOpts): RunGraphWorkflowResponse 
     checkpointCount: opts.checkpointCount ?? 0,
     error: opts.error,
   };
-}
-
-// ============================================================================
-// Recording Helpers (Issue #1174)
-// ============================================================================
-
-const graphLogger = createLogger({ tool: 'run-graph-workflow' });
-
-/**
- * Maps a workflow name to the outcome's category fields. A name with no
- * security/audit/review signal carries no category, so the row is marked
- * defaulted rather than filed as measured code generation (#6549).
- */
-function workflowToCategory(workflow: string): ReturnType<typeof resolveOutcomeCategory> {
-  if (workflow.includes('security') || workflow.includes('audit')) {
-    return resolveOutcomeCategory('security_review');
-  }
-  if (workflow.includes('review')) return resolveOutcomeCategory('code_review');
-  return resolveOutcomeCategory(undefined);
-}
-
-/** Records graph workflow result to memory and outcome store. Best-effort. */
-function recordGraphWorkflowResult(result: RunGraphWorkflowResponse): void {
-  const succeeded = result.status === 'completed';
-  try {
-    const memory = getToolMemory();
-    if (succeeded) {
-      memory.recordTask({
-        approach: `Graph workflow: ${result.workflow} (${String(result.nodesExecuted)} nodes)`,
-        challenges: [],
-        durationMs: result.durationMs,
-      });
-      memory.recordLearning({
-        pattern: `graph_workflow → ${result.workflow}`,
-        context: `nodes=${String(result.nodesExecuted)} duration=${String(result.durationMs)}ms`,
-        confidence: 0.8,
-        source: 'manual',
-      });
-    } else {
-      memory.recordError({
-        error: `Graph workflow ${result.workflow} failed: ${result.error ?? 'unknown'}`,
-        solution: 'Check workflow inputs and node handlers',
-        filePattern: 'mcp/tools/run-graph-workflow',
-      });
-    }
-  } catch (error: unknown) {
-    graphLogger.debug('Failed to record graph result', { error: String(error) });
-  }
-  try {
-    const store = getOutcomeStore();
-    store.append({
-      id: `graph-${String(getTimeProvider().now())}-${getRandomProvider().random().toString(36).slice(2, 8)}`,
-      // #5020: NOT `DEFAULT_CLI`. This tool does not know which CLI served the
-      // work — the model field below is a synthetic label, not a model id — and
-      // hardcoding 'claude' credited or debited claude for every run, poisoning
-      // the same routing learner #5003 fixed in the feedback bridge.
-      // `'unknown'` is the schema's own unattributed value, and the bandit's
-      // warm-start already partitions it out (#4935) instead of replaying it.
-      cli: 'unknown',
-      ...workflowToCategory(result.workflow),
-      model: 'graph-workflow',
-      success: succeeded,
-      durationMs: result.durationMs,
-      timestamp: new Date().toISOString(),
-      source: 'manual',
-      ...(!succeeded && result.error !== undefined
-        ? {
-            failureCategory: categorizeOutcomeErrorMessage(result.error),
-            errorMessage: result.error.slice(0, 500),
-          }
-        : {}),
-    });
-  } catch (storeErr: unknown) {
-    graphLogger.debug('Failed to record outcome to store', {
-      error: storeErr instanceof Error ? storeErr.message : String(storeErr),
-    });
-  }
 }
