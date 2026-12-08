@@ -30,7 +30,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 
 import { z } from 'zod';
 
@@ -108,19 +108,16 @@ function indexFilePathReadOnly(tool: string, key: string): string {
 /**
  * Resolve a dispatch request to one of three outcomes:
  *
- * - `fresh`: no prior index entry — caller dispatches a new job using the
- *   returned `jobId`, then calls `registerIdempotentJob` to record the
- *   index entry. The `jobId` is derived deterministically from
- *   `(tool, key, inputsHash)` so concurrent dispatches with the same key
- *   converge on the same id and don't double-dispatch.
+ * - `fresh`: no prior index entry. The default jobId is derived from
+ *   `(tool, key, inputsHash)`. Before starting work, the caller must win
+ *   the atomic claim for the key.
  * - `replay`: an existing entry has the SAME `inputsHash` — caller skips
  *   dispatch and returns the existing job's record (via `readJobResult`).
  * - `collision`: an existing entry has a DIFFERENT `inputsHash` — caller
  *   fails closed. Reusing a key with different inputs is a programmer
  *   error; silent merge would hide bugs.
  *
- * Callers should NOT call `registerIdempotentJob` when this returns
- * `replay` or `collision` — only on `fresh`.
+ * Replay and collision keep the ID that was published with the winning claim.
  */
 export function resolveIdempotency(
   tool: string,
@@ -157,25 +154,17 @@ export function resolveIdempotency(
 }
 
 /**
- * Persist the index entry after a `fresh` dispatch. Idempotent — if the
- * file already exists (e.g. a concurrent dispatch raced ahead), the
- * existing entry stays in place. Safe to call without checking
- * `existsSync` first.
+ * Atomically publishes an initialized index entry before any keyed work starts.
+ * A competing process sees either the complete entry or no entry.
  */
-export function registerIdempotentJob(params: {
+export function claimIdempotentJob(params: {
   tool: string;
   idempotencyKey: string;
   inputs: unknown;
   jobId: string;
-}): void {
+}): boolean {
   const path = indexFilePath(params.tool, params.idempotencyKey);
-  if (existsSync(path)) {
-    logger.debug('Idempotency index entry already present; skipping write', {
-      tool: params.tool,
-      jobId: params.jobId,
-    });
-    return;
-  }
+  const stagingPath = `${path}.${randomUUID()}.tmp`;
   const entry: IdempotencyIndexEntry = {
     v: 1,
     tool: params.tool,
@@ -184,8 +173,30 @@ export function registerIdempotentJob(params: {
     jobId: params.jobId,
     createdAt: new Date().toISOString(),
   };
-  writeFileSync(path, JSON.stringify(entry, null, 2));
-  logger.debug('Wrote idempotency index entry', { tool: params.tool, jobId: params.jobId });
+  writeFileSync(stagingPath, JSON.stringify(entry), { flag: 'wx', mode: 0o600 });
+  try {
+    linkSync(stagingPath, path);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw error;
+  } finally {
+    try {
+      unlinkSync(stagingPath);
+    } catch {
+      logger.warn('Could not remove staging file for idempotency key', { tool: params.tool });
+    }
+  }
+}
+
+export function rollbackIdempotentJobClaim(tool: string, key: string, jobId: string): void {
+  const path = indexFilePathReadOnly(tool, key);
+  if (readIndexEntry(path)?.jobId !== jobId) return;
+  try {
+    unlinkSync(path);
+  } catch {
+    logger.warn('Could not roll back idempotency claim', { tool, jobId });
+  }
 }
 
 /**
@@ -210,8 +221,8 @@ export type ShortCircuitOutcome<TEnvelope> =
  * - `collisionEnvelope(existingJobId)` — wraps the error envelope when
  *   the same key was reused with different inputs.
  *
- * On `continue`, the caller MUST call `registerIdempotentJob` after
- * writing the pending record so subsequent replays converge.
+ * After `continue`, claim the key before writing the pending record or
+ * starting work. A lost claim requires resolving against the winner again.
  */
 export function shortCircuitOrFreshJobId<TEnvelope>(params: {
   tool: string;

@@ -56,7 +56,7 @@ const ADOPTERS = [
   'execute-spec-tool.ts',
   'orchestrate.ts',
   'pipeline-tool.ts',
-  'pr-review-tool.ts',
+  'pr-review-async.ts',
   'run-graph-workflow.ts',
   'run-tool.ts',
   'run-workflow.ts',

@@ -99,11 +99,11 @@ describe('run_workflow maxTokens input', () => {
 });
 
 describe('run_workflow budget resolution (#4754)', () => {
-  it('flag off: engine is called exactly as before, no budget in the result', async () => {
+  it('flag off: engine and result have no token budget', async () => {
     delete process.env['NEXUS_BUDGET_ENFORCE'];
     const { handler, execute } = setup(() => Promise.resolve({ ok: true, value: okResult }));
     const response = await handler({ template: 'wf', inputs: {} });
-    expect(execute.mock.calls[0]).toHaveLength(2);
+    expect(execute.mock.calls[0]?.[2]).not.toHaveProperty('budget');
     expect(JSON.parse(response.content[0]?.text ?? '{}')).not.toHaveProperty('budget');
   });
 
@@ -111,7 +111,7 @@ describe('run_workflow budget resolution (#4754)', () => {
     delete process.env['NEXUS_BUDGET_ENFORCE'];
     const { handler, execute } = setup(() => Promise.resolve({ ok: true, value: okResult }));
     const response = await handler({ template: 'wf', inputs: {}, maxTokens: 50 });
-    expect(execute.mock.calls[0]).toHaveLength(2);
+    expect(execute.mock.calls[0]?.[2]).not.toHaveProperty('budget');
     expect(JSON.parse(response.content[0]?.text ?? '{}').budget).toMatchObject({
       status: 'not_enforced',
       requestedMaxTokens: 50,
@@ -146,7 +146,7 @@ describe('run_workflow budget resolution (#4754)', () => {
       template: 'wf',
       inputs: { target: 'review the login module thoroughly' },
     });
-    expect(execute.mock.calls[0]).toHaveLength(2);
+    expect(execute.mock.calls[0]?.[2]).not.toHaveProperty('budget');
     const budget = JSON.parse(response.content[0]?.text ?? '{}').budget;
     expect(budget.status).toBe('not_enforced');
     expect(budget.reason).toMatch(/maxTokens/);

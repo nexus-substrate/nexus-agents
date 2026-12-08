@@ -10,6 +10,7 @@
  * SECURITY: All spawn() calls use array-based args without shell interpolation.
  */
 
+import { withMcpRequestDeadline } from '../../mcp/sdk-facade/request-deadline.js';
 import { Client, StdioClientTransport } from '../../mcp/sdk-facade/index.js';
 import type {
   CliName,
@@ -27,7 +28,7 @@ import { listModelsForCli } from '../../config/models-dev-by-vendor.js';
 import { BaseCliAdapter } from '../base-adapter.js';
 import { accessModeConflict, isReadOnlyAnalysis } from '../access-mode.js';
 import { MAX_RESPONSE_STDERR_CHARS, spawnCwd } from '../subprocess-adapter.js';
-import { createCallerInputCliError } from '../cli-error-helpers.js';
+import { createCallerAbortCliError, createCallerInputCliError } from '../cli-error-helpers.js';
 import { codexSandboxPreflight, createCodexSandboxGuard } from '../codex-sandbox-preflight.js';
 import {
   CODEX_SYSTEM_CONFIG_FILES,
@@ -41,7 +42,6 @@ import {
   CODEX_LEGACY_DEFAULTS,
   type McpToolResult,
   extractTextFromContent,
-  createTimeout,
   determineErrorCode,
   NEXUS_MCP_DEPTH_ENV,
   nextCodexMcpDepthOrThrow,
@@ -207,17 +207,18 @@ export class CodexMcpAdapter extends BaseCliAdapter {
     // the model's parsed answer; without this the pipe was never read.
     const stderrCapture = this.captureTransportStderr();
     try {
-      const result = await Promise.race([
-        this.callCodexTool(_task),
-        createTimeout(options.timeoutMs),
-      ]);
-
-      if (result === null) {
-        return err(this.createError('TIMEOUT', 'Execution timed out'));
-      }
-
+      const result = await withMcpRequestDeadline(options.timeoutMs, options.signal, (signal) =>
+        this.callCodexTool(_task, signal, options.timeoutMs)
+      );
       return this.parseToolResult(result, startTime, stderrCapture.stop());
     } catch (error) {
+      if (
+        options.signal?.aborted === true ||
+        (error instanceof DOMException && error.name === 'TimeoutError')
+      ) {
+        const reason: unknown = options.signal?.aborted === true ? options.signal.reason : error;
+        return err(createCallerAbortCliError(reason, getErrorMessage(error), this.name));
+      }
       return this.handleExecutionError(error);
     } finally {
       stderrCapture.stop();
@@ -326,7 +327,11 @@ export class CodexMcpAdapter extends BaseCliAdapter {
    * Calls the codex or codex-reply tool on Codex MCP server.
    * @see https://developers.openai.com/codex/mcp/
    */
-  private async callCodexTool(task: CliTask): Promise<McpToolResult> {
+  private async callCodexTool(
+    task: CliTask,
+    signal: AbortSignal,
+    timeout: number
+  ): Promise<McpToolResult> {
     if (this.client === undefined) {
       throw new Error('Client not initialized');
     }
@@ -350,10 +355,13 @@ export class CodexMcpAdapter extends BaseCliAdapter {
           ...this.readOnlyMcpConfig(task),
         };
 
-    const result = await this.client.callTool({
-      name: toolName,
-      arguments: args,
-    });
+    const result = await this.client.callTool(
+      { name: toolName, arguments: args },
+      {
+        signal,
+        timeout,
+      }
+    );
 
     return result as McpToolResult;
   }

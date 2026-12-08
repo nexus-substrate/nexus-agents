@@ -153,7 +153,9 @@ describe('SubprocessCliAdapter', () => {
       mockChild.emit('close', 0);
       await promise;
 
-      expect(seen).toEqual([42_000]);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toBeLessThanOrEqual(42_000);
+      expect(seen[0]).toBeGreaterThan(0);
     });
 
     it('keeps an explicit task.timeoutMs over the resolved option', async () => {
@@ -1703,20 +1705,27 @@ describe('SubprocessCliAdapter - nested retry layers (#2824)', () => {
 
   it('does not spawn again when the abort lands during the retry backoff (#6680)', async () => {
     const controller = new AbortController();
-    class AbortDuringDelay extends RetryEnabledAdapter {
-      protected override delay(): Promise<void> {
-        controller.abort();
-        return Promise.resolve();
-      }
-    }
-    const adapter = new AbortDuringDelay();
+    const adapter = new RetryEnabledAdapter();
     const commandSpy = vi.spyOn(adapter as unknown as { getCommand: () => unknown }, 'getCommand');
     spawnAlwaysExits(137); // transient CONNECTION_ERROR → the inner layer backs off
 
-    const result = await adapter.execute({ content: 'test' }, { signal: controller.signal });
+    const pending = adapter.execute({ content: 'test' }, { signal: controller.signal });
+    await vi.waitFor(() => {
+      expect(commandSpy).toHaveBeenCalledTimes(1);
+    });
+    controller.abort();
 
+    const result = await pending;
     expect(result.ok).toBe(false);
     expect(commandSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not admit a retry after backoff would exhaust the operation budget', async () => {
+    const adapter = new RetryEnabledAdapter();
+    spawnAlwaysExits(137);
+    const result = await adapter.execute({ content: 'test' }, { timeoutMs: 200 });
+    expect(result.ok).toBe(false);
+    expect(mockSpawn).toHaveBeenCalledOnce();
   });
 
   it('does not retry a non-transient error at either layer', async () => {

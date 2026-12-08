@@ -127,4 +127,28 @@ describe('pr_review panel deadline guard (#7764)', () => {
       expect(voteOptions?.jobDeadlineAtMs).toBeGreaterThan(startedAt + 20_000);
     }
   });
+
+  it('replays a lost async acknowledgement and rejects reuse for another diff', async () => {
+    const handler = captureHandler();
+    const args = {
+      prTitle: 'x',
+      prDiff: DIFF,
+      simulate: true,
+      dispatch: 'async',
+      idempotencyKey: 'logical-review',
+    };
+    await handler(args, CTX);
+    const replay = await handler(args, CTX);
+    const { status, jobId } = JSON.parse(replay.content[0]!.text) as {
+      status: string;
+      jobId: string;
+    };
+    expect(status).toBe('replay');
+    const collision = await handler({ ...args, prDiff: DIFF.replace('+b', '+c') }, CTX);
+    expect(collision.content[0]?.text).toContain('already used with different inputs');
+    await vi.waitFor(() => {
+      expect(readJobResult(jobId)?.status).toBe('complete');
+    });
+    expect(collectRealVotesMock).toHaveBeenCalledOnce();
+  });
 });

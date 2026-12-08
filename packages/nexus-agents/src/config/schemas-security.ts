@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { MCP_TIMEOUTS, SECURITY_FACTORY_TIMEOUTS } from './timeouts.js';
 
 /**
  * The ONE default for `security.policy.defaultMode` (#6431). `DEFAULTS`,
@@ -82,15 +83,23 @@ export type SandboxConfig = z.infer<typeof SandboxConfigSchema>;
  */
 export const TimeoutConfigSchema = z.object({
   /** Default timeout in milliseconds (default: 30000) */
-  defaultTimeoutMs: z.number().positive().default(30000),
+  defaultTimeoutMs: z
+    .number()
+    .positive()
+    .max(MCP_TIMEOUTS.maxMs)
+    .default(SECURITY_FACTORY_TIMEOUTS.defaultMs),
   /** Maximum timeout in milliseconds (default: 300000) */
-  maxTimeoutMs: z.number().positive().default(300000),
+  maxTimeoutMs: z
+    .number()
+    .positive()
+    .max(MCP_TIMEOUTS.maxMs)
+    .default(SECURITY_FACTORY_TIMEOUTS.maxMs),
   /** Whether to log timeout events (default: true) */
   enableLogging: z.boolean().default(true),
   /** Enable URI validation to prevent ReDoS (default: true) */
   uriValidation: z.boolean().default(true),
   /** Per-tool timeout overrides in milliseconds (Issue #657) */
-  perToolTimeout: z.record(z.string(), z.number().positive().max(600000)).optional(),
+  perToolTimeout: z.record(z.string(), z.number().positive().max(MCP_TIMEOUTS.maxMs)).optional(),
 });
 
 export type TimeoutConfig = z.infer<typeof TimeoutConfigSchema>;
