@@ -18,11 +18,7 @@ import {
 import { FAKE_ANTHROPIC_KEY } from '../../testing/test-secrets.js';
 import { stepBus } from '../../core/step-bus.js';
 import { abortJob } from './job-abort-registry.js';
-import {
-  claimIdempotentJob,
-  registerIdempotentJob,
-  resolveIdempotency,
-} from './job-idempotency.js';
+import { claimIdempotentJob, resolveIdempotency } from './job-idempotency.js';
 import {
   _resetForTests as resetConcurrency,
   getInFlight,
@@ -96,6 +92,7 @@ describe('runAsJob', () => {
       input: { task: 'x' },
       idempotencyKey: 'same-submission',
       freshJobId: () => 'unused',
+      freshJobIdOverride: 'caller-session',
       run,
     };
     claimIdempotentJob({
@@ -109,6 +106,42 @@ describe('runAsJob', () => {
     writeJobPending('winner', params.toolName);
     expect(parseEnvelope(runAsJob(params))).toMatchObject({ status: 'replay', jobId: 'winner' });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('releases the slot and the job claim after a pending write fails', async () => {
+    const run = vi.fn(() => Promise.resolve({ ok: true }));
+    const params = {
+      toolName: 'run_dev_pipeline',
+      input: { task: 'x' },
+      idempotencyKey: 'checkpoint',
+      freshJobId: () => 'unused',
+      freshJobIdOverride: 'checkpoint',
+      run,
+    };
+    const store = await import('./job-result-store.js');
+    const write = vi.spyOn(store, 'writeJobPending').mockImplementationOnce(() => {
+      throw new Error('Pending write failed');
+    });
+    try {
+      expect(() => runAsJob(params)).toThrow('Pending write failed');
+    } finally {
+      write.mockRestore();
+    }
+
+    expect(getInFlight(params.toolName)).toBe(0);
+    expect(resolveIdempotency(params.toolName, params.idempotencyKey, params.input).kind).toBe(
+      'fresh'
+    );
+    expect(run).not.toHaveBeenCalled();
+
+    expect(parseEnvelope(runAsJob(params))).toMatchObject({
+      status: 'pending',
+      jobId: 'checkpoint',
+    });
+    await vi.waitFor(() => {
+      expect(readJobResult('checkpoint')?.status).toBe('complete');
+    });
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('marks task state initialized by async-dispatched work', async () => {
@@ -238,7 +271,7 @@ describe('runAsJob', () => {
     const resolved = resolveIdempotency('orchestrate', 'k1', input);
     expect(resolved.kind).toBe('fresh');
     if (resolved.kind === 'fresh') {
-      registerIdempotentJob({
+      claimIdempotentJob({
         tool: 'orchestrate',
         idempotencyKey: 'k1',
         inputs: input,
@@ -264,7 +297,7 @@ describe('runAsJob', () => {
     const first: DummyInput = { task: 'first' };
     const resolved = resolveIdempotency('orchestrate', 'k2', first);
     if (resolved.kind === 'fresh') {
-      registerIdempotentJob({
+      claimIdempotentJob({
         tool: 'orchestrate',
         idempotencyKey: 'k2',
         inputs: first,

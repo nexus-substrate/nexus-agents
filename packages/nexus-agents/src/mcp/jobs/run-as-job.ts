@@ -1,9 +1,8 @@
 /**
  * Shared async-job dispatcher — `runAsJob` (#3729 / epic #2631).
  *
- * Three tools (orchestrate, run_workflow, consensus_vote) implemented the
- * async-mode dispatcher VERBATIM: resolve idempotency → tryAcquire (busy
- * envelope on cap) → writeJobPending → registerIdempotentJob → fire a
+ * Async callers share the same dispatcher: resolve idempotency → tryAcquire
+ * (busy envelope on cap) → claim the key → writeJobPending → fire a
  * detached background `run` that writes complete/failed + releases the slot
  * in a `finally` → return a synchronous `{ status: 'pending', jobId }`
  * envelope. This module extracts that sequence once so new long-running
@@ -42,6 +41,7 @@ import {
 import { extractFailureDetail } from './job-failure-detail.js';
 export { extractFailureDetail } from './job-failure-detail.js';
 import { registerJobAbort, unregisterJobAbort } from './job-abort-registry.js';
+import { assertValidJobId } from './job-id.js';
 import { bridgePipelineEventsToHeartbeat } from './job-heartbeat-bridge.js';
 import {
   claimIdempotentJob,
@@ -356,8 +356,10 @@ export interface RunAsJobParams<I, R, E = ToolResult> {
   readonly input: I;
   /** Caller-supplied idempotency key (optional). */
   readonly idempotencyKey?: string | undefined;
-  /** Mints a fresh jobId when no idempotency short-circuit applies. */
+  /** Mints a job ID for a submission without an idempotency key. */
   readonly freshJobId: () => string;
+  /** Stable job ID for a fresh submission that must match a checkpoint session. */
+  readonly freshJobIdOverride?: string | undefined;
   /**
    * The detached background work. Receives the resolved `jobId` (so the
    * runner can thread it into a task-state log), the `input`, and an
@@ -466,14 +468,12 @@ export function detectFailureShapedResult(result: unknown): FailureShape | null 
 
 /**
  * Dispatch `run` as a detached background job and return a synchronous
- * envelope. Performs the EXACT sequence the three hand-rolled dispatchers
- * shared:
+ * envelope. Prunes old records before resolving the request:
  *
  * 1. Resolve idempotency BEFORE acquiring a slot — a replay/collision must
  *    not burn capacity a live caller could use.
  * 2. `tryAcquire(toolName)` — over-cap returns the `busy` envelope.
- * 3. `pruneJobRecordsIfDue` (#6224), then `writeJobPending` +
- *    `registerIdempotentJob` (when a key was supplied).
+ * 3. Atomically claim the supplied key, then write the pending record.
  * 4. Fire-and-forget `run(jobId, input)`: on resolve `writeJobComplete`,
  *    on reject `writeJobFailed`, `release` in a `finally`.
  * 5. Return the `pending` envelope (`{ status: 'pending', jobId, … }`).
@@ -509,9 +509,10 @@ export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>):
     return env.busy(suggestRetryAfterMs(params.toolName), params.toolName);
   }
 
-  const jobId = idempotency.jobId;
+  const jobId = params.freshJobIdOverride ?? idempotency.jobId;
   // Step 3: claim the key before writing a pending record or starting work.
   try {
+    assertValidJobId(jobId);
     const key = params.idempotencyKey;
     if (key !== undefined && key !== '') {
       if (
