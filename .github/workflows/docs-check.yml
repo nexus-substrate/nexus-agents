@@ -329,9 +329,10 @@ jobs:
           fetch-depth: 0
 
       - name: Run gitleaks
-        uses: gacts/gitleaks@4fd785dcdaf557fda64e05b0ae033b8f7d82fb81 # v1.3.3
+        uses: gacts/gitleaks@cefb14c48dd747562cb3de7727c1fdb4001839ec # v1.4.0
         with:
           config-path: .gitleaks.toml
+          generate-summary: 'false'
 
   # Job 6: Repository Index Check
   repo-index:
