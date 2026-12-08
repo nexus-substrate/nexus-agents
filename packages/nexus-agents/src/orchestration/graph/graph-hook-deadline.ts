@@ -49,6 +49,14 @@ export function isGraphTimeoutAbort(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true && signal.reason instanceof GraphTimeoutError;
 }
 
+/** A synchronous observer can cancel or consume the remaining budget. */
+export function graphExecutionStopped(options?: GraphExecuteOptions): boolean {
+  return (
+    options?.signal?.aborted === true ||
+    (options?.deadlineAt !== undefined && getTimeProvider().now() >= options.deadlineAt)
+  );
+}
+
 export interface LateHookSettlementDetails {
   readonly nodeId: string;
   readonly hookName: string;

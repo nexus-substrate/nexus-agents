@@ -203,20 +203,12 @@ function createRealStepExecutorCallback(
     const startTime = getTimeProvider().now();
     const workflowCtx = bridgeToWorkflowContext(ctx, workflowId);
 
-    // Wire abort signal to cancellation
-    if (ctx.signal !== undefined) {
-      ctx.signal.addEventListener(
-        'abort',
-        () => {
-          workflowCtx.cancelled = true;
-        },
-        { once: true }
-      );
-    }
-
     // step is already CoreWorkflowStep which is the same as core's WorkflowStep
     // that step-executor expects (both imported from core/types/workflow.ts)
-    const result = await executor.execute(step, workflowCtx);
+    const result = await executor.execute(step, workflowCtx, {
+      ...(ctx.signal !== undefined && { signal: ctx.signal }),
+      ...(ctx.deadlineAtMs !== undefined && { deadlineAtMs: ctx.deadlineAtMs }),
+    });
 
     if (!result.ok) {
       logger.warn('Step execution failed', {
@@ -418,6 +410,9 @@ function createExecutePhase(
       stepResults: context.stepResults,
       inputs: context.inputs,
       signal: context.abortController.signal,
+      ...(executionOptions.deadlineAtMs !== undefined && {
+        deadlineAtMs: executionOptions.deadlineAtMs,
+      }),
     };
 
     // WorkflowStep (Zod-validated) -> CoreWorkflowStep for parallel executor.

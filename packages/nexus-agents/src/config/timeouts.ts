@@ -521,6 +521,15 @@ export const MCP_TIMEOUTS = {
   } as Readonly<Record<string, string>>,
 } as const;
 
+/**
+ * Legacy security-factory defaults. The names keep the lower factory ceiling
+ * explicit while admitting tool overrides up to the MCP request hard cap.
+ */
+export const SECURITY_FACTORY_TIMEOUTS = {
+  defaultMs: 30_000,
+  maxMs: MCP_TIMEOUTS.defaultMs,
+} as const;
+
 /** Reserve response time without raising a short operation or guard budget. */
 export function getSafeInnerTimeoutMs(computedMs: number, guardMs: number): number {
   if (!Number.isFinite(computedMs) || computedMs < 0 || !Number.isFinite(guardMs) || guardMs <= 0) {

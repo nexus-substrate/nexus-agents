@@ -11,6 +11,7 @@ import type {
   StepResult,
 } from '../core/index.js';
 import { WorkflowError, ParseError } from '../core/index.js';
+import { isTimeoutAbortReason } from '../adapters/abort-utils.js';
 import type { ContextManager } from '../agents/context-manager.js';
 // WorkflowStep is used in workflow-engine-execution.ts
 import {
@@ -43,16 +44,28 @@ export type {
 } from './workflow-engine-helpers.js';
 export type { WorkflowEngineDeps } from './workflow-engine-types.js';
 
-/**
- * The phase-boundary cancel check (#6305). Read through a call, never inline:
- * TypeScript narrows `signal.aborted` to `false` after one check, which is
- * unsound across the `await`s between phases.
- */
-function cancelledError(context: ExecutionContext): WorkflowError | undefined {
-  if (!context.abortController.signal.aborted) return undefined;
-  return new WorkflowError('Workflow cancelled', {
-    context: { executionId: context.executionId },
-  });
+/** Check both cancellation and expiry before and after each awaited phase. */
+function workflowInterruption(
+  signal?: AbortSignal,
+  deadlineAtMs?: number
+): WorkflowError | undefined {
+  if (deadlineAtMs !== undefined && !Number.isFinite(deadlineAtMs)) {
+    return new WorkflowError('Invalid workflow deadline');
+  }
+  if (signal?.aborted === true)
+    return workflowStopped(isTimeoutAbortReason(signal.reason), signal.reason);
+  if (deadlineAtMs !== undefined && Date.now() >= deadlineAtMs) return workflowStopped(true);
+  return undefined;
+}
+
+function workflowStopped(expired: boolean, reason?: unknown): WorkflowError {
+  return new WorkflowError(
+    expired ? 'Workflow operation deadline exceeded' : 'Workflow cancelled',
+    {
+      ...(expired && { context: { isTimeout: true } }),
+      ...(reason instanceof Error && { cause: reason }),
+    }
+  );
 }
 
 /**
@@ -63,11 +76,11 @@ function cancelledError(context: ExecutionContext): WorkflowError | undefined {
 function linkCancelSignal(signal: AbortSignal | undefined, target: AbortController): () => void {
   if (signal === undefined) return () => undefined;
   if (signal.aborted) {
-    target.abort();
+    target.abort(signal.reason);
     return () => undefined;
   }
   const forward = (): void => {
-    target.abort();
+    target.abort(signal.reason);
   };
   signal.addEventListener('abort', forward, { once: true });
   return () => {
@@ -88,18 +101,16 @@ function collectPhaseResults(
 }
 
 /** The per-run overrides `execute` forwards to `runExecution`, each only when set. */
-function runOverrides(
-  options:
-    | {
-        phaseTimeoutMs?: number;
-        onPhaseComplete?: () => void;
-        budget?: { readonly maxTokens: number };
-      }
-    | undefined
-): { phaseTimeoutMs?: number; onPhaseComplete?: () => void; budget?: WorkflowBudgetTracker } {
+type RunOptions = Parameters<IWorkflowEngine['execute']>[2];
+type ExecutionOverrides = Omit<NonNullable<RunOptions>, 'signal' | 'budget'> & {
+  budget?: WorkflowBudgetTracker;
+};
+
+function runOverrides(options: RunOptions): ExecutionOverrides {
   return {
     ...(options?.phaseTimeoutMs !== undefined ? { phaseTimeoutMs: options.phaseTimeoutMs } : {}),
     ...(options?.onPhaseComplete !== undefined ? { onPhaseComplete: options.onPhaseComplete } : {}),
+    ...(options?.deadlineAtMs !== undefined ? { deadlineAtMs: options.deadlineAtMs } : {}),
     // #4754: one tracker per execution; absent → the run is uncapped.
     ...(options?.budget !== undefined
       ? { budget: new WorkflowBudgetTracker(options.budget.maxTokens) }
@@ -136,19 +147,16 @@ export class WorkflowEngine implements IWorkflowEngine {
    * for known-long templates (e.g. security-audit over a large repo).
    *
    * `options.signal` (#6305) cancels the run: it is linked to the execution's
-   * own abort controller, so a step not yet dispatched is skipped and the run
-   * fails with `Workflow cancelled` at the next phase boundary.
+   * own abort controller, so queued work is skipped and active work receives
+   * cancellation. `deadlineAtMs` limits preparation and every phase.
    */
   async execute(
     workflow: WorkflowDefinition,
     inputs: Record<string, unknown>,
-    options?: {
-      phaseTimeoutMs?: number;
-      onPhaseComplete?: () => void;
-      budget?: { readonly maxTokens: number };
-      signal?: AbortSignal;
-    }
+    options?: RunOptions
   ): Promise<Result<WorkflowResult, WorkflowError>> {
+    const interruption = workflowInterruption(options?.signal, options?.deadlineAtMs);
+    if (interruption !== undefined) return err(interruption);
     // Validate inputs and create execution plan
     const inputValidation = this.validateInputs(workflow, inputs);
     if (!inputValidation.ok) {
@@ -189,25 +197,30 @@ export class WorkflowEngine implements IWorkflowEngine {
     }
   }
 
-  private async runExecution(args: {
-    workflow: WorkflowDefinition;
-    plan: ExecutionPlan;
-    context: ExecutionContext;
-    executionId: string;
-    startTime: number;
-    phaseTimeoutMs?: number;
-    /** #6162: async-job heartbeat, fired after each phase settles. */
-    onPhaseComplete?: () => void;
-    /** #4754: the run's token ceiling. */
-    budget?: WorkflowBudgetTracker;
-  }): Promise<Result<WorkflowResult, WorkflowError>> {
+  private async runExecution(
+    args: ExecutionOverrides & {
+      workflow: WorkflowDefinition;
+      plan: ExecutionPlan;
+      context: ExecutionContext;
+      executionId: string;
+      startTime: number;
+    }
+  ): Promise<Result<WorkflowResult, WorkflowError>> {
     const { workflow, executionId, startTime } = args;
-    const stepResults = await this.executePhases(args);
+    const phaseResults = await this.executePhases(args);
+    const interruption = workflowInterruption(
+      args.context.abortController.signal,
+      args.deadlineAtMs
+    );
+    const stepResults =
+      phaseResults.ok && interruption !== undefined ? err(interruption) : phaseResults;
     if (!stepResults.ok) {
-      this.updateExecutionStatus(executionId, {
-        state: 'failed',
-        error: stepResults.error.message,
-      });
+      if (this.executions.get(executionId)?.status.state !== 'cancelled') {
+        this.updateExecutionStatus(executionId, {
+          state: 'failed',
+          error: stepResults.error.message,
+        });
+      }
       // #2931: enrich the inner error's context with `executionId` and
       // `durationMs` so the run-workflow MCP tool can surface a real,
       // queryable id + elapsed time in the failure envelope instead of
@@ -218,6 +231,7 @@ export class WorkflowEngine implements IWorkflowEngine {
       const innerErr = stepResults.error;
       const enriched = new WorkflowError(innerErr.message, {
         context: { ...(innerErr.context ?? {}), executionId, durationMs: elapsedMs },
+        cause: innerErr,
       });
       return err(enriched);
     }
@@ -252,7 +266,12 @@ export class WorkflowEngine implements IWorkflowEngine {
   ): Result<WorkflowResult, WorkflowError> {
     const message = extractErrorMessage(error);
     this.updateExecutionStatus(executionId, { state: 'failed', error: message });
-    return err(new WorkflowError(message, { context: { executionId, workflowName } }));
+    return err(
+      new WorkflowError(message, {
+        context: { executionId, workflowName },
+        ...(error instanceof Error && { cause: error }),
+      })
+    );
   }
 
   getStatus(executionId: string): ExecutionStatus {
@@ -371,21 +390,21 @@ export class WorkflowEngine implements IWorkflowEngine {
     });
   }
 
-  private async executePhases(args: {
-    plan: ExecutionPlan;
-    context: ExecutionContext;
-    workflow: WorkflowDefinition;
-    phaseTimeoutMs?: number;
-    onPhaseComplete?: () => void;
-    budget?: WorkflowBudgetTracker;
-  }): Promise<Result<StepResult[], WorkflowError>> {
-    const { plan, context, workflow, phaseTimeoutMs, onPhaseComplete, budget } = args;
+  private async executePhases(
+    args: ExecutionOverrides & {
+      plan: ExecutionPlan;
+      context: ExecutionContext;
+      workflow: WorkflowDefinition;
+    }
+  ): Promise<Result<StepResult[], WorkflowError>> {
+    const { plan, context, workflow, phaseTimeoutMs, onPhaseComplete, budget, deadlineAtMs } = args;
+    const signal = context.abortController.signal;
     const allResults: StepResult[] = [];
     const totalSteps = plan.phases.reduce((sum, p) => sum + p.steps.length, 0);
     let completedSteps = 0;
 
     for (const [phaseIndex, phase] of plan.phases.entries()) {
-      const cancelled = cancelledError(context);
+      const cancelled = workflowInterruption(signal, deadlineAtMs);
       if (cancelled !== undefined) return err(cancelled);
 
       const currentStep = phase.steps[0]?.id ?? 'unknown';
@@ -395,8 +414,10 @@ export class WorkflowEngine implements IWorkflowEngine {
         progress: completedSteps / totalSteps,
       });
 
-      const options = this.phaseOptions(workflow, phaseTimeoutMs, budget);
+      const options = this.phaseOptions(workflow, phaseTimeoutMs, budget, deadlineAtMs);
       const phaseResult = await this.deps.executePhase(phase.steps, context, options);
+      const interrupted = workflowInterruption(signal, deadlineAtMs);
+      if (interrupted !== undefined) return err(interrupted);
       if (!phaseResult.ok) return phaseResult;
 
       // #4673: usage accounting is measurement, not enforcement — it no longer
@@ -417,11 +438,6 @@ export class WorkflowEngine implements IWorkflowEngine {
       const halt = budget?.settlePhase(phaseResult.value, hasMorePhases, allResults);
       if (halt !== undefined) return err(halt);
     }
-    // #6305: a cancel that landed during the LAST phase skipped its queued
-    // steps; reporting those results as a finished run would be a partial
-    // success, so the boundary after the final phase is checked too.
-    const cancelled = cancelledError(context);
-    if (cancelled !== undefined) return err(cancelled);
     return ok(allResults);
   }
 
@@ -434,12 +450,15 @@ export class WorkflowEngine implements IWorkflowEngine {
   private phaseOptions(
     workflow: WorkflowDefinition,
     phaseTimeoutMs: number | undefined,
-    budget: WorkflowBudgetTracker | undefined
+    budget: WorkflowBudgetTracker | undefined,
+    deadlineAtMs: number | undefined
   ): ExecutionOptions {
+    const phaseMs = phaseTimeoutMs ?? workflow.timeout ?? this.config.defaultTimeoutMs;
     return {
       maxConcurrency: this.config.maxConcurrency,
       failFast: true,
-      timeoutMs: phaseTimeoutMs ?? workflow.timeout ?? this.config.defaultTimeoutMs,
+      timeoutMs: phaseMs,
+      ...(deadlineAtMs !== undefined && { deadlineAtMs }),
       ...(budget !== undefined ? { budget } : {}),
     };
   }

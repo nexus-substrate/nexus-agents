@@ -160,17 +160,49 @@ describe('ModelToCliAdapter (#3422)', () => {
     const complete = vi.fn().mockResolvedValue(ok(COMPLETION));
     const adapter = createModelToCliAdapter(makeModelAdapter({ complete }), { name: 'codex' });
 
+    const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(100).mockReturnValue(125);
     await adapter.execute(
       { content: 'hi', systemPrompt: 'be terse', maxTokens: 256 },
       { timeoutMs: 9000 }
     );
 
+    clock.mockRestore();
     const req = complete.mock.calls[0]?.[0];
     expect(req).toMatchObject({
       messages: [{ role: 'user', content: 'hi' }],
       systemPrompt: 'be terse',
       maxTokens: 256,
-      timeoutMs: 9000,
+      timeoutMs: 8975,
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('settles the operation deadline even when the provider ignores cancellation', async () => {
+    const complete = vi.fn(() => new Promise<never>(() => {}));
+    const adapter = createModelToCliAdapter(makeModelAdapter({ complete }), { name: 'codex' });
+
+    const result = await adapter.execute({ content: 'hi' }, { timeoutMs: 30 });
+
+    expect(complete).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
+  });
+
+  it('settles caller cancellation even when the provider ignores it', async () => {
+    const controller = new AbortController();
+    const complete = vi.fn(() => {
+      queueMicrotask(() => {
+        controller.abort();
+      });
+      return new Promise<never>(() => {});
+    });
+    const adapter = createModelToCliAdapter(makeModelAdapter({ complete }), { name: 'codex' });
+
+    const result = await adapter.execute({ content: 'hi' }, { signal: controller.signal });
+
+    expect(complete).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'EXECUTION_ERROR', retryable: false, cause: { name: 'AbortError' } },
     });
   });
 

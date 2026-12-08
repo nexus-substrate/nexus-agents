@@ -131,5 +131,5 @@ export function getAdaptiveTimeout(
   const p95 = computeP95(durations);
   const adaptiveTimeout = Math.round(p95 * ADAPTIVE_TIMEOUT_MARGIN);
 
-  return Math.max(staticTimeout, adaptiveTimeout);
+  return Math.min(getCliTimeout(cli, 'complex'), Math.max(staticTimeout, adaptiveTimeout));
 }
