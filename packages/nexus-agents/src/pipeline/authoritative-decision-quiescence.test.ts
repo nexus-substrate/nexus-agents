@@ -279,6 +279,9 @@ describe('authoritative attempt ownership after node timeout', () => {
   it('times out a finite precondition through PipelineRunner before invoking the stage', async () => {
     const storageDir = mkdtempSync(join(tmpdir(), 'nexus-slow-precondition-'));
     directories.push(storageDir);
+    const entered = Promise.withResolvers<'entered'>();
+    const timeoutMs = 25;
+    const hookDurationMs = 100;
     let stageCalls = 0;
     const registry = new PluginRegistry();
     registry.register({
@@ -311,7 +314,8 @@ describe('authoritative attempt ownership after node timeout', () => {
         {
           name: 'finite-slow-precondition',
           hook: async () => {
-            await new Promise<void>((resolve) => setTimeout(resolve, 100));
+            entered.resolve('entered');
+            await new Promise<void>((resolve) => setTimeout(resolve, hookDurationMs));
             return ok(undefined);
           },
         },
@@ -321,23 +325,30 @@ describe('authoritative attempt ownership after node timeout', () => {
       ...compiled.value,
       graph: { ...compiled.value.graph, nodes },
     };
-    const result = await runner.execute(pipeline, taskFixture(), {
-      decisionStore: new AuthoritativeDecisionStore({ storageDir }),
-      decisionAttemptId: 'slow-precondition',
-      timeout: 25,
-    });
+    await withDeadlineClock(async (clock) => {
+      const execution = runner.execute(pipeline, taskFixture(), {
+        decisionStore: new AuthoritativeDecisionStore({ storageDir }),
+        decisionAttemptId: 'slow-precondition',
+        timeout: timeoutMs,
+      });
+      expect(await Promise.race([entered.promise, execution])).toBe('entered');
+      await clock.advanceBy(timeoutMs);
 
-    expect(result).toMatchObject({
-      ok: true,
-      value: { success: false, error: expect.stringContaining('UnsettledExecutionError') },
+      expect(await execution).toMatchObject({
+        ok: true,
+        value: { success: false, error: expect.stringContaining('UnsettledExecutionError') },
+      });
+      await clock.advanceBy(hookDurationMs - timeoutMs);
+      expect(stageCalls).toBe(0);
     });
-    expect(stageCalls).toBe(0);
-    await new Promise<void>((resolve) => setTimeout(resolve, 100));
   });
 
   it('reports a slow verification through PipelineRunner without announcing success', async () => {
     const storageDir = mkdtempSync(join(tmpdir(), 'nexus-slow-verification-'));
     directories.push(storageDir);
+    const entered = Promise.withResolvers<'entered'>();
+    const timeoutMs = 150;
+    const hookDurationMs = 300;
     const registry = new PluginRegistry();
     registry.register({
       manifest: {
@@ -363,7 +374,8 @@ describe('authoritative attempt ownership after node timeout', () => {
     nodes.set(stageNode.id, {
       ...stageNode,
       verify: async () => {
-        await new Promise<void>((resolve) => setTimeout(resolve, 300));
+        entered.resolve('entered');
+        await new Promise<void>((resolve) => setTimeout(resolve, hookDurationMs));
         return ok(undefined);
       },
     });
@@ -372,20 +384,25 @@ describe('authoritative attempt ownership after node timeout', () => {
       graph: { ...compiled.value.graph, nodes },
     };
     const eventBus = new EventBus();
-    const result = await runner.execute(pipeline, taskFixture(), {
-      decisionStore: new AuthoritativeDecisionStore({ storageDir, eventBus }),
-      decisionAttemptId: 'slow-verification',
-      eventBus,
-      timeout: 150,
-    });
+    await withDeadlineClock(async (clock) => {
+      const execution = runner.execute(pipeline, taskFixture(), {
+        decisionStore: new AuthoritativeDecisionStore({ storageDir, eventBus }),
+        decisionAttemptId: 'slow-verification',
+        eventBus,
+        runsDir: join(storageDir, 'runs'),
+        timeout: timeoutMs,
+      });
+      expect(await Promise.race([entered.promise, execution])).toBe('entered');
+      await clock.advanceBy(timeoutMs);
 
-    expect(result).toMatchObject({
-      ok: true,
-      value: { success: false, error: expect.stringContaining('UnsettledExecutionError') },
+      expect(await execution).toMatchObject({
+        ok: true,
+        value: { success: false, error: expect.stringContaining('UnsettledExecutionError') },
+      });
+      await clock.advanceBy(hookDurationMs - timeoutMs);
+      const completedEvents = eventBus.query({ type: 'pipeline.completed' });
+      expect(completedEvents).toHaveLength(1);
+      expect(completedEvents[0]).toMatchObject({ type: 'pipeline.completed', success: false });
     });
-    const completedEvents = eventBus.query({ type: 'pipeline.completed' });
-    expect(completedEvents).toHaveLength(1);
-    expect(completedEvents[0]).toMatchObject({ type: 'pipeline.completed', success: false });
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
   });
 });
