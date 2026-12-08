@@ -1,0 +1,25 @@
+# Reviewed history at d3c1ad24. Each entry names one immutable Git occurrence.
+
+# Four placeholder URIs in source examples.
+be9308fcd44f25ac8677589c71f871153325a86e:packages/nexus-agents/src/adapters/sdk/gateway-env.ts:generic-credential-uri:160
+110875055f47eedfe6845952a0be0e7cdf1dc507:packages/nexus-agents/src/agents/skills/bootstrap/security-standards.ts:generic-credential-uri:173
+511c7d105a79f460661c82c624093d107dad116c:packages/nexus-agents/src/mcp/tools/codepr-credentials.ts:generic-credential-uri:38
+896754552d1c4939a3166ccb4623518e37298850:packages/nexus-agents/src/security/output-sanitizer.ts:generic-credential-uri:87
+
+# Sixteen Django dbshell fixtures copied into benchmark artifacts and logs.
+e2e42aee506d1133c23d09616446ac1c8d365a9b:artifacts/swe-bench-verified-v2-partial.jsonl:generic-password:11
+b343e9bac6004652b52daa2476d0bc71cbbd4265:artifacts/swe-bench-verified-v3.jsonl:generic-password:11
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-partial/nexus-agents__sonnet/django__django-10973/eval.sh:generic-password:83
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-partial/nexus-agents__sonnet/django__django-10973/eval.sh:generic-password:95
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-partial/nexus-agents__sonnet/django__django-10973/patch.diff:generic-password:140
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-partial/nexus-agents__sonnet/django__django-10973/test_output.txt:generic-password:303
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v3/nexus-agents__sonnet/django__django-10973/eval.sh:generic-password:83
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v3/nexus-agents__sonnet/django__django-10973/eval.sh:generic-password:95
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v3/nexus-agents__sonnet/django__django-10973/patch.diff:generic-password:140
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v3/nexus-agents__sonnet/django__django-10973/test_output.txt:generic-password:303
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v4-retry/nexus-agents__sonnet/django__django-10973/eval.sh:generic-password:83
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v4-retry/nexus-agents__sonnet/django__django-10973/eval.sh:generic-password:95
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v4-retry/nexus-agents__sonnet/django__django-10973/patch.diff:generic-password:130
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v4-retry/nexus-agents__sonnet/django__django-10973/patch.diff:generic-password:142
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v4-retry/nexus-agents__sonnet/django__django-10973/test_output.txt:generic-password:293
+5ecd76df51bea3b2e470be6493b3dbc1ed1bcb2c:logs/run_evaluation/nexus-verified-v4-retry/nexus-agents__sonnet/django__django-10973/test_output.txt:generic-password:305
