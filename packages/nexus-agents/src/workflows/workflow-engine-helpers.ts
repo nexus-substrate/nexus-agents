@@ -77,6 +77,8 @@ export interface ExecutionOptions {
   maxConcurrency: number;
   failFast: boolean;
   timeoutMs?: number;
+  /** Inherited operation cutoff, in Unix milliseconds. */
+  deadlineAtMs?: number;
   /**
    * The run's token ceiling (#4754), shared by every phase of one execution.
    * `executePhase` gates each step on it before dispatch. Absent → no cap.

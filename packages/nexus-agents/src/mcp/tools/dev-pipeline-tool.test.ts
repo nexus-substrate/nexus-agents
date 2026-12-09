@@ -52,7 +52,8 @@ import {
 import { buildStructuredOutput } from './dev-pipeline-output.js';
 import type { DevPipelineResult } from '../../pipeline/dev-pipeline.js';
 import { ERROR_ENVELOPE_META_KEY } from '../error-envelope.js';
-import { readJobResult } from '../jobs/job-result-store.js';
+import { readJobResult, writeJobPending } from '../jobs/job-result-store.js';
+import { claimIdempotentJob, resolveIdempotency } from '../jobs/job-idempotency.js';
 import { _resetForTests as resetJobConcurrency } from '../jobs/job-concurrency.js';
 import {
   _resetActiveWorkspaceRootForTests,
@@ -297,6 +298,53 @@ describe('run_dev_pipeline async dispatch (#3726)', () => {
       STDIO_CTX
     );
     expect(envelope(result)['jobId']).toBe('my-session-1');
+  });
+
+  it('admits one job for a session retried after capacity becomes available', async () => {
+    const handler = captureHandler();
+    const input = { task: 'Build feature X', dispatch: 'async', sessionId: 'busy-session' };
+    vi.stubEnv('NEXUS_JOB_MAX_CONCURRENT_RUN_DEV_PIPELINE', '0');
+    try {
+      expect(envelope(await handler(input, STDIO_CTX))).toMatchObject({ status: 'busy' });
+      expect(readJobResult(input.sessionId)).toBeNull();
+      expect(
+        resolveIdempotency('run_dev_pipeline', input.sessionId, DevPipelineInputSchema.parse(input))
+          .kind
+      ).toBe('fresh');
+      expect(envelope(await handler(input, STDIO_CTX))).toMatchObject({ status: 'busy' });
+      expect(runDevPipelineMock).not.toHaveBeenCalled();
+
+      vi.stubEnv('NEXUS_JOB_MAX_CONCURRENT_RUN_DEV_PIPELINE', '1');
+      const responses = await Promise.all([handler(input, STDIO_CTX), handler(input, STDIO_CTX)]);
+      const envelopes = responses.map(envelope);
+      expect(envelopes.map((result) => result['status']).sort()).toEqual(['pending', 'replay']);
+      expect(envelopes.every((result) => result['jobId'] === input.sessionId)).toBe(true);
+      await vi.waitFor(() => {
+        expect(readJobResult(input.sessionId)?.status).toBe('complete');
+      });
+      expect(runDevPipelineMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('replays an existing v1 session record', async () => {
+    const input = { task: 'Build feature X', dispatch: 'async', sessionId: 'existing-session' };
+    claimIdempotentJob({
+      tool: 'run_dev_pipeline',
+      idempotencyKey: input.sessionId,
+      inputs: DevPipelineInputSchema.parse(input),
+      jobId: input.sessionId,
+    });
+    writeJobPending(input.sessionId, 'run_dev_pipeline', true);
+
+    expect(envelope(await captureHandler()(input, STDIO_CTX))).toMatchObject({
+      status: 'replay',
+      jobId: input.sessionId,
+      pollTool: 'get_job_result',
+    });
+    expect(runDevPipelineMock).not.toHaveBeenCalled();
+    expect(readJobResult(input.sessionId)?.status).toBe('pending');
   });
 
   it('dryRun ALWAYS stays sync even when dispatch is async', async () => {

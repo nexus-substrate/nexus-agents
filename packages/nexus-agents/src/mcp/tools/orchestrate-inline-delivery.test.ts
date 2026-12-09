@@ -475,7 +475,7 @@ describe('complete inline worker delivery (#7413)', () => {
       const artifactPath = join(owned, 'solution.ts');
       writeFileSync(artifactPath, 'export const answer = 42;\n', 'utf-8');
       try {
-        const boundary = cliBoundary('o3-mini', true, 'codex');
+        const boundary = cliBoundary('gpt-6.1-sol', true, 'codex');
         const result = await executeWorkerDispatch({
           agentPlan: makePlan(),
           taskDescription: INLINE_TASK,
@@ -496,7 +496,7 @@ describe('complete inline worker delivery (#7413)', () => {
     });
 
     it('refuses codex dispatch before any call when relevant artifact is missing', async () => {
-      const boundary = cliBoundary('o3-mini', true, 'codex');
+      const boundary = cliBoundary('gpt-6.1-sol', true, 'codex');
       const missingPath = join(tmpdir(), 'nexus-nonexistent-artifact-7413.ts');
       const result = await executeWorkerDispatch({
         agentPlan: makePlan(),
