@@ -131,6 +131,9 @@
 # Project governance
 /CLAUDE.md @williamzujkowski
 /AGENTS.md @williamzujkowski
+# Governing references retain owner ratification when moved out of the entry file.
+/docs/development/AGENT_REFERENCE.md @williamzujkowski
+/docs/development/AGENT_OPERATIONS.md @williamzujkowski
 /CODEOWNERS @williamzujkowski
 
 # @governor-section-end

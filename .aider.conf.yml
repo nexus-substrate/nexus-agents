@@ -1,8 +1,5 @@
-# Federated to AGENTS.md — see docs/architecture/AGENT_COMPATIBILITY.md.
-# This repo authors all agent-facing rules in AGENTS.md (option B of
-# williamzujkowski/nexus-agents#2764). Aider's `read:` list pulls in the
-# canonical surface plus the Claude-Code complement.
+# Load the canonical instructions once. CLAUDE.md contains a generated copy
+# of the same body plus a Claude-specific overlay that Aider does not need.
 
 read:
   - AGENTS.md
-  - CLAUDE.md

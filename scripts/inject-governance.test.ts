@@ -58,7 +58,7 @@ const REAL_ROOT = join(import.meta.dirname, '..');
  * Files + directories the governance check/inject logic reads or writes. Copied
  * into the sandbox so the redirected `ROOT` resolves a complete tree. The whole
  * `packages/nexus-agents/src` subtree is copied because `checkCanonicalPaths`
- * existence-checks every `src/...` path in AGENTS.md's "Canonical paths" table
+ * existence-checks every `src/...` path in the agent reference's canonical table
  * against the (redirected) root.
  */
 const SANDBOX_PATHS: readonly string[] = [
@@ -89,6 +89,7 @@ let core: {
   renderClaudeMd: (currentClaudeMd: string) => Promise<string>;
   checkMcpErrorEnvelope: () => boolean;
   checkToolPrerequisites: () => boolean;
+  checkAgentInstructionBudget: (content: string) => boolean;
 };
 
 /** Absolute path inside the sandbox for a repo-relative path. */
@@ -701,22 +702,21 @@ describe('inject-governance workflows + canonical paths (#2317)', () => {
     });
   });
 
-  it('canonical paths validator passes on the current CLAUDE.md', async () => {
+  it('canonical paths validator follows the root route to the reference table', async () => {
     const { ok, output } = await runCheck();
     expect(ok).toBe(true);
     expect(output).not.toContain('Canonical Paths drift');
   });
 
   it('canonical paths validator fails when a row points at a missing file', async () => {
-    await withSandboxFile('AGENTS.md', async (original) => {
-      // #3446: the canonical-paths table is authored in AGENTS.md; AGENTS uses
-      // the `src/...` shorthand for the nexus-agents package.
+    const reference = 'docs/development/AGENT_REFERENCE.md';
+    await withSandboxFile(reference, async (original) => {
       const broken = original.replace(
         '`src/consensus/engine.ts`',
         '`src/consensus/THIS_FILE_DOES_NOT_EXIST.ts`'
       );
       expect(broken).not.toBe(original);
-      writeFileSync(box('AGENTS.md'), broken);
+      writeFileSync(box(reference), broken);
       const { ok, output } = await runCheck();
       expect(ok).toBe(false);
       expect(output).toContain('Canonical Paths drift');
@@ -816,17 +816,17 @@ describe('inject-governance claude-from-agents (#3446)', () => {
     const block = content.slice(start, end);
     expect(block).toContain('DO NOT EDIT THIS BLOCK BY HAND');
     expect(block).toContain('#3446');
-    expect(block).toContain('## Prime directive');
-    expect(block).toContain('## Default working mode');
-    expect(block).toContain('## Untrusted-input safety invariants');
-    expect(block).toContain('## Consensus voting thresholds');
+    expect(block).toContain('## Purpose');
+    expect(block).toContain('## Working loop');
+    expect(block).toContain('## Security and evidence');
+    expect(block).toContain('## Authority and scope');
     expect(block).not.toContain('AGNOSTIC:BODY:START');
     expect(block).not.toContain('AGNOSTIC:BODY:END');
   });
 
   it('fails when the CLAUDE.md generated block is hand-edited (drifts from AGENTS.md)', async () => {
     await withSandboxFile('CLAUDE.md', async (original) => {
-      const broken = original.replace('## Prime directive', '## Prime directive (hand-edited)');
+      const broken = original.replace('## Purpose', '## Purpose (hand-edited)');
       expect(broken).not.toBe(original);
       writeFileSync(box('CLAUDE.md'), broken);
       const { ok, output } = await runCheck();
@@ -838,8 +838,8 @@ describe('inject-governance claude-from-agents (#3446)', () => {
   it('fails when AGENTS.md AGNOSTIC:BODY is edited without re-running inject', async () => {
     await withSandboxFile('AGENTS.md', async (original) => {
       const broken = original.replace(
-        'Clever code is maintenance debt.',
-        'Clever code is maintenance debt. (edited but not injected)'
+        'Do not merge while a required gate is unsatisfied.',
+        'Do not merge while a required gate is unsatisfied. (edited but not injected)'
       );
       expect(broken).not.toBe(original);
       writeFileSync(box('AGENTS.md'), broken);
@@ -872,7 +872,7 @@ describe('inject-governance claude-from-agents (#3446)', () => {
       await runInject();
       const secondRun = readFileSync(box('CLAUDE.md'), 'utf-8');
       expect(firstRun).toBe(secondRun);
-      expect(firstRun).toContain('## Prime directive');
+      expect(firstRun).toContain('## Purpose');
     });
   });
 });
@@ -888,7 +888,7 @@ const COULD_NOT_FORMAT = 'governance:check: could not format';
 
 describe('inject-governance claude-from-agents normalization (#6062)', () => {
   /** The one agnostic-body line every fixture below edits; present verbatim in both files. */
-  const ANCHOR = '- **Cleverness**: Never. Clever code is maintenance debt.';
+  const ANCHOR = '- Keep hooks, checks, audit records, and branch protections effective. Fix their';
 
   it('check passes after inject when the AGENTS.md body has an inline code span split across lines', async () => {
     // The #6062 repro: prettier normalizes a code span that wraps at 80 columns,
@@ -926,7 +926,7 @@ describe('inject-governance claude-from-agents normalization (#6062)', () => {
       const lines = original.split('\n');
       const idx = lines.indexOf(ANCHOR);
       expect(idx).toBeGreaterThan(-1);
-      const edited = ANCHOR.replace('maintenance debt', 'maintenance DEBT');
+      const edited = ANCHOR.replace('branch protections', 'branch PROTECTIONS');
       lines[idx] = edited;
       writeFileSync(box('CLAUDE.md'), lines.join('\n'));
 
@@ -973,7 +973,7 @@ describe('inject-governance claude-from-agents normalization (#6062)', () => {
 // ============================================================================
 
 describe('inject-governance whole-file parity + formatter errors (#6087)', () => {
-  const ANCHOR = '- **Cleverness**: Never. Clever code is maintenance debt.';
+  const ANCHOR = '- Keep hooks, checks, audit records, and branch protections effective. Fix their';
   /** Prettier rewrites `*x*` emphasis to `_x_`, so this line is out-of-block drift. */
   const STAR_EMPHASIS = '*Prettier rewrites this emphasis to underscores.*';
 
@@ -982,7 +982,7 @@ describe('inject-governance whole-file parity + formatter errors (#6087)', () =>
     const lines = original.split('\n');
     const idx = lines.indexOf(ANCHOR);
     expect(idx).toBeGreaterThan(-1);
-    lines[idx] = ANCHOR.replace('maintenance debt', 'maintenance DEBT');
+    lines[idx] = ANCHOR.replace('branch protections', 'branch PROTECTIONS');
     return { edited: lines.join('\n'), line: idx + 1 };
   }
 
@@ -1099,7 +1099,10 @@ describe('inject-governance whole-file parity + formatter errors (#6087)', () =>
     // rendering must not touch the disk, or `check` would be an `inject`.
     const path = box('CLAUDE.md');
     const original = readFileSync(path, 'utf-8');
-    const stale = original.replace(ANCHOR, ANCHOR.replace('maintenance debt', 'maintenance DEBT'));
+    const stale = original.replace(
+      ANCHOR,
+      ANCHOR.replace('branch protections', 'branch PROTECTIONS')
+    );
     expect(stale).not.toBe(original);
 
     expect(await core.renderClaudeMd(original)).toBe(original);
@@ -1113,7 +1116,7 @@ describe('inject-governance whole-file parity + formatter errors (#6087)', () =>
 // ============================================================================
 
 describe('inject-governance in-block loss warning (#6113)', () => {
-  const ANCHOR = '- **Cleverness**: Never. Clever code is maintenance debt.';
+  const ANCHOR = '- Keep hooks, checks, audit records, and branch protections effective. Fix their';
   const STAR_EMPHASIS = '*Prettier rewrites this emphasis to underscores.*';
   const ALSO_DIFFERS = 'the generated block also differs at CLAUDE.md:';
   const MOVE_FIRST = 'edits inside it are overwritten by inject; move them to AGENTS.md first';
@@ -1134,7 +1137,7 @@ describe('inject-governance in-block loss warning (#6113)', () => {
       const lines = original.split('\n');
       const anchorIdx = lines.indexOf(ANCHOR);
       expect(anchorIdx).toBeGreaterThan(-1);
-      lines[anchorIdx] = ANCHOR.replace('maintenance debt', 'maintenance DEBT');
+      lines[anchorIdx] = ANCHOR.replace('branch protections', 'branch PROTECTIONS');
       withOutsideEdit(lines);
       writeFileSync(box('CLAUDE.md'), lines.join('\n'));
 
@@ -1163,7 +1166,7 @@ describe('inject-governance in-block loss warning (#6113)', () => {
     await withSandboxFile('CLAUDE.md', async (original) => {
       const edited = original.replace(
         ANCHOR,
-        ANCHOR.replace('maintenance debt', 'maintenance DEBT')
+        ANCHOR.replace('branch protections', 'branch PROTECTIONS')
       );
       expect(edited).not.toBe(original);
       writeFileSync(box('CLAUDE.md'), edited);
@@ -1223,8 +1226,8 @@ describe('inject-governance one render for inject and check (#6099)', () => {
       name: 'agnostic prose',
       start: MARKERS.claudeAgnosticStart,
       end: MARKERS.claudeAgnosticEnd,
-      from: 'Clever code is maintenance debt.',
-      to: 'Clever code is maintenance DEBT.',
+      from: 'Do not merge while a required gate is unsatisfied.',
+      to: 'Do not merge while a required gate is UNSATISFIED.',
       inside: true,
     },
     {
@@ -1513,7 +1516,7 @@ describe('inject-governance AGENTS.md generated tables (#6105)', () => {
     await withInjectSnapshot(async () => {
       const original = readFileSync(box('AGENTS.md'), 'utf-8');
       const lines = original.split('\n');
-      const idx = lines.indexOf('## Mission');
+      const idx = lines.indexOf('## Purpose');
       expect(idx).toBeGreaterThan(-1);
       lines.splice(idx + 1, 0, '', '*Prettier rewrites this emphasis to underscores.*');
       writeFileSync(box('AGENTS.md'), lines.join('\n'));
@@ -2480,6 +2483,37 @@ describe('inject-governance empty-input gates (#4586)', () => {
     }
   }
 
+  describe('instruction load budget', () => {
+    const LIMIT = 24 * 1024;
+
+    it.each([LIMIT - 1, LIMIT])('accepts %s UTF-8 bytes', (bytes) => {
+      const result = runGate(() => core.checkAgentInstructionBudget('a'.repeat(bytes)));
+      expect(result).toEqual({ ok: true, output: '' });
+    });
+
+    it('rejects one byte above the budget', () => {
+      const { ok, output } = runGate(() => core.checkAgentInstructionBudget('a'.repeat(LIMIT + 1)));
+      expect(ok).toBe(false);
+      expect(output).toContain(`${String(LIMIT + 1)} UTF-8 bytes > ${String(LIMIT)}`);
+    });
+
+    it('counts UTF-8 bytes rather than JavaScript characters', () => {
+      const content = 'é'.repeat(LIMIT / 2 + 1);
+      expect(content.length).toBeLessThan(LIMIT);
+      const { ok } = runGate(() => core.checkAgentInstructionBudget(content));
+      expect(ok).toBe(false);
+    });
+
+    it('enforces the budget through the full governance check', async () => {
+      await withSandboxFile('AGENTS.md', async (original) => {
+        writeFileSync(box('AGENTS.md'), original + '\n' + 'a'.repeat(LIMIT));
+        const { ok, output } = await runCheck();
+        expect(ok).toBe(false);
+        expect(output).toContain('AGENTS.md exceeds its instruction load budget');
+      });
+    });
+  });
+
   describe('checkRuleFrontmatter', () => {
     it('fails naming the missing .rules/ directory', async () => {
       await withDirAside('.rules', async () => {
@@ -2552,6 +2586,7 @@ describe('inject-governance empty-input gates (#4586)', () => {
 
   describe('checkCanonicalPaths', () => {
     const DRIFT = 'Canonical Paths drift';
+    const REFERENCE = 'docs/development/AGENT_REFERENCE.md';
 
     it('fails naming a missing AGENTS.md', async () => {
       await withSandboxFile('AGENTS.md', async () => {
@@ -2575,20 +2610,67 @@ describe('inject-governance empty-input gates (#4586)', () => {
     });
 
     it('fails when the table section carries no path entries', async () => {
-      await withSandboxFile('AGENTS.md', async (original) => {
+      await withSandboxFile(REFERENCE, async (original) => {
         const headerIdx = original.search(/^## Canonical paths$/m);
         expect(headerIdx).toBeGreaterThan(-1);
         const tail = original.slice(headerIdx);
-        const sectionEnd = tail.search(/\n### /);
+        const sectionEnd = tail.search(/\n#{2,3} /);
         expect(sectionEnd).toBeGreaterThan(-1);
-        // Keep the heading, drop every row between it and the first `###`.
+        // Later reference sections cannot supply evidence for an empty table.
         const emptied =
           original.slice(0, headerIdx) + '## Canonical paths\n' + tail.slice(sectionEnd);
-        writeFileSync(box('AGENTS.md'), emptied);
+        writeFileSync(box(REFERENCE), emptied);
         const { ok, output } = await runCheck();
         expect(ok).toBe(false);
         expect(output).toContain('Canonical paths unmeasured: 0 path entries');
         expect(output).not.toContain(DRIFT);
+      });
+    });
+
+    it('fails naming a missing reference rather than accepting the root pointer', async () => {
+      await withSandboxFile(REFERENCE, async () => {
+        rmSync(box(REFERENCE));
+        const { ok, output } = await runCheck();
+        expect(ok).toBe(false);
+        expect(output).toContain(`Canonical paths unmeasured: ${REFERENCE} missing`);
+      });
+    });
+
+    it('fails when the reference canonical heading is gone', async () => {
+      await withSandboxFile(REFERENCE, async (original) => {
+        const broken = original.replace(/^## Canonical paths$/m, '## Canonical locations');
+        expect(broken).not.toBe(original);
+        writeFileSync(box(REFERENCE), broken);
+        const { ok, output } = await runCheck();
+        expect(ok).toBe(false);
+        expect(output).toContain(`no "## Canonical paths" heading in ${REFERENCE}`);
+      });
+    });
+
+    it('requires a root link, not a plain-text mention of the reference', async () => {
+      await withSandboxFile('AGENTS.md', async (original) => {
+        const broken = original.replace(
+          /\]\((?:\.\/)?docs\/development\/AGENT_REFERENCE\.md(?:#canonical-paths)?\)/g,
+          `] ${REFERENCE}`
+        );
+        expect(broken).not.toBe(original);
+        writeFileSync(box('AGENTS.md'), broken);
+        const { ok, output } = await runCheck();
+        expect(ok).toBe(false);
+        expect(output).toContain(`AGENTS.md must link to ${REFERENCE}`);
+      });
+    });
+
+    it('does not measure paths from a later top-level section as canonical entries', async () => {
+      await withSandboxFile(REFERENCE, async () => {
+        writeFileSync(
+          box(REFERENCE),
+          '## Canonical paths\n\nNo entries.\n\n## Another table\n\n' +
+            '| Concern | Path |\n| --- | --- |\n| Example | `src/consensus/engine.ts` |\n'
+        );
+        const { ok, output } = await runCheck();
+        expect(ok).toBe(false);
+        expect(output).toContain(`0 path entries under "## Canonical paths" in ${REFERENCE}`);
       });
     });
   });

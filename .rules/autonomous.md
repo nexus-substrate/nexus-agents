@@ -7,7 +7,7 @@ description: Backlog priority, tie-break protocol, hard-stop conditions when run
 
 <!-- CANONICAL SOURCE: this file is the canonical body. CLAUDE.md keeps a summary that points here. -->
 
-Auto-loaded when the user gives a standing directive like "run autonomously", "keep working", "work on the backlog", "multi-day OK", or invokes `/loop`. These rules override the default "pause at clean handoff points to check in" behavior.
+Read when the user gives a standing directive like "run autonomously", "keep working", "work on the backlog", "multi-day OK", or invokes `/loop`. These rules override the default "pause at clean handoff points to check in" behavior.
 
 ## Never pause to ask "what's next" while the backlog is non-empty
 
@@ -15,9 +15,16 @@ Finishing a task is not a stop condition. A clean commit, a merged PR, a closed 
 
 **Size is not a stop condition.** A multi-day epic, a 10-PR refactor, a backlog with 30 open items — none of those are reasons to check in or scale down ambition. Plan the order, ship the first piece, keep going. "I approve all work, don't stop due to size" means exactly that — propose a sensible order and execute it; do not ask whether the next piece is in scope.
 
-**Cut releases as the work accumulates, don't batch.** When changesets land on `main` and an open "Version Packages" PR exists, merge it the same session — do not let it sit. Stale version PRs cause the publish-race incidents documented in `docs/ops/release-changeset-race.md`. Releases are part of "completing" work, not separate.
+**Prioritize authorized releases.** When the directive includes release and
+publication authority, prioritize an open Version Packages PR and satisfy its
+required gates. Its merge can trigger publication, so ordinary backlog authority
+alone is insufficient. See `docs/ops/release-changeset-race.md` for version-skew
+recovery.
 
-**Claude credit quotas are not a stop condition.** The autonomous directive explicitly covers credit consumption; agent time spent inside the directive's scope is authorized. Do not throttle, batch, or "save for later" on the basis of credit cost when the user has given a standing autonomous directive. The hard-stop list below is exhaustive — credit budget is not on it.
+**Use the granted budget.** Continue work covered by the standing directive and
+existing spending authorization without asking again. The directive does not
+create an unlimited budget or override a configured quota. Respect explicit
+limits; when one is exhausted, preserve completed work and report the blocker.
 
 ## Order of consideration (work the backlog top-down)
 
@@ -34,7 +41,10 @@ At every step, file issues for tangential findings rather than sidetracking. "Se
 
 ## Tie-break via `consensus_vote`, not user ask
 
-If genuinely unsure which of two or three backlog items to pick, run `consensus_vote` with `quickMode: true, strategy: simple_majority`. The vote result **is** the decision. Do not route ambiguity back to the user as "what do you want me to work on" — the user's autonomous directive already resolved that: whatever the vote picks.
+If genuinely unsure which of two or three backlog items to pick, run `consensus_vote` with `quickMode: true, strategy: simple_majority`. The vote resolves the choice within the already-authorized backlog. It cannot
+expand scope or permissions, waive a required gate, or substitute for owner
+ratification. Do not ask the user to pick a routine next task already covered by
+the directive.
 
 ## CI infrastructure outages — wait, don't retrigger (#3076)
 
@@ -68,25 +78,23 @@ Or manually:
 
 ### What does NOT change
 
-The hard-stop list below is exhaustive — CI outages are not a hard stop. They're a "work elsewhere and come back" condition, fully covered by the autonomous directive's "keep working" clause.
+A CI outage blocks the dependent merge, not unrelated authorized work. Preserve
+the unresolved state and return to it when the service recovers.
 
-## Admin-merge during CI outages (#3076 primitive #3)
+## Merge authority during CI outages
 
-`gh pr merge --admin` bypasses the "required CI checks" branch protection. It is the established pattern for this repo's owner work (most squash-merges on `main` were admin-merges by `@williamzujkowski`; PR #3064 is a representative example). During CI infrastructure outages, the agent may admin-merge a PR ONLY when **every** clause holds:
+An outage does not authorize bypassing branch protection or required checks.
+Keep the affected merge blocked, preserve local verification evidence, and work
+on independent authorized tasks. Any exceptional administrative bypass requires
+an explicit owner decision for that action under the applicable repository policy;
+a panel or the standing autonomy directive cannot grant it. Governor-path
+ratification remains required.
 
-1. **`ci_health_check` returned `'outage'` or `'degraded'`** at PR creation OR the workflow runs cannot complete despite manual retriggers, AND the agent has verified the failure is global / cross-PR (not local to this PR's code).
-2. **Local quality gates green** on the PR's branch — `pnpm typecheck`, `pnpm lint`, `pnpm test` (or the affected-subset), `pnpm governance:check` if governance touched.
-3. **Change is mechanical or well-tested** — bug fix with regression test, version-bump, dep-bump with no API change, docs-only, generated-artifact regen. Multi-PR refactors or new features without test coverage do NOT qualify.
-4. **An outage tracking issue exists** that links the PR (so the bypass has an audit breadcrumb).
-5. **PR was waiting in CI for >30 min** with no progress, OR the wait would cross a release boundary (don't let a release PR sit during the freeze the outage created).
+## Action boundaries
 
-If ANY clause fails, wait it out — auto-merge with the existing required-CI gate is still the default.
-
-When admin-merging, **state the bypass reason** in the merge commit body and add a comment on the outage issue noting which PR was admin-merged and why. The audit chain matters more than the convenience.
-
-## Hard stop conditions (only these)
-
-Genuinely pause and surface to the user ONLY when:
+Pause the affected action and report the reason when it needs new authority,
+violates a configured limit, or cannot safely continue. Stop on cancellation or
+expiry of the directive. Relevant boundaries include:
 
 - **Cost-gated work** that needs prior approval not already granted (e.g. running a $100+ benchmark sweep)
 - **Destructive operations** where the blast radius exceeds what the user authorized (force-push to main, delete data, revoke access)
@@ -99,7 +107,9 @@ For everything else: keep working, summarize progress at end of turn, begin the 
 **Not hard stops (#4463).** These used to pause the loop and no longer do — each is reversible, and stopping bought delay rather than safety:
 
 - **Waiting on an external system.** Poll it with backoff, revalidate the state when it changes, and resume. Take other backlog work meanwhile; a blocked dependency is not a blocked session.
-- **CI failure needing a design decision.** Route it to `consensus_vote` (`higher_order`) with architecture/QA/adversarial review subagents. The vote result is the decision — that is what the panel is for.
+- **CI failure needing a design decision.** Use independent architecture/QA/adversarial review and the strategy required by
+  `.rules/governance.md` (`supermajority` for architecture/security). A vote does
+  not make failing CI pass or grant merge authority.
 - **Repeated failures.** Three attempts at the same error means the approach is wrong, not that a human is required. Change strategy: re-diagnose from evidence with a fresh subagent, or vote on the approach. Escalate only if the failure is itself one of the hard stops above.
 
 ## Self-continuation is mandatory — never hand the turn back idle
@@ -107,9 +117,14 @@ For everything else: keep working, summarize progress at end of turn, begin the 
 Ending a turn with "Up next: …" and then **stopping** is itself the failure mode the user is paying to avoid — it forces them to type "continue." Under a standing autonomous directive, a turn must not end in an idle state while the backlog is non-empty. Two ways to keep going:
 
 1. **Chain within the turn.** Finishing one PR/item is not the end of the turn — immediately start the next backlog item (more tool calls) rather than composing a wrap-up. Do many items per turn.
-2. **Self-schedule across turns.** When a turn genuinely must end (context budget, waiting on a tracked background job, or a natural batch boundary), call **`ScheduleWakeup`** with the `<<autonomous-loop-dynamic>>` sentinel so the harness re-invokes you automatically and the loop continues **without the user typing anything**. Pick the delay by the cache-window guidance in the tool (short poll for tracked work, 1200s+ for genuine idle).
+2. **Continue across turns when supported.** Use the harness's actual background
+   or scheduling capability when the directive authorizes it. Record the pending
+   task and stopping condition. If that capability is unavailable, preserve the
+   handoff and say continuation is blocked; do not claim work is scheduled or
+   running in the background when it is not.
 
-The ONLY time you stop without scheduling a wakeup is a genuine **hard-stop condition** above. "Done this turn / Up next" is a progress log, **not** a handoff — pair it with either chained work or a scheduled wakeup.
+"Done this turn / Up next" is a progress record. Pair it with continuing work,
+verified scheduling, or an honest capability/authorization blocker.
 
 ## End-of-turn protocol for autonomous mode
 
