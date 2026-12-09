@@ -218,9 +218,7 @@ export async function connectTransport(
   recordServerTransport(transportKind);
   try {
     log.info('Connecting server to transport', { transport: transportKind ?? 'unidentified' });
-    await (server as unknown as SdkV1McpServer).connect(
-      transport as unknown as Parameters<SdkV1McpServer['connect']>[0]
-    );
+    await (server as unknown as SdkV1McpServer).connect(transport);
     log.debug('Server connected to transport successfully');
     return ok(undefined);
   } catch (error) {
