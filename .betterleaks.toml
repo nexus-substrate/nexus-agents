@@ -1,0 +1,9 @@
+title = "Nexus Agents Betterleaks rules"
+
+[extend]
+path = ".gitleaks.toml"
+
+# Keep detecting standalone AWS access-key IDs as the previous scanner did.
+[[rules]]
+id = "aws-access-token"
+components = []

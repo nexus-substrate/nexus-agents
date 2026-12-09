@@ -33,6 +33,10 @@ on:
       - 'CLAUDE.md'
       - 'skills/**'
       - '.github/workflows/docs-check.yml'
+      - '.gitleaks.toml'
+      - '.betterleaks.toml'
+      - '.betterleaksignore'
+      - 'scripts/check-betterleaks-history.sh'
 
 permissions: read-all
 
@@ -322,17 +326,31 @@ jobs:
     name: Documentation Secrets Scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Run gitleaks
-        uses: gacts/gitleaks@cefb14c48dd747562cb3de7727c1fdb4001839ec # v1.4.0
-        with:
-          config-path: .gitleaks.toml
-          generate-summary: 'false'
+      - name: Install pinned Betterleaks and scan Git history
+        shell: bash
+        run: |
+          set -euo pipefail
+          scanner_dir=$(mktemp -d "$RUNNER_TEMP/betterleaks.XXXXXX")
+          trap 'rm -rf -- "$scanner_dir"' EXIT
+          archive="$scanner_dir/betterleaks.tar.gz"
+          # Digest from the verified Sigstore-signed v1.10.1 release manifest.
+          checksum=c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+            --retry 2 --max-time 30 --retry-max-time 75 --output "$archive" \
+            https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_linux_x64.tar.gz
+          printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status
+          tar -xOzf "$archive" betterleaks > "$scanner_dir/betterleaks"
+          chmod 700 "$scanner_dir/betterleaks"
+          bash scripts/check-betterleaks-history.sh "$scanner_dir/betterleaks"
 
   # Job 6: Repository Index Check
   repo-index:
