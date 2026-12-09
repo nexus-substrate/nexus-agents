@@ -1,5 +1,33 @@
 # nexus-agents
 
+## 15.5.0
+
+### Minor Changes
+
+- [#7765](https://github.com/nexus-substrate/nexus-agents/pull/7765) [`58fd996`](https://github.com/nexus-substrate/nexus-agents/commit/58fd996a4a09857f23f4dab3093df40c0f59813b) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - `consensus_vote`, `pr_review` and `supply_chain_tradeoff_panel` run with `dispatch: "async"` now get the deadline their job allows. The panel's overall deadline used to be clamped to the sync request cap (890 s) on every path, so an async panel lost its slowest seats to `overall consensus deadline exceeded` at the same point a sync call would, although the job itself may run for an hour. An async panel's deadline is now clamped to the `async-job-body` guard (honouring `NEXUS_TIMEOUT_CLASS_ASYNC_JOB_BODY_MS`), so the default per-seat budget (300 s per attempt, two retries) fits whole. Sync calls are unchanged ([#7764](https://github.com/nexus-substrate/nexus-agents/issues/7764)).
+
+### Patch Changes
+
+- [#7797](https://github.com/nexus-substrate/nexus-agents/pull/7797) [`70680e0`](https://github.com/nexus-substrate/nexus-agents/commit/70680e0386238ae4c6e5df62df8211eaf1a83e61) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Charge CLI retry, fallback, and backoff time to the operation budget. Bound API calls with an explicit budget and align accepted security timeout overrides with the MCP request cap while preserving factory defaults.
+
+- [#7805](https://github.com/nexus-substrate/nexus-agents/pull/7805) [`675e6ef`](https://github.com/nexus-substrate/nexus-agents/commit/675e6ef0a4100f2769033a4d5e0286ff34d3224b) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Claim dev-pipeline sessions through the shared async dispatcher. A busy submission can be retried without leaving a job claim, and concurrent submissions share the same job ID and checkpoint session.
+
+- [#7812](https://github.com/nexus-substrate/nexus-agents/pull/7812) [`b2e8550`](https://github.com/nexus-substrate/nexus-agents/commit/b2e8550bddf31933b2919dd7671a77af9caf0aa4) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Honor MCP request and detached job deadlines throughout graph workflows while retaining the 60-second graph limit. Abort active graph work and prevent cancelled super-steps and late results from publishing completion or saving checkpoints.
+
+- [#7804](https://github.com/nexus-substrate/nexus-agents/pull/7804) [`9a9ac5c`](https://github.com/nexus-substrate/nexus-agents/commit/9a9ac5cc72ff62725d71f9fada04a701652939aa) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Bound linear workflow template loading, phases, queues, and retries by one request or job deadline. Forward cancellation to active experts and reject late success. Keep the existing per-phase timeout input and separate background job lifetime.
+
+- [#7796](https://github.com/nexus-substrate/nexus-agents/pull/7796) [`722cc04`](https://github.com/nexus-substrate/nexus-agents/commit/722cc04e850383c5033af5ea2cf587e192afd88e) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Cancel Codex MCP requests with an independent total deadline and support replay-safe asynchronous PR review submissions with a stable idempotency key.
+
+- [#7792](https://github.com/nexus-substrate/nexus-agents/pull/7792) [`5af174f`](https://github.com/nexus-substrate/nexus-agents/commit/5af174f17a4cea38714d636a7b3cd4e08d1d55bb) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Keep MCP PR review deadlines inside the active request budget and propagate cancellation to synchronous reviewers. Timeout responses point callers to async dispatch, and review results distinguish configured model identity from provider-reported identity.
+
+- [#7793](https://github.com/nexus-substrate/nexus-agents/pull/7793) [`9026e87`](https://github.com/nexus-substrate/nexus-agents/commit/9026e87433a5cf4203fa79ce412fea76af3d4fa1) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Keep MCP inner deadlines within their guards, distinguish cancellation and guard failures from retryable timeouts, and expose resolved timeout class defaults in doctor.
+
+- [#7790](https://github.com/nexus-substrate/nexus-agents/pull/7790) [`c76ec9c`](https://github.com/nexus-substrate/nexus-agents/commit/c76ec9c3fe6eca2fd9cca63c59e929aff60d2c6e) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Keep GPT-3.5 Turbo usage records priced when they use the historical bare model ID and the refreshed gateway catalog omits it. The fallback uses the existing rate for the exact OpenAI model in the generated catalog.
+
+- [#7795](https://github.com/nexus-substrate/nexus-agents/pull/7795) [`440375b`](https://github.com/nexus-substrate/nexus-agents/commit/440375bdf2f8781f73910a14c5e31e3f2eeab2d1) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Use the resolved request or async-job deadline across orchestration preparation and execution. Cancel owned work at the deadline and preserve timeout evidence.
+
+- [#7794](https://github.com/nexus-substrate/nexus-agents/pull/7794) [`926671a`](https://github.com/nexus-substrate/nexus-agents/commit/926671ae598557637cd94ac4474e8b35faa73fc5) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Carry the request or detached job's panel deadline through review preparation, consensus voting, and the contrarian check. Stop supplementary calls when the budget expires.
+
 ## 15.4.0
 
 ### Minor Changes
