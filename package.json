@@ -133,6 +133,8 @@
       "ws": ">=8.23.0 <9",
       "cross-spawn@^7": ">=7.1.1 <8",
       "eslint-plugin-jsdoc>@typescript-eslint/utils": ">=8.74.0 <9",
+      "@typescript-eslint/typescript-estree>minimatch@^10": ">=11.0.10 <12",
+      "typedoc>minimatch@^10": ">=11.0.10 <12",
       "ts-morph>@ts-morph/common": ">=0.29.1 <0.30",
       "minimatch@^11": ">=11.0.10 <12",
       "esbuild": ">=0.28.1",
