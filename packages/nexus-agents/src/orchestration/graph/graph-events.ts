@@ -9,6 +9,7 @@
  */
 
 import { getTimeProvider } from '../../core/index.js';
+import { graphExecutionStopped } from './graph-hook-deadline.js';
 import type { NodeResult, GraphExecuteOptions } from './graph-types.js';
 
 /** Fields for a {@link emitContextUnavailable} call (#3180). */
@@ -33,6 +34,7 @@ export function emitNodeStarted(ctx: StepContext, options?: GraphExecuteOptions)
   if (emit === undefined) return;
   const ts = getTimeProvider().now();
   for (const nodeId of ctx.runnableIds) {
+    if (graphExecutionStopped(options)) return;
     emit({ type: 'node_started', nodeId, stepNumber: ctx.stepsExecuted, timestamp: ts });
   }
 }
@@ -47,6 +49,7 @@ export function emitNodeResults(
   if (emit === undefined) return;
   const ts = getTimeProvider().now();
   for (const r of results) {
+    if (graphExecutionStopped(options)) return;
     if (r.status === 'failed') {
       emit({
         type: 'node_error',

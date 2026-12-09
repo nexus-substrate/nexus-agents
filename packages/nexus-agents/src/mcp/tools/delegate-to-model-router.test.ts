@@ -148,7 +148,7 @@ describe('mapCompositeDecisionToOutput', () => {
     const output = mapCompositeDecisionToOutput(decision, 200);
 
     expect(output.recommended_model).toBe('deepseek-v4-flash');
-    expect(output.capabilities.contextWindow).toBe(1_000_000);
+    expect(output.capabilities.contextWindow).toBe(1_048_576);
   });
 
   it('slices alternatives to max 3', () => {

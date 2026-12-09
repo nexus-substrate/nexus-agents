@@ -7,16 +7,24 @@
  * Helper functions extracted to step-executor-helpers.ts.
  */
 
-import type { Result, WorkflowStep, StepResult, AgentRole, Task } from '../core/index.js';
+import type {
+  Result,
+  WorkflowStep,
+  StepResult,
+  AgentRole,
+  Task,
+  TaskResult,
+} from '../core/index.js';
 import { ok, err, WorkflowError, TimeoutError, getTimeProvider } from '../core/index.js';
+import { raceAgainstDeadline } from '../core/race/race-against-deadline.js';
+import { isTimeoutAbortReason, raceAbort } from '../adapters/abort-utils.js';
+import { sleepUnlessAborted } from '../adapters/retry.js';
 import type { Expert, ExpertFactory as ExpertFactoryType } from '../agents/index.js';
 import type { WorkflowExecutionContext } from './execution-context.js';
 import { resolveInput, getReferencedSteps } from './expression-resolver.js';
 import {
   evaluateCondition,
-  createTimeout,
   calculateRetryDelay,
-  sleep,
   buildTaskDescription,
   extractErrorMessage,
   isNonRetryableError,
@@ -31,6 +39,29 @@ const DEFAULT_TIMEOUT_MS: number = STEP_EXECUTOR_TIMEOUTS.defaultMs;
 const DEFAULT_RETRIES = 0;
 
 const DEFAULT_RETRY_DELAY_MS = STEP_EXECUTOR_TIMEOUTS.retryDelayMs;
+
+interface StepAttemptScope {
+  timeoutMs: number;
+  startTime: number;
+  signal: AbortSignal | undefined;
+  deadlineAtMs: number | undefined;
+}
+
+function remainingStepMs(scope: StepAttemptScope): number {
+  return (scope.deadlineAtMs ?? Infinity) - Date.now();
+}
+
+function successfulStep(stepId: string, result: TaskResult, startTime: number): StepResult {
+  const { tokensUsed, tokensMeasured } = result.metadata;
+  const isMeasured = tokensMeasured !== false && typeof tokensUsed === 'number';
+  return {
+    stepId,
+    output: result.output,
+    durationMs: getTimeProvider().now() - startTime,
+    status: 'success',
+    ...(isMeasured ? { tokensUsed } : {}),
+  };
+}
 
 /**
  * Interface for expert factory dependency.
@@ -87,6 +118,8 @@ export interface StepExecutionOptions {
   timeoutMs?: number;
   retries?: number;
   retryDelayMs?: number;
+  signal?: AbortSignal;
+  deadlineAtMs?: number;
 }
 
 /**
@@ -104,6 +137,9 @@ export class StepExecutor {
     context: WorkflowExecutionContext,
     options?: StepExecutionOptions
   ): Promise<Result<StepResult, WorkflowError>> {
+    if (options?.deadlineAtMs !== undefined && !Number.isFinite(options.deadlineAtMs)) {
+      return err(new WorkflowError('Invalid step deadline'));
+    }
     const startTime = getTimeProvider().now();
 
     // Pre-execution checks
@@ -114,8 +150,16 @@ export class StepExecutor {
     const inputsResult = this.resolveStepInputs(step, context);
     if (!inputsResult.ok) return inputsResult;
 
-    // Execute with retries
-    return this.executeWithRetries(step, inputsResult.value, context, startTime, options);
+    const params = this.getRetryParams(step, options);
+    if (!Number.isFinite(params.timeoutMs) || params.timeoutMs < 0) {
+      return err(new WorkflowError('Invalid step timeout'));
+    }
+    return this.executeWithRetries(step, inputsResult.value, context, {
+      ...params,
+      startTime,
+      signal: options?.signal,
+      deadlineAtMs: options?.deadlineAtMs,
+    });
   }
 
   private preExecutionChecks(
@@ -183,14 +227,24 @@ export class StepExecutor {
     };
   }
 
-  private createCancelledError(
+  private stepInterruption(
     step: WorkflowStep,
-    attempt: number
-  ): Result<StepResult, WorkflowError> {
-    return err(
-      new WorkflowError(`Execution cancelled during step '${step.id}'`, {
-        context: { stepId: step.id, attempt },
-      })
+    attempt: number,
+    context: WorkflowExecutionContext,
+    scope: StepAttemptScope
+  ): WorkflowError | undefined {
+    const expired = remainingStepMs(scope) <= 0;
+    if (!expired && !context.cancelled && scope.signal?.aborted !== true) return undefined;
+    const reason: unknown = scope.signal?.reason;
+    const isTimeout = expired || isTimeoutAbortReason(reason);
+    return new WorkflowError(
+      isTimeout
+        ? `Execution deadline exceeded during step '${step.id}'`
+        : `Execution cancelled during step '${step.id}'`,
+      {
+        context: { stepId: step.id, attempt, ...(isTimeout && { isTimeout }) },
+        ...(reason instanceof Error && { cause: reason }),
+      }
     );
   }
 
@@ -198,27 +252,30 @@ export class StepExecutor {
     step: WorkflowStep,
     resolvedInputs: Record<string, unknown>,
     context: WorkflowExecutionContext,
-    startTime: number,
-    options?: StepExecutionOptions
+    scope: StepAttemptScope & { retries: number; retryDelayMs: number }
   ): Promise<Result<StepResult, WorkflowError>> {
-    const { timeoutMs, retries, retryDelayMs } = this.getRetryParams(step, options);
-    let lastError: Error | undefined;
+    const { retries, retryDelayMs } = scope;
+    let lastError: WorkflowError | undefined;
 
     for (let attempt = 0; attempt <= retries; attempt++) {
-      if (attempt > 0) await sleep(calculateRetryDelay(attempt - 1, retryDelayMs));
-      if (context.cancelled) return this.createCancelledError(step, attempt);
-
-      const result = await this.executeAttempt(step, resolvedInputs, timeoutMs, startTime);
-      if (result.ok) return result;
+      const before = this.stepInterruption(step, attempt, context, scope);
+      if (before !== undefined) return err(before);
+      const result = await this.executeAttempt(step, resolvedInputs, scope);
+      const after = this.stepInterruption(step, attempt, context, scope);
+      if (after !== undefined) return err(after);
+      if (result.ok || isNonRetryableError(result.error)) return result;
 
       lastError = result.error;
-      if (isNonRetryableError(lastError)) return result;
+      if (attempt === retries) break;
+      const delayMs = calculateRetryDelay(attempt, retryDelayMs);
+      if (delayMs >= remainingStepMs(scope)) return result;
+      await sleepUnlessAborted(delayMs, scope.signal);
     }
 
     return ok({
       stepId: step.id,
       output: null,
-      durationMs: getTimeProvider().now() - startTime,
+      durationMs: getTimeProvider().now() - scope.startTime,
       status: 'failed',
       error: extractErrorMessage(lastError),
     });
@@ -248,8 +305,7 @@ export class StepExecutor {
   private async executeAttempt(
     step: WorkflowStep,
     resolvedInputs: Record<string, unknown>,
-    timeoutMs: number,
-    startTime: number
+    scope: StepAttemptScope
   ): Promise<Result<StepResult, WorkflowError>> {
     const expertResult = this.deps.expertFactory.createForRole(step.agent);
     if (!expertResult.ok) {
@@ -269,9 +325,12 @@ export class StepExecutor {
     };
 
     try {
-      return await this.runExpertWithTimeout(expert, task, step, timeoutMs, startTime);
+      return await this.runExpertWithTimeout(expert, task, step, scope);
     } finally {
-      await this.cleanupExpert(expert);
+      // Cleanup still runs on cancellation. The workflow need not wait for
+      // resource teardown after the owning phase has already expired.
+      const cleanup = this.cleanupExpert(expert);
+      await raceAbort(cleanup, scope.signal).catch(() => undefined);
     }
   }
 
@@ -279,18 +338,34 @@ export class StepExecutor {
     expert: Expert,
     task: Task,
     step: WorkflowStep,
-    timeoutMs: number,
-    startTime: number
+    scope: StepAttemptScope
   ): Promise<Result<StepResult, WorkflowError>> {
     // Pair Promise.race's external timeout with an AbortSignal so the
     // race-LOSER (in-flight model call) cancels when the timer wins —
     // otherwise the SDK keeps running to its own 10-minute timeout (#3016).
     const controller = new AbortController();
+    const parent = scope.signal;
+    const signal =
+      parent === undefined ? controller.signal : AbortSignal.any([parent, controller.signal]);
+    const timeoutMs = Math.min(scope.timeoutMs, remainingStepMs(scope));
     try {
-      const taskResult = await Promise.race([
-        expert.execute(task, { signal: controller.signal }),
-        createTimeout(timeoutMs, step.id),
-      ]);
+      signal.throwIfAborted();
+      if (timeoutMs <= 0) throw new TimeoutError(`Deadline exceeded before step '${step.id}'`);
+      const run = Promise.resolve().then(() => {
+        signal.throwIfAborted();
+        if (remainingStepMs(scope) <= 0) {
+          throw new TimeoutError(`Deadline exceeded before step '${step.id}'`);
+        }
+        return expert.execute(task, { signal });
+      });
+      const taskResult = await raceAgainstDeadline(raceAbort(run, signal), timeoutMs, () => {
+        const timeout = new TimeoutError(
+          `Step '${step.id}' timed out after ${String(timeoutMs)}ms`
+        );
+        controller.abort(timeout);
+        throw timeout;
+      });
+      signal.throwIfAborted();
 
       if (!taskResult.ok) {
         return err(
@@ -310,17 +385,10 @@ export class StepExecutor {
       // producer saying that 0 is not a count — drop it here so the ledger
       // counts the step as unmeasured rather than free. Absent (legacy
       // producer) is left alone: unknown is not the same as known-unmeasured.
-      const { tokensUsed, tokensMeasured } = taskResult.value.metadata;
-      const isMeasured = tokensMeasured !== false && typeof tokensUsed === 'number';
-      return ok({
-        stepId: step.id,
-        output: taskResult.value.output,
-        durationMs: getTimeProvider().now() - startTime,
-        status: 'success',
-        ...(isMeasured ? { tokensUsed } : {}),
-      });
+      return ok(successfulStep(step.id, taskResult.value, scope.startTime));
     } catch (error) {
-      return this.handleExecutionError(error, step, timeoutMs);
+      const cause: unknown = signal.aborted ? signal.reason : error;
+      return this.handleExecutionError(cause, step, timeoutMs);
     } finally {
       // Always abort: settles any in-flight model call regardless of which
       // arm of the race resolved. Safe to call after a clean resolution.
@@ -337,6 +405,7 @@ export class StepExecutor {
       return err(
         new WorkflowError(error.message, {
           context: { stepId: step.id, timeout: timeoutMs },
+          cause: error,
         })
       );
     }

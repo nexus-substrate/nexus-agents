@@ -14,7 +14,7 @@ import { formatCodexSandboxLine } from './doctor-codex-sandbox.js';
 import { printVoterTransportCheck } from './doctor-voter-transport.js';
 import { cliHeaderState, printCliListNotes } from './doctor-disabled-clis.js';
 import { gatewayCoveredClis } from './doctor-gateway-slots.js';
-import { formatMcpClientLine } from './doctor-mcp-client.js';
+import { formatMcpModeDetails } from './doctor-mcp-timeouts.js';
 import type {
   CliCheckResult,
   NodeVersionCheck,
@@ -402,7 +402,7 @@ function printSandbox(check: DoctorResult['sandbox']): void {
 function printMcpModes(result: DoctorResult): void {
   const server = result.mcpServerReady ? 'Ready' : 'Not ready';
   writeLine(`${formatStatus(result.mcpServerReady)} MCP Server mode: ${server}`);
-  writeLine(formatMcpClientLine(result));
+  for (const line of formatMcpModeDetails(result)) writeLine(line);
 }
 
 /**

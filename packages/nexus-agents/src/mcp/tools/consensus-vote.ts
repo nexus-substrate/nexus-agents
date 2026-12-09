@@ -4,7 +4,9 @@
  * @module mcp/tools/consensus-vote
  */
 
+import { readRequestDeadline } from '../middleware/request-deadline.js';
 import { randomUUID } from 'node:crypto';
+import { MCP_TIMEOUTS } from '../../config/timeouts.js';
 import { basename } from 'node:path';
 import { z } from 'zod';
 import type { McpServer } from '../sdk-types.js';
@@ -17,7 +19,12 @@ import {
   formatZodError,
 } from '../../core/index.js';
 import type { IMcpNotifier } from '../mcp-notifier.js';
-import { createMcpNotifier, NOOP_NOTIFIER, withProgressHeartbeat } from '../mcp-notifier.js';
+import {
+  abortSignalStorage,
+  createMcpNotifier,
+  NOOP_NOTIFIER,
+  withProgressHeartbeat,
+} from '../mcp-notifier.js';
 import {
   wrapToolWithTimeout,
   toSdkCallbackWithTimeoutCheck,
@@ -534,6 +541,7 @@ export async function executeVoting(
     onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined;
     /** #7764: `async-job` when this runs inside a job body; retained through the escalation re-vote. */
     runsAs?: PanelRunsAs | undefined;
+    operationDeadlineAtMs?: number | undefined;
   }
 ): Promise<ExtendedVotingResult> {
   // #6110: resolve the target project ONCE per vote (the escalation re-vote
@@ -649,6 +657,7 @@ async function executeVotingInner(
     onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined;
     /** #7764: what bounds the run, forwarded to `collectRealVotes`. */
     runsAs?: PanelRunsAs | undefined;
+    operationDeadlineAtMs?: number | undefined;
   }
 ): Promise<ExtendedVotingResult> {
   const strategy = resolveStrategy(input);
@@ -678,6 +687,8 @@ async function executeVotingInner(
     signal: opts.signal,
     onVoteCollected: opts.onVoteCollected,
     runsAs: opts.runsAs,
+    requestDeadlineAtMs: opts.runsAs !== 'async-job' ? opts.operationDeadlineAtMs : undefined,
+    jobDeadlineAtMs: opts.runsAs === 'async-job' ? opts.operationDeadlineAtMs : undefined,
   });
   // #6735: a cancelled vote stops here, before the engine, with only the
   // seats that cast a vote — no verdict is computed from a partial panel.
@@ -712,6 +723,7 @@ async function executeVotingInner(
     }
   );
 
+  throwIfVoteCancelled(opts.signal, votes, roles.length);
   const escalation = await maybeEscalateContrarian(
     input,
     outcome,
@@ -719,6 +731,7 @@ async function executeVotingInner(
     logger,
     opts
   );
+  throwIfVoteCancelled(opts.signal, votes, roles.length);
   // #6111: an escalated full-panel result reports the quick-mode check that
   // produced it (`ok` when the contrarian triggered the re-vote, `skipped` when
   // the posterior floor pre-empted the call), not the inner frame's `skipped`.
@@ -881,11 +894,14 @@ function declaredByCaller(
 async function handleConsensusVote(
   deps: ConsensusVoteDeps,
   args: ConsensusVoteInput,
-  signal?: AbortSignal,
-  /** #6162: `runAsJob`'s heartbeat, fired per settled seat. Absent in sync mode. */
-  onVoteCollected?: (vote: AgentVoteResult) => void,
-  jobId?: string
+  opts: {
+    signal?: AbortSignal | undefined;
+    onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined;
+    jobId?: string;
+    operationDeadlineAtMs?: number;
+  }
 ): Promise<{ ok: true; value: ConsensusVoteResponse } | { ok: false; error: string }> {
+  const { signal, onVoteCollected, jobId, operationDeadlineAtMs } = opts;
   const logger = deps.logger ?? createLogger({ tool: 'consensus_vote' });
   try {
     const result = await executeVoting(args, logger, {
@@ -897,6 +913,7 @@ async function handleConsensusVote(
       // #7764: a job body is bounded by the async-job guard, not the sync request cap it was dispatched
       // from, so its panel deadline is clamped to that guard.
       runsAs: jobId !== undefined ? 'async-job' : 'request',
+      operationDeadlineAtMs,
     });
     // #6735: the ledger append goes first. It throws VoteCancelledError when a
     // cancel landed during its lock wait, and a cancelled vote must not then
@@ -992,17 +1009,24 @@ function dispatchAsyncConsensusVote(
     // callback RESOLVES — so a dead voter panel produced a job a caller polling
     // `get_job_result` read as a success. Reject instead, mirroring the sync
     // sibling's `toolStructuredError` on the same condition.
-    // #5393: arity 4 — signal + #6162 progress. `runAsJob` derives
+    // #5393: arity 5 — signal, #6162 progress, and job deadline. `runAsJob` derives
     // `signalAccepted` from `run.length`, so taking the signal is what makes the
     // job record say cancellation works — the claim follows the capability.
     // `progress` is the liveness heartbeat, fired as each seat settles, so a
     // panel allowed past the standard MCP ceiling is never called wedged while
     // its seats keep landing.
-    run: (jobId, input, signal, progress) =>
+    run: (jobId, input, signal, progress, deadlineAtMs) =>
       attachPartialsOnCancel(
         jobId,
         'consensus_vote',
-        unwrapVoteOrThrow(handleConsensusVote(deps, input, signal, progress, jobId))
+        unwrapVoteOrThrow(
+          handleConsensusVote(deps, input, {
+            signal,
+            onVoteCollected: progress,
+            jobId,
+            operationDeadlineAtMs: deadlineAtMs,
+          })
+        )
       ),
     ...(deps.logger !== undefined ? { logger: deps.logger } : {}),
   });
@@ -1016,10 +1040,14 @@ function dispatchAsyncConsensusVote(
 async function runSyncConsensusVote(
   deps: ConsensusVoteDeps,
   notifier: IMcpNotifier,
-  args: import('./consensus-vote-types.js').ConsensusVoteInput
+  args: ConsensusVoteInput,
+  deadlineAtMs: number
 ): Promise<ConsensusVoteToolResponse> {
   const result = await withProgressHeartbeat('consensus_vote', notifier, () =>
-    handleConsensusVote(deps, args)
+    handleConsensusVote(deps, args, {
+      signal: abortSignalStorage.getStore(),
+      operationDeadlineAtMs: deadlineAtMs,
+    })
   );
   if (!result.ok) {
     return toolStructuredError({ errorCategory: 'internal', message: result.error });
@@ -1081,9 +1109,10 @@ async function prepareVoteArtifact(
   }
 }
 
-function createConsensusVoteHandler(deps: ConsensusVoteDeps) {
+function createConsensusVoteHandler(deps: ConsensusVoteDeps, timeoutMs: number) {
   const notifier = deps.notifier ?? NOOP_NOTIFIER;
   return async (args: unknown, ctx: HandlerContext): Promise<ConsensusVoteToolResponse> => {
+    const deadlineAtMs = readRequestDeadline(timeoutMs);
     const validationResult = ConsensusVoteInputSchema.safeParse(args);
     if (!validationResult.success) {
       return toolStructuredError({
@@ -1114,6 +1143,7 @@ function createConsensusVoteHandler(deps: ConsensusVoteDeps) {
       strategy,
     });
     // #3045 / epic #2631 Stage 4 — async dispatch.
+    abortSignalStorage.getStore()?.throwIfAborted();
     if (dispatch === 'async') {
       const asyncResult = dispatchAsyncConsensusVote(deps, input);
       notifier.info('consensus_vote', {
@@ -1123,7 +1153,7 @@ function createConsensusVoteHandler(deps: ConsensusVoteDeps) {
       });
       return asyncResult;
     }
-    return runSyncConsensusVote(deps, notifier, input);
+    return runSyncConsensusVote(deps, notifier, input, deadlineAtMs);
   };
 }
 
@@ -1147,7 +1177,7 @@ const ASYNC_ENVELOPES: JobEnvelopeBuilders<ToolResult> = {
     structuredToolSuccess(z.object(CONSENSUS_VOTE_OUTPUT_SCHEMA), {
       status: 'busy',
       retryAfterMs,
-      note: `Async-mode concurrency cap reached for ${toolName}. Retry later or use dispatch: "sync".`,
+      note: `Async submission is busy for ${toolName}. Retry the same request later.`,
     }),
   replay: (jobId) =>
     structuredToolSuccess(z.object(CONSENSUS_VOTE_OUTPUT_SCHEMA), {
@@ -1388,15 +1418,19 @@ export function registerConsensusVoteTool(server: McpServer, deps: ConsensusVote
   const notifier = deps.notifier ?? createMcpNotifier(server);
   const depsWithNotifier = { ...deps, notifier };
 
-  const secureHandler = createSecureHandler(createConsensusVoteHandler(depsWithNotifier), {
-    toolName: 'consensus_vote',
-    rateLimiter: deps.rateLimiter,
-    logger,
-  });
+  const timeoutMs = Math.min(getToolTimeout('consensus_vote', deps.security), MCP_TIMEOUTS.maxMs);
+  const secureHandler = createSecureHandler(
+    createConsensusVoteHandler(depsWithNotifier, timeoutMs),
+    {
+      toolName: 'consensus_vote',
+      rateLimiter: deps.rateLimiter,
+      logger,
+    }
+  );
 
-  const timeoutMs = getToolTimeout('consensus_vote', deps.security);
   const wrappedHandler = wrapToolWithTimeout('consensus_vote', secureHandler, {
     timeoutMs,
+    abortOnTimeout: true,
     logger,
   });
 

@@ -25,7 +25,7 @@ import { ORCHESTRATE_TOOL_SCHEMA, OrchestrateInputSchema } from './orchestrate-t
 import { DevPipelineInputSchema } from './dev-pipeline-tool.js';
 import { PipelineInputSchema } from './pipeline-tool.js';
 import { RunInputSchema } from './run-tool.js';
-import { PrReviewInputSchema } from './pr-review-tool.js';
+import { PrReviewInputSchema, registerPrReviewTool } from './pr-review-tool.js';
 import { ExecuteSpecInputSchema, registerExecuteSpecTool } from './execute-spec-tool.js';
 import { SupplyChainTradeoffPanelInputSchema } from './supply-chain-tradeoff-panel.js';
 import { RunGraphWorkflowInputSchema, registerRunGraphWorkflowTool } from './run-graph-workflow.js';
@@ -55,7 +55,7 @@ function captureAdvertisedShape(
 
 interface ToolRow {
   readonly tool: string;
-  /** Source file, so the table is checked against the `runAsJob` callers on disk. */
+  /** Source file containing the `runAsJob` call checked by the on-disk scan. */
   readonly file: string;
   /** The handler's internal schema (what `safeParse` runs). */
   readonly schema: z.ZodObject<z.ZodRawShape>;
@@ -110,9 +110,9 @@ const TOOLS: readonly ToolRow[] = [
   },
   {
     tool: 'pr_review',
-    file: 'pr-review-tool.ts',
+    file: 'pr-review-async.ts',
     schema: PrReviewInputSchema,
-    advertised: () => PrReviewInputSchema.shape,
+    advertised: () => captureAdvertisedShape(registerPrReviewTool, 'pr_review'),
     base: { prTitle: 'x', prDiff: 'diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n-a\n+b\n' },
   },
   {
@@ -151,6 +151,12 @@ describe('async-dispatch input table covers every runAsJob caller (#4968)', () =
       .filter((f) => /runAsJob[<(]/.test(readFileSync(join(import.meta.dirname, f), 'utf8')))
       .sort();
     expect(onDisk).toEqual(TOOLS.map((t) => t.file).sort());
+  });
+
+  it('advertises the full PR review schema when registration and dispatch are in separate files', () => {
+    expect(captureAdvertisedShape(registerPrReviewTool, 'pr_review')).toEqual(
+      PrReviewInputSchema.shape
+    );
   });
 });
 

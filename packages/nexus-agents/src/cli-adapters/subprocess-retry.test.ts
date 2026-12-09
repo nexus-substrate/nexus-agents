@@ -59,6 +59,12 @@ function createMockChildProcess() {
   return { mockChild, stdin, stdout, stderr };
 }
 
+/** The child can report an upstream timeout before the local operation expires. */
+function reportUpstreamTimeout(child: ReturnType<typeof createMockChildProcess>): void {
+  child.stderr.emit('data', Buffer.from('Error: upstream request timed out'));
+  child.mockChild.emit('close', 1);
+}
+
 /** Test adapter with retry explicitly disabled. */
 class NoRetryAdapter extends SubprocessCliAdapter {
   override readonly name: CliName = 'claude';
@@ -232,7 +238,7 @@ describe('SubprocessCliAdapter transient retry', () => {
     expect(mockSpawn).toHaveBeenCalledTimes(1);
   });
 
-  it('should retry transient TIMEOUT error up to 2 times', async () => {
+  it('should retry an early upstream TIMEOUT up to 2 times while budget remains', async () => {
     const adapter = new RetryAdapter();
     const task: CliTask = { content: 'test' };
 
@@ -251,21 +257,12 @@ describe('SubprocessCliAdapter transient retry', () => {
 
     const promise = adapter.executeTask(task, DEFAULT_OPTS);
 
-    // First attempt: timeout at 5s
-    vi.advanceTimersByTime(5001);
-    child0.mockChild.emit('close', null);
-
-    // Wait for 500ms delay
+    reportUpstreamTimeout(child0);
     await vi.advanceTimersByTimeAsync(500);
 
-    // Second attempt: timeout extended to 7.5s (5s * 1.5)
-    vi.advanceTimersByTime(7501);
-    child1.mockChild.emit('close', null);
-
-    // Wait for 1000ms delay
+    reportUpstreamTimeout(child1);
     await vi.advanceTimersByTimeAsync(1000);
 
-    // Third attempt: success (within ~11.25s extended timeout)
     child2.stdout.emit('data', Buffer.from('success\n'));
     child2.mockChild.emit('close', 0);
 
@@ -295,19 +292,13 @@ describe('SubprocessCliAdapter transient retry', () => {
 
     const promise = adapter.executeTask(task, DEFAULT_OPTS);
 
-    // First attempt: timeout at 5s
-    vi.advanceTimersByTime(5001);
-    c0.mockChild.emit('close', null);
+    reportUpstreamTimeout(c0);
     await vi.advanceTimersByTimeAsync(500);
 
-    // Second attempt: timeout extended to 7.5s (5s * 1.5)
-    vi.advanceTimersByTime(7501);
-    c1.mockChild.emit('close', null);
+    reportUpstreamTimeout(c1);
     await vi.advanceTimersByTimeAsync(1000);
 
-    // Third attempt: timeout extended to ~11.25s (7.5s * 1.5)
-    vi.advanceTimersByTime(11251);
-    c2.mockChild.emit('close', null);
+    reportUpstreamTimeout(c2);
 
     const result = await promise;
     expect(result.ok).toBe(false);
@@ -398,9 +389,7 @@ describe('SubprocessCliAdapter transient retry', () => {
 
     const promise = adapter.executeTask(task, DEFAULT_OPTS);
 
-    // First: timeout (transient)
-    vi.advanceTimersByTime(5001);
-    ch1.mockChild.emit('close', null);
+    reportUpstreamTimeout(ch1);
     await vi.advanceTimersByTimeAsync(500);
 
     // Second: execution error (not transient) — should stop
@@ -415,7 +404,7 @@ describe('SubprocessCliAdapter transient retry', () => {
     expect(mockSpawn).toHaveBeenCalledTimes(2);
   });
 
-  it('should extend timeout by 1.5x when retrying a TIMEOUT error', async () => {
+  it('should give the next attempt only the time left after work and backoff', async () => {
     const adapter = new RetryAdapter();
     const task: CliTask = { content: 'test' };
     const opts: ResolvedExecutionOptions = { ...DEFAULT_OPTS, timeoutMs: 10000 };
@@ -433,60 +422,40 @@ describe('SubprocessCliAdapter transient retry', () => {
 
     const promise = adapter.executeTask(task, opts);
 
-    // First: timeout at 10s
-    vi.advanceTimersByTime(10001);
-    c0.mockChild.emit('close', null);
+    await vi.advanceTimersByTimeAsync(2000);
+    reportUpstreamTimeout(c0);
     await vi.advanceTimersByTimeAsync(500);
 
-    // Second: should have 15s timeout (10s * 1.5x)
-    // It should NOT timeout at 10s
-    vi.advanceTimersByTime(10001);
-    // At 10s, the process should still be running (extended timeout)
-    // Emit success at 14s (within 15s extended timeout)
-    vi.advanceTimersByTime(4000);
-    c1.stdout.emit('data', Buffer.from('success after longer wait\n'));
-    c1.mockChild.emit('close', 0);
+    expect(mockSpawn).toHaveBeenCalledTimes(2);
+    const settled = vi.fn();
+    void promise.then(settled);
+    await vi.advanceTimersByTimeAsync(7499);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledOnce();
+    c1.mockChild.emit('close', null);
 
     const result = await promise;
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.text).toBe('success after longer wait');
-    }
+    expect(result).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
     expect(mockSpawn).toHaveBeenCalledTimes(2);
   });
 
-  it('should succeed on first retry after initial transient failure', async () => {
+  it('should stop after the first attempt consumes the whole operation budget', async () => {
     const adapter = new RetryAdapter();
     const task: CliTask = { content: 'test' };
 
-    const r1 = createMockChildProcess();
-    const r2 = createMockChildProcess();
-    const rMocks = [r1.mockChild, r2.mockChild];
-
-    let spawnIdx = 0;
-    mockSpawn.mockImplementation(function () {
-      const m = rMocks[spawnIdx++];
-      if (m === undefined) throw new Error('Too many spawn calls');
-      return m;
-    });
+    const { mockChild } = createMockChildProcess();
+    mockSpawn.mockReturnValue(mockChild);
 
     const promise = adapter.executeTask(task, DEFAULT_OPTS);
 
-    // First: timeout
-    vi.advanceTimersByTime(5001);
-    r1.mockChild.emit('close', null);
-    await vi.advanceTimersByTimeAsync(500);
-
-    // Second: success
-    r2.stdout.emit('data', Buffer.from('ok\n'));
-    r2.mockChild.emit('close', 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    mockChild.emit('close', null);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(mockSpawn).toHaveBeenCalledOnce();
 
     const result = await promise;
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.text).toBe('ok');
-    }
-    expect(mockSpawn).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ ok: false, error: { code: 'TIMEOUT' } });
   });
 });
 
@@ -709,7 +678,7 @@ describe('SubprocessCliAdapter parse error retry (#1533)', () => {
     expect(mockSpawn).toHaveBeenCalledTimes(2);
   });
 
-  it('should NOT extend timeout when retrying PARSE_ERROR (unlike TIMEOUT)', async () => {
+  it('should retry a PARSE_ERROR while operation time remains', async () => {
     const adapter = new StrictJsonRetryAdapter();
     const task: CliTask = { content: 'test' };
 
@@ -726,18 +695,17 @@ describe('SubprocessCliAdapter parse error retry (#1533)', () => {
 
     const promise = adapter.executeTask(task, DEFAULT_OPTS);
 
-    // First: parse error (not timeout — so no 1.5x extension)
+    // First: parse error.
     c0.stdout.emit('data', Buffer.from('{bad json'));
     c0.mockChild.emit('close', 0);
     await vi.advanceTimersByTimeAsync(500);
 
-    // Second attempt: succeeds — verifies retry happened with same timeout
+    // Second attempt: succeeds within the remaining time.
     c1.stdout.emit('data', Buffer.from('{"result": "ok"}'));
     c1.mockChild.emit('close', 0);
 
     const result = await promise;
     expect(result.ok).toBe(true);
-    // Key: spawned twice (retry happened), timeout NOT extended (parse ≠ timeout)
     expect(mockSpawn).toHaveBeenCalledTimes(2);
   });
 });

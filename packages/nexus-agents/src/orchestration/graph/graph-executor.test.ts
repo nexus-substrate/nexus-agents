@@ -284,6 +284,111 @@ describe('executeGraph', () => {
       expect(result.error.message).toContain('aborted');
     });
 
+    it('discards an unsettled super-step immediately on cancellation', async () => {
+      const controller = new AbortController();
+      const started = Promise.withResolvers<AbortSignal | undefined>();
+      const parked = Promise.withResolvers<GraphState>();
+      const nextNode = vi.fn(noop);
+      const onNodeComplete = vi.fn();
+      const checkpointStore = new InMemoryCheckpointStore();
+      const events: GraphEvent[] = [];
+      const graph = new GraphBuilder()
+        .addNode('A', (_state, context) => {
+          started.resolve(context?.signal);
+          return parked.promise;
+        })
+        .addNode('B', nextNode)
+        .addEdge(START, 'A')
+        .addEdge('A', 'B')
+        .addEdge('B', END)
+        .compile();
+      if (!graph.ok) throw new Error(JSON.stringify(graph.error));
+
+      const result = executeGraph(
+        graph.value,
+        {},
+        {
+          signal: controller.signal,
+          checkpointStore,
+          executionId: 'cancelled-super-step',
+          onNodeComplete,
+          onEvent: (event) => events.push(event),
+        }
+      );
+      const signal = await started.promise;
+      controller.abort();
+      const settled = await Promise.race([
+        result,
+        new Promise<'still running'>((resolve) => {
+          setImmediate(() => {
+            resolve('still running');
+          });
+        }),
+      ]);
+      parked.resolve({});
+      await result;
+
+      expect(signal?.aborted).toBe(true);
+      expect(settled).toMatchObject({ ok: false, error: { message: 'Graph execution aborted' } });
+      expect(events.map(({ type }) => type)).toEqual(['node_started']);
+      expect(checkpointStore.size()).toBe(0);
+      expect(onNodeComplete).not.toHaveBeenCalled();
+      expect(nextNode).not.toHaveBeenCalled();
+    });
+
+    it.each(['node_started', 'node_completed'] as const)(
+      'stops publishing %s after a synchronous observer cancels',
+      async (eventType) => {
+        const controller = new AbortController();
+        const checkpointStore = new InMemoryCheckpointStore();
+        const events: string[] = [];
+        const graph = new GraphBuilder()
+          .addNode('A', noop)
+          .addNode('B', noop)
+          .addEdge(START, 'A')
+          .addEdge(START, 'B')
+          .addEdge('A', END)
+          .addEdge('B', END)
+          .compile();
+        if (!graph.ok) throw new Error(JSON.stringify(graph.error));
+        const result = await executeGraph(
+          graph.value,
+          {},
+          {
+            signal: controller.signal,
+            checkpointStore,
+            executionId: 'cancelled-observer',
+            onEvent: (event) => {
+              if (event.type === eventType) {
+                events.push(event.nodeId);
+                controller.abort();
+              }
+            },
+          }
+        );
+        expect(result).toMatchObject({ ok: false });
+        expect(events).toEqual(['A']);
+        expect(checkpointStore.size()).toBe(0);
+      }
+    );
+
+    it('does not launch a node when its timer fires while being scheduled', async () => {
+      const handler = vi.fn(noop);
+      const graph = new GraphBuilder()
+        .addNode('A', handler, { timeout: Number.MIN_VALUE })
+        .addEdge(START, 'A')
+        .addEdge('A', END)
+        .compile();
+      if (!graph.ok) throw new Error(JSON.stringify(graph.error));
+
+      const result = await executeGraph(graph.value, {});
+      expect(result).toMatchObject({
+        ok: true,
+        value: { nodeResults: [{ status: 'failed', error: expect.stringContaining('timed out') }] },
+      });
+      expect(handler).not.toHaveBeenCalled();
+    });
+
     it('fails when maxSteps is exhausted with a node pending', async () => {
       const graph = new GraphBuilder()
         .addNode('A', noop)
@@ -1017,6 +1122,41 @@ describe('graph-start context observability (#3180)', () => {
 
     expect(getContextForTaskMock).not.toHaveBeenCalled();
     expect(events.some((e) => e.type === 'context_unavailable')).toBe(false);
+  });
+
+  it('stops waiting for context on cancellation and ignores a late read failure', async () => {
+    const graph = singleNodeGraph();
+    if (!graph.ok) throw new Error(JSON.stringify(graph.error));
+    const started = Promise.withResolvers<undefined>();
+    const parked = Promise.withResolvers<unknown>();
+    getContextForTaskMock.mockImplementation(() => {
+      started.resolve(undefined);
+      return parked.promise;
+    });
+    const controller = new AbortController();
+    const onEvent = vi.fn();
+    const result = executeGraph(
+      graph.value,
+      { task: 'investigate something' },
+      {
+        signal: controller.signal,
+        onEvent,
+      }
+    );
+    await started.promise;
+    controller.abort();
+    const settled = await Promise.race([
+      result,
+      new Promise<'still reading'>((resolve) => {
+        setImmediate(() => {
+          resolve('still reading');
+        });
+      }),
+    ]);
+    parked.reject(new Error('late context failure'));
+    await result;
+    expect(settled).toMatchObject({ ok: false, error: { message: 'Graph execution aborted' } });
+    expect(onEvent).not.toHaveBeenCalled();
   });
 
   it('(d) per-backend partial failure that overall resolves → no event', async () => {

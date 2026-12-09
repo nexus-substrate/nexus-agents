@@ -196,6 +196,10 @@ function restrictedModeArgs(task: CliTask): readonly string[] | undefined {
  * Claude CLI adapter using subprocess transport.
  * Executes: claude -p --output-format json "<task>"
  */
+function canStartFallback(timeoutMs: number, signal: AbortSignal | undefined): boolean {
+  return timeoutMs > 0 && signal?.aborted !== true;
+}
+
 export class ClaudeCliAdapter extends SubprocessCliAdapter {
   readonly name: CliName = 'claude';
   override readonly enforcesReadOnlyAnalysis = true;
@@ -278,6 +282,7 @@ export class ClaudeCliAdapter extends SubprocessCliAdapter {
     task: CliTask,
     options: ResolvedExecutionOptions
   ): Promise<Result<CliResponse, CliError>> {
+    const deadlineAt = performance.now() + options.timeoutMs;
     const first = await super.executeTask(task, options);
     if (
       first.ok ||
@@ -289,13 +294,14 @@ export class ClaudeCliAdapter extends SubprocessCliAdapter {
 
     const requested = toCliAlias(task.model ?? this.model);
     const next = nextClaudeAlias(requested);
-    if (next === undefined) return first;
+    const timeoutMs = Math.floor(deadlineAt - performance.now());
+    if (next === undefined || !canStartFallback(timeoutMs, options.signal)) return first;
 
     this.logger.warn('Claude model out of usage credits; retrying once with the next alias', {
       requested,
       next,
     });
-    const second = await super.executeTask({ ...task, model: next }, options);
+    const second = await super.executeTask({ ...task, model: next }, { ...options, timeoutMs });
     if (!second.ok) return second;
     return ok({ ...second.value, model: next, fallbackFrom: requested });
   }

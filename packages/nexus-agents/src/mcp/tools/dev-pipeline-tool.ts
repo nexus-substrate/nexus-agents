@@ -49,8 +49,7 @@ import {
   type ToolResult,
 } from './tool-result.js';
 // #3726 / epic #2631: async-mode dispatch via the shared `runAsJob` helper.
-import { runAsJob, defaultReplayEnvelope, defaultCollisionEnvelope } from '../jobs/run-as-job.js';
-import { resolveIdempotency, registerIdempotentJob } from '../jobs/job-idempotency.js';
+import { runAsJob } from '../jobs/run-as-job.js';
 
 /**
  * Discoverability hint (#3726) prepended to sync run_dev_pipeline error/timeout
@@ -533,60 +532,21 @@ async function runDevPipelineHandler(
 }
 
 /**
- * Async-mode dispatcher (#3726). jobId === sessionId ONLY when the caller
- * explicitly supplies one (enables task-state resume); otherwise a fresh
- * `dp-<uuid>` is minted. A reused sessionId surfaces via the EXISTING
- * idempotency envelope (replay/collision) — it NEVER silently returns another
- * run's data. The background runner writes the result to the SIDECAR
- * regardless of jobId (the Stage-2 task-state reader is flag-gated off by
- * default), so `get_job_result({ jobId })` always resolves.
- *
- * Why the manual idempotency pre-check (vs `runAsJob`'s built-in key path):
- * the shared helper's keyed path derives an opaque `job-<tool>-<hash>` jobId,
- * but #3726 needs the jobId to BE the sessionId so a resumed run polls the
- * same key. So we resolve idempotency here with the jobId PINNED to the
- * sessionId, then dispatch through `runAsJob` keyless (freshJobId === the
- * sessionId, used verbatim).
+ * An explicit sessionId is both the admission key and the job ID for checkpoint
+ * recovery (#3726). The shared dispatcher claims it once capacity is available.
  */
 function dispatchAsyncDevPipeline(
   input: DevPipelineInput,
   run: (signal: AbortSignal) => Promise<ToolResult>,
   logger: ILogger
 ): ToolResult {
-  // No sessionId → mint a fresh dp-<uuid>; no idempotency surface to track.
-  if (input.sessionId === undefined) {
-    return runAsJob<DevPipelineInput, ToolResult>({
-      toolName: 'run_dev_pipeline',
-      input,
-      freshJobId: () => `dp-${randomUUID()}`,
-      // #5393 / #6305: arity 3 — `runDevPipeline` checks the signal before every stage.
-      run: (_jobId, _input, signal) => run(signal),
-      logger,
-    });
-  }
-
-  // sessionId provided → jobId === sessionId, with collision-surfacing.
-  const sessionId = input.sessionId;
-  const resolution = resolveIdempotency('run_dev_pipeline', sessionId, input, () => sessionId);
-  if (resolution.kind === 'replay') {
-    return defaultReplayEnvelope(resolution.jobId);
-  }
-  if (resolution.kind === 'collision') {
-    return defaultCollisionEnvelope(resolution.existingJobId);
-  }
-  // Fresh dispatch: pin the index entry to jobId === sessionId so a rerun
-  // replays/collides against it, then dispatch keyless on that jobId.
-  registerIdempotentJob({
-    tool: 'run_dev_pipeline',
-    idempotencyKey: sessionId,
-    inputs: input,
-    jobId: sessionId,
-  });
   return runAsJob<DevPipelineInput, ToolResult>({
     toolName: 'run_dev_pipeline',
     input,
-    freshJobId: () => sessionId,
-    // #5393 / #6305: arity 3 — same body as the keyless dispatch above.
+    idempotencyKey: input.sessionId,
+    freshJobId: () => `dp-${randomUUID()}`,
+    freshJobIdOverride: input.sessionId,
+    // #5393 / #6305: arity 3 — the pipeline checks the signal before each stage.
     run: (_jobId, _input, signal) => run(signal),
     logger,
   });

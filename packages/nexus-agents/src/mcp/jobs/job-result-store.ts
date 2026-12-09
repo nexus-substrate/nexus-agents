@@ -730,8 +730,8 @@ interface PruneJobRecordsOptions {
  * - An idempotency key entry (`key-*.json`) older than the window whose job
  *   record is absent — deleted by this sweep or never written — is removed
  *   AFTER the records pass, so a key and its record leave together. A key
- *   inside the window is kept even without a record: it is registered right
- *   after the pending write, so a young dangling key may be mid-dispatch.
+ *   inside the window is kept even without a record. A dispatcher can have
+ *   published the claim and still be preparing its pending write.
  *
  * The guard is resolved ONCE per sweep, not once per record.
  *

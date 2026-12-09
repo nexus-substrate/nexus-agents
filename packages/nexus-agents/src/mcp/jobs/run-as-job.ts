@@ -1,9 +1,8 @@
 /**
  * Shared async-job dispatcher — `runAsJob` (#3729 / epic #2631).
  *
- * Three tools (orchestrate, run_workflow, consensus_vote) implemented the
- * async-mode dispatcher VERBATIM: resolve idempotency → tryAcquire (busy
- * envelope on cap) → writeJobPending → registerIdempotentJob → fire a
+ * Async callers share the same dispatcher: resolve idempotency → tryAcquire
+ * (busy envelope on cap) → claim the key → writeJobPending → fire a
  * detached background `run` that writes complete/failed + releases the slot
  * in a `finally` → return a synchronous `{ status: 'pending', jobId }`
  * envelope. This module extracts that sequence once so new long-running
@@ -19,6 +18,8 @@
  * @module mcp/jobs/run-as-job
  */
 
+import { abortSignalStorage } from '../mcp-notifier.js';
+import { requestDeadlineStorage } from '../middleware/request-deadline.js';
 import { randomUUID } from 'node:crypto';
 import { VERSION } from '../../version.js';
 import {
@@ -40,10 +41,15 @@ import {
 import { extractFailureDetail } from './job-failure-detail.js';
 export { extractFailureDetail } from './job-failure-detail.js';
 import { registerJobAbort, unregisterJobAbort } from './job-abort-registry.js';
+import { assertValidJobId } from './job-id.js';
 import { bridgePipelineEventsToHeartbeat } from './job-heartbeat-bridge.js';
-import { registerIdempotentJob, shortCircuitOrFreshJobId } from './job-idempotency.js';
+import {
+  claimIdempotentJob,
+  rollbackIdempotentJobClaim,
+  shortCircuitOrFreshJobId,
+} from './job-idempotency.js';
 import { release, suggestRetryAfterMs, tryAcquire } from './job-concurrency.js';
-import { MCP_TIMEOUTS, resolveClassGuardMs } from '../../config/timeouts.js';
+import { MCP_TIMEOUTS, getSafeInnerTimeoutMs, resolveClassGuardMs } from '../../config/timeouts.js';
 import { withAsyncTaskStateDispatch } from '../../context/structured-task-state.js';
 
 /**
@@ -301,7 +307,7 @@ export function defaultBusyEnvelope(retryAfterMs: number, toolName: string): Too
     JSON.stringify({
       status: 'busy',
       retryAfterMs,
-      note: `Async-mode concurrency cap reached for ${toolName}. Retry later or use dispatch: "sync".`,
+      note: `Async submission is busy for ${toolName}. Retry the same request later.`,
     })
   );
 }
@@ -350,8 +356,10 @@ export interface RunAsJobParams<I, R, E = ToolResult> {
   readonly input: I;
   /** Caller-supplied idempotency key (optional). */
   readonly idempotencyKey?: string | undefined;
-  /** Mints a fresh jobId when no idempotency short-circuit applies. */
+  /** Mints a job ID for a submission without an idempotency key. */
   readonly freshJobId: () => string;
+  /** Stable job ID for a fresh submission that must match a checkpoint session. */
+  readonly freshJobIdOverride?: string | undefined;
   /**
    * The detached background work. Receives the resolved `jobId` (so the
    * runner can thread it into a task-state log), the `input`, and an
@@ -369,7 +377,13 @@ export interface RunAsJobParams<I, R, E = ToolResult> {
    * valid (trailing params are ignored). Its resolved value is recorded as the
    * job's `complete` result; a rejection is recorded as `failed`.
    */
-  readonly run: (jobId: string, input: I, signal: AbortSignal, progress: () => void) => Promise<R>;
+  readonly run: (
+    jobId: string,
+    input: I,
+    signal: AbortSignal,
+    progress: () => void,
+    deadlineAtMs: number
+  ) => Promise<R>;
   /** Per-tool envelope builders. Defaults to the {@link ToolResult} set. */
   readonly toEnvelope?: JobEnvelopeBuilders<E>;
   /** Optional logger for the background failure path. */
@@ -454,14 +468,12 @@ export function detectFailureShapedResult(result: unknown): FailureShape | null 
 
 /**
  * Dispatch `run` as a detached background job and return a synchronous
- * envelope. Performs the EXACT sequence the three hand-rolled dispatchers
- * shared:
+ * envelope. Prunes old records before resolving the request:
  *
  * 1. Resolve idempotency BEFORE acquiring a slot — a replay/collision must
  *    not burn capacity a live caller could use.
  * 2. `tryAcquire(toolName)` — over-cap returns the `busy` envelope.
- * 3. `pruneJobRecordsIfDue` (#6224), then `writeJobPending` +
- *    `registerIdempotentJob` (when a key was supplied).
+ * 3. Atomically claim the supplied key, then write the pending record.
  * 4. Fire-and-forget `run(jobId, input)`: on resolve `writeJobComplete`,
  *    on reject `writeJobFailed`, `release` in a `finally`.
  * 5. Return the `pending` envelope (`{ status: 'pending', jobId, … }`).
@@ -476,15 +488,20 @@ export function detectFailureShapedResult(result: unknown): FailureShape | null 
 export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>): E {
   const env = params.toEnvelope ?? (DEFAULT_JOB_ENVELOPES as unknown as JobEnvelopeBuilders<E>);
 
-  // Step 1: idempotency resolves BEFORE the slot acquire.
-  const idempotency = shortCircuitOrFreshJobId<E>({
+  pruneJobRecordsIfDue(getTimeProvider().now());
+  const idempotencyArgs = {
     tool: params.toolName,
     idempotencyKey: params.idempotencyKey,
     inputs: params.input,
     freshJobId: params.freshJobId,
-    replayEnvelope: env.replay,
+    replayEnvelope: (jobId: string): E =>
+      readJobResult(jobId) === null
+        ? env.busy(suggestRetryAfterMs(params.toolName), params.toolName)
+        : env.replay(jobId),
     collisionEnvelope: env.collision,
-  });
+  };
+  // Step 1: replay and collision checks happen before acquiring a slot.
+  const idempotency = shortCircuitOrFreshJobId(idempotencyArgs);
   if (idempotency.kind === 'shortCircuit') return idempotency.value;
 
   // Step 2: per-tool concurrency cap. Over-cap returns busy synchronously.
@@ -492,23 +509,30 @@ export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>):
     return env.busy(suggestRetryAfterMs(params.toolName), params.toolName);
   }
 
-  const jobId = idempotency.jobId;
-  // Step 3: retention sweep, then pending record + idempotency index entry.
-  // #6224: the store had no reaper (#4976 gap 2), so every dispatch left a
-  // record forever. Bounded to one sweep per process per hour inside the
-  // store; a failed sweep is logged there and never blocks the dispatch.
-  pruneJobRecordsIfDue(getTimeProvider().now());
-  // #4972: record whether this tool can even receive a cancel. `run.length`
-  // is the callback's declared arity, so >= 3 means it takes the `signal`
-  // parameter. Structural, not behavioural — see `signalAccepted`'s doc.
-  writeJobPending(jobId, params.toolName, params.run.length >= 3, params.producerVersion);
-  if (params.idempotencyKey !== undefined && params.idempotencyKey !== '') {
-    registerIdempotentJob({
-      tool: params.toolName,
-      idempotencyKey: params.idempotencyKey,
-      inputs: params.input,
-      jobId,
-    });
+  const jobId = params.freshJobIdOverride ?? idempotency.jobId;
+  // Step 3: claim the key before writing a pending record or starting work.
+  try {
+    assertValidJobId(jobId);
+    const key = params.idempotencyKey;
+    if (key !== undefined && key !== '') {
+      if (
+        !claimIdempotentJob({
+          tool: params.toolName,
+          idempotencyKey: key,
+          inputs: params.input,
+          jobId,
+        })
+      ) {
+        const winner = shortCircuitOrFreshJobId(idempotencyArgs);
+        const response = winner.kind === 'shortCircuit' ? winner.value : env.collision(jobId);
+        release(params.toolName);
+        return response;
+      }
+    }
+    writePendingJob(jobId, params);
+  } catch (error) {
+    release(params.toolName);
+    throw error;
   }
 
   // Step 4: detached background run with terminal recording + slot release.
@@ -516,6 +540,16 @@ export function runAsJob<I, R, E = ToolResult>(params: RunAsJobParams<I, R, E>):
 
   // Step 5: synchronous pending envelope.
   return env.pending(jobId);
+}
+
+function writePendingJob<I, R, E>(jobId: string, params: RunAsJobParams<I, R, E>): void {
+  try {
+    writeJobPending(jobId, params.toolName, params.run.length >= 3, params.producerVersion);
+  } catch (error) {
+    const key = params.idempotencyKey;
+    if (key !== undefined && key !== '') rollbackIdempotentJobClaim(params.toolName, key, jobId);
+    throw error;
+  }
 }
 
 /**
@@ -568,7 +602,9 @@ export async function runJobInBackground<I, R, E>(
   jobId: string,
   params: RunAsJobParams<I, R, E>
 ): Promise<void> {
+  const startedAtMs = Date.now();
   const guardMs = resolveClassGuardMs(ASYNC_JOB_BODY_GUARD_CLASS);
+  const deadlineAtMs = startedAtMs + getSafeInnerTimeoutMs(guardMs, guardMs);
   // Once per job, at info: the guard is operator-tunable (#5995), so the value
   // a job actually ran under is the record, not the config that produced it.
   params.logger?.info(`Async ${params.toolName} job started under runaway guard`, {
@@ -592,7 +628,12 @@ export async function runJobInBackground<I, R, E>(
     // never fire afterward.
     const body = withAsyncTaskStateDispatch(
       jobId,
-      () => params.run(jobId, params.input, controller.signal, guard.progress),
+      () =>
+        requestDeadlineStorage.exit(() =>
+          abortSignalStorage.run(controller.signal, () =>
+            params.run(jobId, params.input, controller.signal, guard.progress, deadlineAtMs)
+          )
+        ),
       dispatchId
     );
     const result = await Promise.race([body, guard.expired]);

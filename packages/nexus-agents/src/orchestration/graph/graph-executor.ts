@@ -14,6 +14,7 @@
 
 import type { Result } from '../../core/index.js';
 import { getErrorMessage, ok, err, createLogger, getTimeProvider } from '../../core/index.js';
+import { isTimeoutAbortReason, raceAbort } from '../../adapters/abort-utils.js';
 
 import type {
   CompiledGraph,
@@ -43,6 +44,7 @@ import {
 import type { PreconditionOutcome } from './graph-hooks.js';
 import { runPreconditions, runVerification } from './graph-hooks.js';
 import {
+  graphExecutionStopped,
   graphTimeoutError,
   isGraphTimeoutAbort,
   scheduleDeadlineTimer,
@@ -136,6 +138,7 @@ async function populateUnifiedContextOnState(
 
   const { getContextForTask, inferTaskCategory } =
     await import('../../context/context-retriever.js');
+  if (graphExecutionStopped(options)) return;
   // Capture the inferred category up front so the failure path can report it.
   const category = inferTaskCategory(taskCandidate);
   const executionId = options?.executionId;
@@ -143,6 +146,7 @@ async function populateUnifiedContextOnState(
 
   try {
     const ctx = await getContextForTask({ task: taskCandidate, category, logger, ...execFields });
+    if (graphExecutionStopped(options)) return;
     state[GRAPH_UNIFIED_CONTEXT_KEY] = ctx;
     logger.debug('Graph start: unified memory context stashed', {
       category,
@@ -153,6 +157,7 @@ async function populateUnifiedContextOnState(
       outcomesTotal: ctx.outcomes?.totalTasks ?? 0,
     });
   } catch (error: unknown) {
+    if (graphExecutionStopped(options)) return;
     // Best-effort contract preserved: the graph still runs with empty context.
     // But the failure is now observable (#3180) — a warn log plus an
     // aggregatable `context_unavailable` event through the EventBus/onEvent
@@ -218,9 +223,20 @@ async function executeGraphInScope(
   options: GraphExecuteOptions | undefined,
   startTime: number
 ): Promise<Result<GraphExecutionResult, Error>> {
+  const { timeout, signal } = resolveLoopLimits(options);
+  const beforeSetup = checkInterrupt(startTime, timeout, signal);
+  if (beforeSetup !== undefined) return err(beforeSetup);
   const initialState = initializeState(graph, initialInputs);
   // Best-effort context enrichment remains inside the shared execution budget.
-  await populateUnifiedContextOnState(initialState, options);
+  try {
+    await raceAbort(populateUnifiedContextOnState(initialState, options), signal);
+  } catch (error: unknown) {
+    const interrupted = checkInterrupt(startTime, timeout, signal);
+    if (interrupted !== undefined) return err(interrupted);
+    throw error;
+  }
+  const afterSetup = checkInterrupt(startTime, timeout, signal);
+  if (afterSetup !== undefined) return err(afterSetup);
   const ctx: ExecutionContext = {
     state: initialState,
     allResults: [],
@@ -233,14 +249,8 @@ async function executeGraphInScope(
   tryResumeFromCheckpoint(ctx, options);
   const loopResult = await runSuperStepLoop(graph, ctx, startTime, options);
   if (loopResult !== undefined) return loopResult;
-  const finalInterrupt = checkInterrupt(
-    startTime,
-    options?.timeout ?? DEFAULT_TIMEOUT_MS,
-    options?.signal
-  );
-  if (finalInterrupt !== undefined) {
-    return finalInterrupt as Result<GraphExecutionResult, Error>;
-  }
+  const finalInterrupt = checkInterrupt(startTime, timeout, signal);
+  if (finalInterrupt !== undefined) return err(finalInterrupt);
   return completeGraphExecution(ctx, options, startTime);
 }
 
@@ -257,6 +267,8 @@ function completeGraphExecution(
   // Determine the halt state before emitting; `halted` lives on the returned
   // result and would otherwise be invisible to event-only consumers.
   const wasHalted = ctx.pendingInterrupt !== undefined;
+  // The terminal event is observable synchronously. Commit the halt first.
+  const halted = wasHalted ? saveInterruptCheckpoint(ctx, options) : undefined;
   emitExecutionComplete(
     ctx.stepsExecuted,
     ctx.allResults.length,
@@ -264,21 +276,12 @@ function completeGraphExecution(
     options,
     wasHalted
   );
-  if (ctx.pendingInterrupt !== undefined) {
-    const halted = saveInterruptCheckpoint(ctx, options);
-    return ok({
-      finalState: ctx.state,
-      nodeResults: ctx.allResults,
-      totalDurationMs,
-      stepsExecuted: ctx.stepsExecuted,
-      ...(halted !== undefined ? { halted } : {}),
-    });
-  }
   return ok({
     finalState: ctx.state,
     nodeResults: ctx.allResults,
     totalDurationMs,
     stepsExecuted: ctx.stepsExecuted,
+    ...(halted !== undefined ? { halted } : {}),
   });
 }
 
@@ -456,16 +459,15 @@ function checkInterrupt(
   startTime: number,
   timeout: number,
   signal?: AbortSignal
-): Result<void, Error> | undefined {
-  if (isTimedOut(startTime, timeout)) {
-    return err(new Error(`Graph execution timed out after ${String(timeout)}ms`));
-  }
-  if (signal?.aborted === true) {
-    if (isGraphTimeoutAbort(signal)) {
-      return err(new Error(`Graph execution timed out after ${String(timeout)}ms`));
-    }
-    return err(new Error('Graph execution aborted'));
-  }
+): Error | undefined {
+  if (
+    signal?.aborted === true &&
+    !isGraphTimeoutAbort(signal) &&
+    !isTimeoutAbortReason(signal.reason)
+  )
+    return new Error('Graph execution aborted', { cause: signal.reason });
+  if (signal?.aborted === true || isTimedOut(startTime, timeout))
+    return graphTimeoutError(`Graph execution timed out after ${String(timeout)}ms`);
   return undefined;
 }
 
@@ -480,13 +482,13 @@ async function runSuperStepLoop(
 
   while (ctx.runnableIds.length > 0 && ctx.stepsExecuted < maxSteps) {
     const aborted = checkInterrupt(startTime, timeout, signal);
-    if (aborted !== undefined) return aborted as Result<GraphExecutionResult, Error>;
+    if (aborted !== undefined) return err(aborted);
     if (ctx.runnableIds.length > maxSteps - ctx.stepsExecuted) break;
 
     await executeSuperStep(graph, ctx, options);
     const completedPastBudget = checkInterrupt(startTime, timeout, signal);
     if (completedPastBudget !== undefined) {
-      return completedPastBudget as Result<GraphExecutionResult, Error>;
+      return err(completedPastBudget);
     }
     if (ctx.pendingInterrupt !== undefined) return undefined;
   }
@@ -527,6 +529,7 @@ async function executeSuperStep(
   emitNodeStarted(ctx, options);
   const nodeCtx: NodeContext = { resumeValues: ctx.resumeValues };
   const results = await executeNodes(graph, ctx.runnableIds, ctx.state, nodeCtx, options);
+  if (graphExecutionStopped(options)) return;
   ctx.allResults.push(...results);
   ctx.stepsExecuted += results.length;
   ctx.state = mergeNodeResults(graph, ctx.state, results);
@@ -540,30 +543,28 @@ async function executeSuperStep(
   const interrupted = results.filter(
     (r) => r.status === 'interrupted' && r.interrupt !== undefined
   );
-  if (interrupted.length > 0) {
-    const primary = interrupted[0];
-    if (primary?.interrupt !== undefined) {
-      const additional = interrupted.slice(1);
-      ctx.pendingInterrupt = {
-        nodeId: primary.nodeId,
-        interrupt: primary.interrupt,
-        additional: additional.map((r) => ({
-          nodeId: r.nodeId,
-          interrupt: r.interrupt as Interrupt,
-        })),
-      };
-      if (additional.length > 0) {
-        logger.warn('Multiple interrupts in one super-step — only primary is honored', {
-          primaryNodeId: primary.nodeId,
-          primaryInterruptId: primary.interrupt.id,
-          additionalCount: additional.length,
-          additionalNodeIds: additional.map((r) => r.nodeId),
-        });
-      }
-      ctx.runnableIds = [];
-      fireSuperStepCallbacks(results, ctx, options);
-      return;
+  const primary = interrupted[0];
+  if (primary?.interrupt !== undefined) {
+    const additional = interrupted.slice(1);
+    ctx.pendingInterrupt = {
+      nodeId: primary.nodeId,
+      interrupt: primary.interrupt,
+      additional: additional.map((r) => ({
+        nodeId: r.nodeId,
+        interrupt: r.interrupt as Interrupt,
+      })),
+    };
+    if (additional.length > 0) {
+      logger.warn('Multiple interrupts in one super-step — only primary is honored', {
+        primaryNodeId: primary.nodeId,
+        primaryInterruptId: primary.interrupt.id,
+        additionalCount: additional.length,
+        additionalNodeIds: additional.map((r) => r.nodeId),
+      });
     }
+    ctx.runnableIds = [];
+    fireSuperStepCallbacks(results, ctx, options);
+    return;
   }
 
   // Honor Command.goto: if a node returned a Command with a goto target,
@@ -616,6 +617,7 @@ function fireSuperStepCallbacks(
   options?: GraphExecuteOptions
 ): void {
   for (const result of results) {
+    if (graphExecutionStopped(options)) return;
     try {
       options?.onNodeComplete?.(result);
     } catch (error: unknown) {
@@ -627,10 +629,13 @@ function fireSuperStepCallbacks(
     }
   }
 
+  if (graphExecutionStopped(options)) return;
   emitNodeResults(ctx, results, options);
+  if (graphExecutionStopped(options)) return;
   emitStateUpdated(ctx, results, options);
+  if (graphExecutionStopped(options)) return;
   emitStepCompleted(ctx, results.length, options);
-  saveCheckpointIfConfigured(ctx, options);
+  if (!graphExecutionStopped(options)) saveCheckpointIfConfigured(ctx, options);
 }
 
 /** Attempts to resume execution from a checkpoint (Issue #837). */
@@ -901,12 +906,20 @@ async function runNodeHandler(
       })
     : undefined;
   try {
+    throwIfAborted(signal);
     const context = {
       ...nodeCtx,
       signal,
       ...(options?.deadlineAt === undefined ? {} : { deadlineAt: options.deadlineAt }),
     };
-    return await withTimeout(node.handler(state, context), timeout);
+    const run = Promise.resolve().then(() => {
+      throwIfAborted(signal);
+      return node.handler(state, context);
+    });
+    return await raceAbort(run, signal);
+  } catch (error: unknown) {
+    throwIfAborted(signal);
+    throw error;
   } finally {
     cancelTimer?.();
   }
@@ -1093,23 +1106,4 @@ function isTimedOut(startTime: number, timeout: number): boolean {
 
 function dedupe(ids: string[]): string[] {
   return [...new Set(ids)];
-}
-
-async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  if (!Number.isFinite(ms)) return promise;
-  return new Promise<T>((resolve, reject) => {
-    const cancelTimer = scheduleDeadlineTimer(ms, () => {
-      reject(new Error(`Node timed out after ${String(ms)}ms`));
-    });
-
-    promise
-      .then((result) => {
-        cancelTimer();
-        resolve(result);
-      })
-      .catch((error: unknown) => {
-        cancelTimer();
-        reject(error instanceof Error ? error : new Error(String(error)));
-      });
-  });
 }
