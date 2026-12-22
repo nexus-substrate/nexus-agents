@@ -117,6 +117,7 @@ or source comments. Custom validation may impose additional restrictions.
 | `NEXUS_V2_POLICY_MODE` | `off` \| `warn` \| `block` | Not declared in schema | Policy enforcement mode ('off' \| 'warn' \| 'block') for V2 orchestrate execute check (#925). |
 | `NEXUS_VERSION_CHECK` | string; custom validation (Must be one of: true, false, 1, 0) | Not declared in schema | Not described in schema |
 | `NEXUS_VOTE_RECORDS_PATH` | string | Not declared in schema | Not described in schema |
+| `NEXUS_VOTE_REPLY_TOKENS` | `4000` \| `6000` \| `8000` | Not declared in schema | Not described in schema |
 | `NEXUS_VOTE_SIGNING_KEY` | string | Not declared in schema | #3927 item 4: the SSH key `scripts/append-ratification-record.ts` signs a committed vote record's hash with (`--signing-key` overrides it). A path; unset ⇒ the agent key at `<dataDir>/auth/vote-record-signing.key` when it exists (#6257), else the record is appended unsigned and the script says so. |
 | `NEXUS_VOTE_TIMEOUT_MS` | string; pattern /^\\d+$/ | Not declared in schema | Not described in schema |
 | `NEXUS_WORKER_MAX_CALLS` | string; pattern /^\\d+$/ | Not declared in schema | Not described in schema |

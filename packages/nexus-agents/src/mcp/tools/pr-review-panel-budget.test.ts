@@ -9,6 +9,7 @@
  * @module mcp/tools/pr-review-panel-budget.test
  */
 
+import { VOTE_REPLY_CEILING } from '../../config/vote-reply-budget.js';
 import { describe, it, expect, vi } from 'vitest';
 import { createLogger, type IModelAdapter } from '../../core/index.js';
 import { getTokenEstimator, type TokenEstimatorProvider } from '../../core/token-estimator.js';
@@ -72,10 +73,11 @@ describe('resolvePanelReadBudget (#6003)', () => {
     // (200,000 − 16,000 overhead tokens) × 3.5 bytes/token = 644,000 bytes.
     // The SMALLER window wins: a budget from the 1M model would overflow the
     // 200k seat, and one overflowed seat is one seat that did not review.
-    expect(budget.panelReadBudgetBytes).toBe(644_000);
+    const expected = (200_000 - (12_000 + VOTE_REPLY_CEILING)) * 3.5;
+    expect(budget.panelReadBudgetBytes).toBe(expected);
     expect(budget.bindingCapBytes).toBe(MAX_REVIEWED_DIFF_BYTES);
     expect(budget.detail).toBe(
-      'min window 200,000 tok (small-model) − 16,000 × 3.5 B/tok = 644,000 B'
+      `min window 200,000 tok (small-model) − ${PANEL_PROMPT_OVERHEAD_TOKENS.toLocaleString('en-US')} × 3.5 B/tok = ${expected.toLocaleString('en-US')} B`
     );
   });
 
@@ -126,6 +128,24 @@ describe('resolvePanelReadBudget (#6003)', () => {
     expect(budget.detail).toContain('zero resolvable panel models');
   });
 
+  it('reserves the larger seat reply even when the smallest window cannot expand', () => {
+    const budget = resolvePanelReadBudget(
+      seatsOf('tiny', 'larger'),
+      MAX_REVIEWED_DIFF_BYTES,
+      registryOf({ tiny: 17_000, larger: PANEL_PROMPT_OVERHEAD_TOKENS + 10 })
+    );
+    expect(budget.panelReadBudgetBytes).toBe(35);
+  });
+
+  it('never widens a tight panel budget when replies grow', () => {
+    const budget = resolvePanelReadBudget(
+      seatsOf('tiny'),
+      MAX_REVIEWED_DIFF_BYTES,
+      registryOf({ tiny: 17_000 })
+    );
+    expect(budget.panelReadBudgetBytes).toBe(3500);
+  });
+
   it('falls back when the smallest window leaves no room past the prompt overhead', () => {
     // A window at or under the overhead would derive a budget of ≤0 bytes —
     // a panel that reads nothing. The pre-#6003 behaviour (binding cap) is the
@@ -134,7 +154,7 @@ describe('resolvePanelReadBudget (#6003)', () => {
     const budget = resolvePanelReadBudget(
       seatsOf('tiny'),
       MAX_REVIEWED_DIFF_BYTES,
-      registryOf({ tiny: PANEL_PROMPT_OVERHEAD_TOKENS })
+      registryOf({ tiny: 16_000 })
     );
     expect(budget.source).toBe('binding-cap-fallback');
     expect(budget.panelReadBudgetBytes).toBe(MAX_REVIEWED_DIFF_BYTES);
@@ -166,7 +186,7 @@ describe('resolvePanelReadBudget (#6003)', () => {
       cap(shape.prDescription.unwrap().maxLength) +
       cap(shape.repoContext.unwrap().maxLength);
     const callerTokens = Math.ceil(callerChars / minCharsPerToken());
-    const voterReplyTokens = 4_000; // `maxTokens` in cli/voter-execution.ts
+    const voterReplyTokens = VOTE_REPLY_CEILING;
     expect(PANEL_PROMPT_OVERHEAD_TOKENS).toBeGreaterThan(callerTokens + voterReplyTokens);
   });
 });

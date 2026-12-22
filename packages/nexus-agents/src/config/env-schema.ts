@@ -80,6 +80,7 @@ const NexusEnvSchema = z.object({
   // config-manager echoed the four back as `Source: (env)` for values nothing
   // consumed. The real knobs are NEXUS_TIMEOUT_CLASS_*_MS and the *_TIMEOUT_MS
   // names below.
+  NEXUS_VOTE_REPLY_TOKENS: z.enum(['4000', '6000', '8000']).optional(),
   NEXUS_VOTE_TIMEOUT_MS: positiveIntStr.optional(),
   NEXUS_MCP_TIMEOUT_MS: positiveIntStr.optional(),
   NEXUS_WORKFLOW_TIMEOUT_MS: positiveIntStr.optional(),

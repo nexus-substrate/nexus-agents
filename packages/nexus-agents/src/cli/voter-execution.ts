@@ -14,6 +14,7 @@ import type {
   VoteCompletionArgs,
   VotePromptContext,
 } from './vote-types.js';
+import { voteReplyTokens } from '../config/vote-reply-budget.js';
 import type { IModelAdapter, CompletionRequest, ILogger } from '../core/index.js';
 import { getRandomProvider } from '../core/index.js';
 import { withTimeout } from '../utils/async-utils.js';
@@ -249,6 +250,7 @@ export { withTimeout, delay } from '../utils/async-utils.js';
  * omitting `responseFormat` is safe — it just loses the schema-enforced shape.
  */
 function buildVoteRequest({
+  adapter,
   role,
   proposal,
   timeoutMs,
@@ -268,12 +270,7 @@ function buildVoteRequest({
       // file tools knows where the artifact is and that reading it is expected.
       { role: 'user', content: buildVotePrompt(proposal, options, workspace, workspaceSha) },
     ],
-    // 4000 (#4131): headroom so a findings-bearing verdict (JSON envelope +
-    // reasoning + structured findings) isn't cut mid-JSON by the token cap and
-    // silently dropped. Was 2000 (#2245, up from 500); large contrarian findings
-    // still overflowed it. Non-findings votes stop at natural completion, so the
-    // higher cap adds no cost for them.
-    maxTokens: 4000,
+    maxTokens: voteReplyTokens(adapter.modelId),
     temperature: 0.3, // Low temperature for consistent evaluations
     // Thread the vote budget so the CLI timeout doesn't fire first (#3304); pass
     // signal too for CLI-vs-API cancellation parity (#3036/#3304). #6729: the
