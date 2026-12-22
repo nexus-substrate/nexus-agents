@@ -54,12 +54,12 @@ it('does not invent candidates after failure and retries after the negative TTL'
   vi.useFakeTimers();
   const { listCodexModels } = await import('./codex-discovery.js');
   respond('', new Error('timeout'));
-  expect(await listCodexModels()).toEqual([]);
-  expect(await listCodexModels()).toEqual([]);
+  await expect(listCodexModels()).rejects.toThrow();
+  await expect(listCodexModels()).rejects.toThrow();
   expect(execFile).toHaveBeenCalledTimes(1);
   vi.advanceTimersByTime(31000);
   respond('bad json');
-  expect(await listCodexModels()).toEqual([]);
+  await expect(listCodexModels()).rejects.toThrow();
   vi.advanceTimersByTime(31000);
   respond('{"models":[{"slug":"future","visibility":"list"}]}');
   expect(await listCodexModels()).toEqual([{ id: 'future', provider: 'openai' }]);

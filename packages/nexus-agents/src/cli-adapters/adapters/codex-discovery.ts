@@ -58,7 +58,8 @@ export function listCodexModels(): Promise<Inventory> {
       createLogger({ component: 'codex-discovery' }).warn('Codex inventory unavailable', {
         kind: error instanceof Error ? error.name : 'unknown',
       });
-      return [];
+      if (cache?.inventory === inventory) cache.until = Date.now() + 30_000;
+      throw new Error('Codex inventory unavailable');
     })
     .then((models) => {
       if (cache?.inventory === inventory)

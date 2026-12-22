@@ -164,7 +164,8 @@ async function preferDiscoveredModels(
   );
   if (!roles.length) return seats;
   const { listCodexModels } = await import('../cli-adapters/adapters/codex-discovery.js');
-  const models = await listCodexModels();
+  // Discovery logs failures. Keep default seats while the shared cache retains its last catalog.
+  const models = await listCodexModels().catch(() => []);
   if (!models.length) return seats;
   const choices = models
     .slice(0, roles.length)
