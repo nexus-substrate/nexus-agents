@@ -9212,6 +9212,7 @@ InterfaceDeclaration StaggeredVoteInput
   readonly logger: ILogger
   readonly onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined
   readonly proposal: string
+  readonly retryPeers?: ReadonlyMap<VoterRole, import("./voter-retry-peer.js").RetryPeer> | undefined
   readonly roleAdapters: Map<VoterRole, IModelAdapter>
   readonly roles: readonly VoterRole[]
   readonly signal?: AbortSignal | undefined
