@@ -30,6 +30,7 @@ import type { ExecutionAccessMode } from '../core/types/model.js';
 import { declaredAccessModeSupport, unenforcedAccessModeRefusal } from './access-mode.js';
 import type { StreamChunk } from '../core/types/model.js';
 import { toModelTokenUsage } from './token-usage-bridge.js';
+import { nativePreference } from './native-model-preference.js';
 import { validatedModelIdentity } from './model-identity.js';
 import {
   isCallerInputCliError,
@@ -141,7 +142,8 @@ export class CliToModelAdapter implements IModelAdapter {
     if (request.maxTokens !== undefined) {
       (task as { maxTokens: number }).maxTokens = request.maxTokens;
     }
-    const model = this.forwardableModel(request.model);
+    const model =
+      nativePreference(request, this.cliAdapter.name) ?? this.forwardableModel(request.model);
     if (model !== undefined) {
       (task as { model: string }).model = model;
     }
@@ -174,7 +176,7 @@ export class CliToModelAdapter implements IModelAdapter {
   /**
    * Converts CliResponse to CompletionResponse.
    */
-  private toCompletionResponse(response: CliResponse, forwarded?: string): CompletionResponse {
+  private toCompletionResponse(response: CliResponse, selected?: string): CompletionResponse {
     const u = response.usage;
     const reportedModel = validatedModelIdentity(response.reportedModel);
     return {
@@ -190,7 +192,7 @@ export class CliToModelAdapter implements IModelAdapter {
       // Provider-reported identity wins. Otherwise attribute the configured
       // selection (including documented native alias migration), not proof of
       // a provider-served model. The CLI response itself remains unmeasured.
-      model: response.model ?? this.forwardedModelAttribution(forwarded) ?? this.modelId,
+      model: response.model ?? selected ?? this.modelId,
       ...(reportedModel !== undefined ? { reportedModel } : {}),
       // #6094: carry the transport's captured stderr up to the model boundary
       // so the voter path can read the structured "could not read" signal.
@@ -227,7 +229,12 @@ export class CliToModelAdapter implements IModelAdapter {
    * claimed. The native Gemini adapter explicitly migrates accepted Flash
    * aliases, so attribution follows that selection instead of the old alias.
    */
-  private forwardedModelAttribution(forwarded: string | undefined): string | undefined {
+  private forwardedModelAttribution(
+    request: CompletionRequest,
+    forwarded: string | undefined
+  ): string | undefined {
+    const preferred = nativePreference(request, this.cliAdapter.name);
+    if (preferred !== undefined) return preferred;
     // Endpoint model IDs are discovered, never looked up as CLI models.
     if (forwarded === undefined || !isCliName(this.cliAdapter.name)) return undefined;
     if (this.cliAdapter instanceof GeminiCliAdapter) {
@@ -296,7 +303,8 @@ export class CliToModelAdapter implements IModelAdapter {
       return err(this.toModelError(result.error));
     }
 
-    return ok(this.toCompletionResponse(result.value, task.model));
+    const selected = this.forwardedModelAttribution(request, task.model);
+    return ok(this.toCompletionResponse(result.value, selected));
   }
 
   /**

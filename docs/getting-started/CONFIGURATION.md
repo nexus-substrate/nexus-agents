@@ -1482,3 +1482,17 @@ export NEXUS_DATA_DIR=/scratch/nexus
 - [CLI Usage](../ENTRYPOINTS.md) - Use configuration in CLI commands
 - [Workflow Templates](../guides/WORKFLOW_TEMPLATES.md) - Create custom workflows
 - [Architecture Overview](../architecture/README.md) - Understand system design
+
+### Native Codex panel inventory
+
+Set both `NEXUS_DYNAMIC_MODELS=true` and `NEXUS_ROUTE_MODEL_SELECTION=true` to distribute
+Codex panel roles across visible native models. The CLI inventory refreshes after five
+minutes. A failed probe leaves normal CLI routing in place and can retry after 30 seconds.
+The probe uses `codex debug models` without a completion.
+
+Panels first distribute work across eligible read-only providers. Within Codex,
+each listed model gets a turn before reuse. A single eligible model can cover
+all roles. Different roles do not establish independent providers. An inventory
+entry cannot prove quota, pricing or which model actually served a request.
+Explicitly assigned adapters, gateway panels and pinned roles keep their existing
+routing. Disable route model selection to keep discovery without automatic rotation.
