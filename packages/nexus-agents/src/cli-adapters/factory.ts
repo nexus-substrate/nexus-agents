@@ -152,6 +152,8 @@ function createCodexAdapter(
  * Endpoints already reachable through family slots (even an undecided slot)
  * are omitted, avoiding duplicate endpoint history and breaker identities.
  * Construction never discovers endpoints or validates keys by calling out.
+ * Opting into native Gemini discovery can run one synchronous `agy models`
+ * probe during construction, bounded to five seconds.
  *
  * @param logger - Optional shared logger
  * @param codexTransport - Transport for Codex; unset selects by probe
