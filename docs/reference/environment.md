@@ -21,6 +21,7 @@ or source comments. Custom validation may impose additional restrictions.
 
 | Name | Type / accepted values | Default | Description |
 | ---- | ---------------------- | ------- | ----------- |
+| `NEXUS_AGY_DEFAULT_MODEL` | string | Not declared in schema | Set auto for discovery via agy models or specify an advertised Gemini pin. Explicit pins win. |
 | `NEXUS_ALLOW_MOCK_ORCHESTRATION` | `true` \| `false` | Not declared in schema | Not described in schema |
 | `NEXUS_ALLOW_SIMULATE` | `0` \| `1` | Not declared in schema | Explicit opt-in for simulateVotes outside test runners (#4170) — read by checkSimulationAllowed (mcp/tools/simulation-guard.ts). Unset = fail closed. |
 | `NEXUS_AORCHESTRA` | `true` \| `false` | Not declared in schema | Not described in schema |

@@ -186,8 +186,9 @@ async function probeCodex(): Promise<AuthProbeResult> {
  * There is no usable auth signal to read, and that is a measured conclusion
  * rather than an assumption:
  *
- *   - `agy models` HANGS when stdout is not a TTY — 90s and no output, confirmed
- *     from both a shell pipe and `execFile` (#4393). Unusable programmatically.
+ *   - Older versions hung for 90s with piped stdout (#4393). Version 1.6.2
+ *     returns an inventory through a pipe, but listing models cannot establish
+ *     that a completion will succeed. Keep discovery separate from auth.
  *   - There is no `auth`, `login` or `whoami` subcommand.
  *   - agy does not use `~/.gemini/oauth_creds.json`. Verified experimentally:
  *     it served a completion while that file sat untouched with an expiry 5.5

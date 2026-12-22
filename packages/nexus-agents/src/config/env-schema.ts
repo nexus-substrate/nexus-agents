@@ -190,6 +190,12 @@ const NexusEnvSchema = z.object({
   NEXUS_POLICY_GATE_MODE: z.enum(['off', 'warn', 'block']).optional(),
   // Path to a model-registry overlay manifest (buildDefaultRegistry / #3185 hot-reload).
   NEXUS_MODELS_OVERLAY_PATH: z.string().optional(),
+  NEXUS_AGY_DEFAULT_MODEL: z
+    .string()
+    .optional()
+    .describe(
+      'Set auto for discovery via agy models or specify an advertised Gemini pin. Explicit pins win.'
+    ),
   // Render the unified cross-ranked memory prefix instead of per-backend sections (#3236); default on, set 0 to opt out.
   NEXUS_CONTEXT_RANKED: boolLooseStr.optional(),
   // Attach a ranked, budgeted repo-map (module import graph, PageRank-centrality)

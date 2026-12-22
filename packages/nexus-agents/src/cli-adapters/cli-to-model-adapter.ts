@@ -41,7 +41,7 @@ import { nativeExecutionOptions, nativePolicyRefusalError } from './native-execu
 import { SubprocessCliAdapter } from './subprocess-adapter.js';
 import { findCanonicalModel } from '../config/model-config-helpers.js';
 import { GeminiCliAdapter } from './adapters/gemini-adapter.js';
-import { toAgyModelSlug, fromAgyModelSlug } from '../config/agy-model-map.js';
+import { fromAgyModelSlug } from '../config/agy-model-map.js';
 import { CLI_NAMES } from '../config/model-capabilities-types.js';
 
 const logger = createLogger({ component: 'cli-to-model-adapter' });
@@ -231,7 +231,7 @@ export class CliToModelAdapter implements IModelAdapter {
     // Endpoint model IDs are discovered, never looked up as CLI models.
     if (forwarded === undefined || !isCliName(this.cliAdapter.name)) return undefined;
     if (this.cliAdapter instanceof GeminiCliAdapter) {
-      return fromAgyModelSlug(toAgyModelSlug(forwarded)) ?? undefined;
+      return fromAgyModelSlug(this.cliAdapter.resolveNativeModel(forwarded)) ?? forwarded;
     }
     return findCanonicalModel(this.cliAdapter.name, forwarded)?.id;
   }

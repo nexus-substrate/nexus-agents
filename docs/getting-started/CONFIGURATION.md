@@ -239,6 +239,31 @@ two lists so they cannot drift apart again.
 | `NEXUS_OPENCODE_CONFIG`             | Path to an `opencode.json` whose `providers.openai-compat.options.{baseURL,apiKey}` configures the OpenAI-compat adapter (fallback when the `_URL`/`_KEY` pair is unset)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `SEMANTIC_SCHOLAR_API_KEY`          | Optional. Lifts research_discover's semantic_scholar source past the unauthenticated 429 ceiling (#2234). Apply at https://www.semanticscholar.org/product/api#api-key-form                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
+### Native Gemini model discovery
+
+Leave `NEXUS_AGY_DEFAULT_MODEL` unset to keep the built-in model catalog.
+Set it to `auto` to run `agy models` once per process and prefer the first
+advertised Gemini model ending in `-high`. If none is available, automatic
+selection uses the first supported entry other than `-xhigh`. To pin a model,
+set the variable to its advertised Gemini ID. Explicit requests take precedence.
+
+Discovery applies to the native Gemini CLI. A failed or empty inventory
+prevents native selection. Restart the process to refresh the cached inventory.
+The synchronous probe times out after five seconds. Earlier releases hung
+with piped output (#4393). With agy 1.6.2 the adapter returned 15 Gemini IDs
+with stdin closed and stdout piped. Listing models does not verify sign-in.
+
+To repeat the probe from `packages/nexus-agents` with agy installed, run
+
+```sh
+pnpm exec tsx -e '
+  import { discoverAgyModels } from "./src/cli-adapters/adapters/agy-discovery.ts"
+  const ids = discoverAgyModels()
+  console.log(ids.length)
+  if (!ids.length) process.exitCode = 1
+' </dev/null
+```
+
 ### Spawned CLI config locations
 
 The subprocess environment allowlist forwards `CODEX_HOME` (Codex),

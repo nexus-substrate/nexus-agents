@@ -35,6 +35,7 @@ import {
   type BwrapIsolation,
   BWRAP_READ_ONLY_ARGS,
 } from '../codex-sandbox-preflight.js';
+import { discoverAgyModels } from './agy-discovery.js';
 import { AgyResponseParser } from '../parsers/agy-parser.js';
 import { toAgyModelSlug, fromAgyModelSlug, AGY_MODEL_SLUGS } from '../../config/agy-model-map.js';
 import type { CliModelInfo } from '../types-capability.js';
@@ -111,6 +112,20 @@ const DEFAULT_CONFIG: Required<
  */
 export { GEMINI_CLI_COMMAND };
 
+function selectNativeModel(
+  pin: string | undefined,
+  configured: string | undefined,
+  ids: readonly string[] | undefined
+): string {
+  if (pin !== undefined) return pin;
+  if (configured !== 'auto') return configured ?? DEFAULT_GEMINI_CLI_MODEL;
+  return (
+    ids?.find((id) => id.endsWith('-high')) ??
+    ids?.find((id) => !id.endsWith('-xhigh')) ??
+    'unavailable'
+  );
+}
+
 function resolveWorkDir(task: CliTask): string {
   const rawWorkDir = task.options?.['workDir'];
   return typeof rawWorkDir === 'string' && rawWorkDir !== '' ? rawWorkDir : process.cwd();
@@ -169,6 +184,7 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
   protected readonly parser: ICliResponseParser;
 
   private readonly model: string;
+  private readonly inventory: readonly string[] | undefined;
   private readonly maxRetries: number;
   private readonly baseDelayMs: number;
   private readonly maxDelayMs: number;
@@ -181,7 +197,9 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     const mergedConfig = { ...DEFAULT_CONFIG, ...options };
     super(options?.logger);
 
-    this.model = mergedConfig.model;
+    const configured = process.env['NEXUS_AGY_DEFAULT_MODEL'];
+    this.inventory = configured === undefined ? undefined : discoverAgyModels();
+    this.model = selectNativeModel(options?.model, configured, this.inventory);
     this.maxRetries = mergedConfig.maxRetries;
     this.baseDelayMs = mergedConfig.baseDelayMs;
     this.maxDelayMs = mergedConfig.maxDelayMs;
@@ -213,7 +231,20 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     return registry.getArmBreaker(armKey);
   }
 
-  /** Key-free model enumeration via the models.dev snapshot (#3405). */
+  /** Discovery mode binds the native pin instead of scoring unknown API aliases. */
+  discoveredModel(requested?: string): string | undefined {
+    if (this.inventory === undefined) return undefined;
+    return this.resolveNativeModel(requested ?? this.model);
+  }
+
+  resolveNativeModel(requested: string): string {
+    if (this.inventory === undefined) return toAgyModelSlug(requested);
+    if (this.inventory.includes(requested)) return requested;
+    const slug = toAgyModelSlug(requested);
+    if (this.inventory.includes(slug)) return slug;
+    throw new Error('Requested AGY model unavailable in agy models: ' + requested);
+  }
+
   /**
    * The slugs this arm can actually run (#5085).
    *
@@ -225,7 +256,9 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
    * empty, which is worse.
    */
   listModels(): Promise<readonly CliModelInfo[]> {
-    return Promise.resolve(AGY_MODEL_SLUGS.map((id) => ({ id, provider: 'antigravity' })));
+    return Promise.resolve(
+      (this.inventory ?? AGY_MODEL_SLUGS).map((id) => ({ id, provider: 'antigravity' }))
+    );
   }
 
   /**
@@ -238,7 +271,7 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     // models retain their requested descriptor but are refused at execution.
     let selected = this.model;
     try {
-      const canonical = fromAgyModelSlug(toAgyModelSlug(this.model));
+      const canonical = fromAgyModelSlug(this.resolveNativeModel(this.model));
       const resolved = canonical === null ? undefined : resolveCliAlias(canonical);
       if (resolved !== undefined) selected = getCliModelName(resolved);
     } catch {
@@ -290,7 +323,7 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     const refusal = await this.accessModeRefusal(task);
     if (refusal !== undefined) return err(refusal);
     try {
-      toAgyModelSlug(task.model ?? this.model);
+      this.resolveNativeModel(task.model ?? this.model);
     } catch (error: unknown) {
       return err(
         createCallerInputCliError(
@@ -353,7 +386,7 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     const args: string[] = ['--output-format', 'json'];
 
     const requested = task.model ?? this.model;
-    const model = toAgyModelSlug(requested);
+    const model = this.resolveNativeModel(requested);
     if (model !== requested) {
       this.adapterLogger.debug('Substituted an agy model slug', { requested, model });
     }
