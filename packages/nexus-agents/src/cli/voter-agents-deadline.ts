@@ -20,7 +20,12 @@ import type {
   VoteExecutionOverrides,
 } from './vote-types.js';
 import { createErrorVoteResult, delay } from './voter-execution.js';
-import { crossCliFallback, withAssignedCli } from './voter-fallback.js';
+import {
+  adapterCliKey,
+  withAssignment,
+  withPeerFallback,
+  type RetryPeer,
+} from './voter-retry-peer.js';
 import { carryAttemptUsage } from './voter-attempt-usage.js';
 import {
   VoterAttemptCollector,
@@ -126,6 +131,7 @@ export type VoteFn = (
 ) => Promise<AgentVoteResult>;
 
 export interface LaunchVotesInput {
+  readonly retryPeers?: ReadonlyMap<VoterRole, RetryPeer>;
   readonly roles: readonly VoterRole[];
   readonly proposal: string;
   readonly roleAdapters: ReadonlyMap<VoterRole, IModelAdapter>;
@@ -187,24 +193,6 @@ function shouldRetryOnFallback(
     result.error !== DEADLINE_MESSAGE &&
     adapterCliKey(used) !== adapterCliKey(fallback)
   );
-}
-
-/** Stable per-CLI key for an adapter; CLI adapters carry the CLI name. */
-function adapterCliKey(adapter: IModelAdapter): string {
-  return (adapter as { name?: string }).name ?? adapter.providerId;
-}
-
-/**
- * Preserve the panel resolver's primary assignment across fallback execution:
- * the model it pinned, and (#6115) the CLI it chose, which unlike the model is
- * known before detection and so survives the `pending-detection` placeholder.
- */
-function withAssignment(
-  result: AgentVoteResult,
-  pinnedModel: string,
-  assignedKey: string
-): AgentVoteResult {
-  return withAssignedCli({ ...result, pinnedModel }, assignedKey);
 }
 
 /**
@@ -367,7 +355,13 @@ function voteBeforeDeadline(
 
 type ReaskVotesInput = Pick<
   LaunchVotesInput,
-  'proposal' | 'roleAdapters' | 'fallbackAdapter' | 'logger' | 'voteOptions' | 'signal'
+  | 'retryPeers'
+  | 'proposal'
+  | 'roleAdapters'
+  | 'fallbackAdapter'
+  | 'logger'
+  | 'voteOptions'
+  | 'signal'
 >;
 
 /** The received verdict survives a supplementary selection timeout. */
@@ -418,6 +412,11 @@ async function launchRoleVote(
       timing: { attempts: [] },
     });
   }
+  const peer = input.retryPeers?.get(role);
+  if (peer !== undefined) {
+    const result = await voteOnAdapter(role, peer.adapter, true);
+    return stamp(withPeerFallback(result, adapter, peer));
+  }
   const primary = await voteOnAdapter(role, adapter, false);
   if (!shouldRetryOnFallback(primary, adapter, input.fallbackAdapter)) return stamp(primary);
   if (cancelled(input.signal)) return stamp(primary);
@@ -431,14 +430,7 @@ async function launchRoleVote(
     primary,
     await voteOnAdapter(role, input.fallbackAdapter, true)
   );
-  if (recovered.source === 'error') return stamp(recovered);
-  // #6115: the seat ANSWERED somewhere other than where it was assigned. Say
-  // where it was meant to answer and which error class moved it, so a panel
-  // that collapsed onto one model during a capacity window is legible in the
-  // result rather than only in this log line. A seat that errored on the
-  // fallback too answered nowhere and carries no fallback.
-  const fallback = crossCliFallback(adapter, assignedKey, primary.error ?? '');
-  return stamp(preserveVoterAttemptTelemetry(recovered, { ...recovered, fallback }));
+  return stamp(withPeerFallback(recovered, adapter, primary));
 }
 
 function createTimedVoteLauncher(
@@ -507,7 +499,7 @@ export async function reaskUnresolvedOptions(
     votes.map((vote) => {
       const adapter =
         vote.timing?.attempts.at(-1)?.fallback === true
-          ? input.fallbackAdapter
+          ? (input.retryPeers?.get(vote.role)?.adapter ?? input.fallbackAdapter)
           : (input.roleAdapters.get(vote.role) ?? input.fallbackAdapter);
       return serialize(adapterCliKey(adapter), () =>
         finishOptionSelection(vote, input, { adapter, deadlineAtMs })

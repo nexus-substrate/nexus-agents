@@ -589,3 +589,40 @@ describe('createCliToModelAdapter', () => {
     expect(adapter).toBeInstanceOf(CliToModelAdapter);
   });
 });
+
+describe('native panel inventory routing', () => {
+  it('keeps native selection local to the serving CLI and separates selection from reporting', async () => {
+    const { preferNativeModel } = await import('./native-model-preference.js');
+    for (const name of ['codex', 'claude'] as const) {
+      const execute = vi.fn().mockResolvedValue({ ok: true, value: { text: 'ok' } });
+      const cli = makeMockCliAdapter({ name, execute, enforcesReadOnlyAnalysis: true });
+      const slot = new CliToModelAdapter(cli);
+      const seat = preferNativeModel(slot, 'codex', 'new-codex-release');
+      const result = await seat.complete({ messages: [], accessMode: 'read-only-analysis' });
+      expect(execute.mock.calls[0]?.[0]).toMatchObject({ accessMode: 'read-only-analysis' });
+      const chosen = name === 'codex' ? 'new-codex-release' : undefined;
+      expect(execute.mock.calls[0]?.[0].model).toBe(chosen);
+      expect(result.ok && result.value.model).toBe(chosen ?? slot.modelId);
+      expect(result.ok && result.value.reportedModel).toBeUndefined();
+      await seat.complete({ messages: [], model: 'explicit-pin' });
+      expect(execute.mock.calls[1]?.[0].model).toBe('explicit-pin');
+    }
+  });
+});
+
+it('follows lazy slot identity and gateway billing without claiming a native selection', async () => {
+  const { preferNativeModel } = await import('./native-model-preference.js');
+  const slot = new CliToModelAdapter(makeMockCliAdapter({ name: 'codex' }));
+  const seat = preferNativeModel(slot, 'codex', 'native-release');
+  expect(seat.modelId).toBe('native-release');
+  Object.assign(slot, { providerId: 'cli-claude', modelId: 'alternate-model' });
+  expect(seat.providerId).toBe('cli-claude');
+  expect(seat.modelId).toBe('alternate-model');
+  Object.assign(slot, {
+    providerId: 'cli-codex',
+    modelId: 'gateway-model',
+    gatewayArm: 'api:other',
+  });
+  expect(seat.modelId).toBe('gateway-model');
+  expect(seat).toHaveProperty('gatewayArm', 'api:other');
+});
