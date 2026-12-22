@@ -249,7 +249,20 @@ set the variable to its advertised Gemini ID. Explicit requests take precedence.
 
 Discovery applies to the native Gemini CLI. A failed or empty inventory
 prevents native selection. Restart the process to refresh the cached inventory.
-The probe times out after five seconds.
+The synchronous probe times out after five seconds. Earlier releases hung
+with piped output (#4393). With agy 1.6.2 the adapter returned 15 Gemini IDs
+with stdin closed and stdout piped. Listing models does not verify sign-in.
+
+To repeat the probe from `packages/nexus-agents` with agy installed, run
+
+```sh
+pnpm exec tsx -e '
+  import { discoverAgyModels } from "./src/cli-adapters/adapters/agy-discovery.ts"
+  const ids = discoverAgyModels()
+  console.log(ids.length)
+  if (!ids.length) process.exitCode = 1
+' </dev/null
+```
 
 ### Spawned CLI config locations
 
