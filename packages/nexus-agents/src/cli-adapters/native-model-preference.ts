@@ -19,9 +19,17 @@ export function nativePreference(request: PreferredRequest, cli: string): string
 export function preferNativeModel(slot: IModelAdapter, cli: CliName, id: string): IModelAdapter {
   const bind = (request: CompletionRequest): PreferredRequest =>
     request.model === undefined ? { ...request, [preference]: { cli, id } } : request;
-  return {
-    providerId: slot.providerId,
-    modelId: id,
+  const view: IModelAdapter & { readonly gatewayArm: unknown } = {
+    get providerId() {
+      return slot.providerId;
+    },
+    get gatewayArm() {
+      return 'gatewayArm' in slot ? slot.gatewayArm : undefined;
+    },
+    get modelId() {
+      const native = slot.providerId === cli || slot.providerId === `cli-${cli}`;
+      return native && this.gatewayArm === undefined ? id : slot.modelId;
+    },
     get capabilities() {
       return slot.capabilities;
     },
@@ -31,4 +39,5 @@ export function preferNativeModel(slot: IModelAdapter, cli: CliName, id: string)
     validateConfig: () => slot.validateConfig(),
     supportsAccessMode: (mode, signal) => queryModelAccessMode(slot, mode, signal),
   };
+  return view;
 }
