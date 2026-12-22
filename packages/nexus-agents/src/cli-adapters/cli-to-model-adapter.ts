@@ -30,6 +30,7 @@ import type { ExecutionAccessMode } from '../core/types/model.js';
 import { declaredAccessModeSupport, unenforcedAccessModeRefusal } from './access-mode.js';
 import type { StreamChunk } from '../core/types/model.js';
 import { toModelTokenUsage } from './token-usage-bridge.js';
+import { nativePreference } from './native-model-preference.js';
 import { validatedModelIdentity } from './model-identity.js';
 import {
   isCallerInputCliError,
@@ -141,7 +142,8 @@ export class CliToModelAdapter implements IModelAdapter {
     if (request.maxTokens !== undefined) {
       (task as { maxTokens: number }).maxTokens = request.maxTokens;
     }
-    const model = this.forwardableModel(request.model);
+    const model =
+      nativePreference(request, this.cliAdapter.name) ?? this.forwardableModel(request.model);
     if (model !== undefined) {
       (task as { model: string }).model = model;
     }
@@ -296,7 +298,13 @@ export class CliToModelAdapter implements IModelAdapter {
       return err(this.toModelError(result.error));
     }
 
-    return ok(this.toCompletionResponse(result.value, task.model));
+    const response = this.toCompletionResponse(result.value, task.model);
+    const preferred = nativePreference(request, this.cliAdapter.name);
+    return ok(
+      preferred !== undefined && result.value.model === undefined
+        ? { ...response, model: preferred }
+        : response
+    );
   }
 
   /**
