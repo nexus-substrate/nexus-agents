@@ -1004,6 +1004,40 @@ That's my vote.`;
       expect(warnings.some((warning) => warning.includes('ran on ONE model'))).toBe(true);
     });
 
+    it.each([true, false])(
+      'uses the sole answering peer for a failed default unless pinned (%s)',
+      async (pinned) => {
+        const dead = failingAdapter('dead', 'cli-claude');
+        const peer = votingAdapter('healthy', 'cli-codex');
+        if (pinned) pinRolesTo(new Map([['architect', dead]]));
+        const votes = await collectRealVotes({
+          roles: ['architect', 'security'],
+          proposal: 'Retry failed default',
+          gatewayAdapters: [dead, peer],
+          roleAdapters: new Map([
+            ['architect', dead],
+            ['security', peer],
+          ]),
+          interAgentDelayMs: 0,
+          erroredRoleBackoffMs: 0,
+          maxRetries: 0,
+          logger: captureWarnings().logger,
+        });
+        expect(peer.complete).toHaveBeenCalledTimes(pinned ? 1 : 2);
+        expect(dead.complete).toHaveBeenCalledTimes(pinned ? 2 : 1);
+        expect(votes.map((v) => v.source)).toEqual([pinned ? 'error' : 'llm', 'llm']);
+        if (!pinned)
+          expect(votes[0]).toMatchObject({
+            role: 'architect',
+            retried: true,
+            pinnedModel: 'dead',
+            model: 'healthy',
+            assignedCli: 'claude',
+            fallback: { fromCli: 'claude' },
+          });
+      }
+    );
+
     it('captures a primary pin before adapter execution can change its model ID', async () => {
       const adapter = votingAdapter('assigned-primary');
       const complete = (): ReturnType<IModelAdapter['complete']> => {

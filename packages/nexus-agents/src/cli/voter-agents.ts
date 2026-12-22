@@ -29,6 +29,7 @@ import { unavailableSeat } from './voter-route-breaker.js';
 import { authRemediation } from '../cli-adapters/cli-error-envelope.js';
 import { reportVoteIndependence } from './panel-independence.js';
 import { DEFAULT_ERRORED_ROLE_BACKOFF_MS, retryErroredRoles } from './voter-retry.js';
+import { retryPeers } from './voter-retry-peer.js';
 import { createVoterRetryState } from './voter-retry.js';
 import { resolveAdapterOrFail, warnIfCodexConcurrencyExceeded } from './voter-adapter-resolve.js';
 import {
@@ -316,6 +317,7 @@ export interface CollectRealVotesOptions extends VoterAgentOptions {
 /** Caller-supplied vote execution overrides; unset fields take defaults. */
 
 interface StaggeredVoteInput {
+  readonly retryPeers?: ReturnType<typeof retryPeers>;
   readonly roles: readonly VoterRole[];
   readonly proposal: string;
   readonly roleAdapters: Map<VoterRole, IModelAdapter>;
@@ -366,11 +368,17 @@ async function collectPanelPasses(
 ): Promise<readonly AgentVoteResult[]> {
   const { overallDeadlineMs, deadlineAtMs } = deadline;
   const first = await launchStaggeredVotes(input, overallDeadlineMs, deadlineAtMs);
+  const peers = retryPeers(first, input.roleAdapters, input.fallbackAdapter);
   const final = await retryErroredRoles(
     first,
     (roles) =>
       launchStaggeredVotes(
-        { ...input, roles, voteOptions: { ...input.voteOptions, attemptKind: 'role_retry' } },
+        {
+          ...input,
+          retryPeers: peers,
+          roles,
+          voteOptions: { ...input.voteOptions, attemptKind: 'role_retry' },
+        },
         overallDeadlineMs,
         deadlineAtMs
       ),
@@ -379,7 +387,7 @@ async function collectPanelPasses(
     { signal: input.signal, deadlineAtMs, nonRetryableRoles }
   );
   // Supplementary selections cannot spend the shared retry window (#4495).
-  return voterDeadline.reaskUnresolvedOptions(final, input, deadlineAtMs);
+  return voterDeadline.reaskUnresolvedOptions(final, { ...input, retryPeers: peers }, deadlineAtMs);
 }
 
 export async function collectRealVotes(
