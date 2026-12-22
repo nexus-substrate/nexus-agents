@@ -1038,6 +1038,44 @@ That's my vote.`;
       }
     );
 
+    it.each([true, false])(
+      'preserves the primary failure across a lazy default (%s)',
+      async (lazy) => {
+        const primary = failingAdapter('rate limit exceeded', 'cli-gemini');
+        const dead = failingAdapter('dead', lazy ? 'resilient-proxy' : 'cli-claude');
+        const peer = votingAdapter('healthy', 'cli-codex');
+        const complete = dead.complete;
+        const fallback = {
+          ...dead,
+          complete: (...args: Parameters<IModelAdapter['complete']>) => {
+            fallback.providerId = 'cli-claude';
+            return complete(...args);
+          },
+        };
+        const votes = await collectRealVotes({
+          roles: ['architect', 'security'],
+          proposal: 'Retry failed default',
+          gatewayAdapters: [fallback, peer],
+          roleAdapters: new Map([
+            ['architect', primary],
+            ['security', peer],
+          ]),
+          interAgentDelayMs: 0,
+          erroredRoleBackoffMs: 0,
+          maxRetries: 0,
+          logger: captureWarnings().logger,
+        });
+        expect(primary.complete).toHaveBeenCalledTimes(1);
+        expect(complete).toHaveBeenCalledTimes(1);
+        expect(peer.complete).toHaveBeenCalledTimes(2);
+        expect(votes[0]).toMatchObject({
+          model: 'healthy',
+          fallback: { fromCli: 'gemini', reason: 'rate-limit' },
+        });
+        expect(votes[0]?.timing?.attempts).toHaveLength(3);
+      }
+    );
+
     it('captures a primary pin before adapter execution can change its model ID', async () => {
       const adapter = votingAdapter('assigned-primary');
       const complete = (): ReturnType<IModelAdapter['complete']> => {

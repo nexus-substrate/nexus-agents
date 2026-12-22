@@ -1,5 +1,5 @@
 import type { IModelAdapter } from '../core/index.js';
-import type { AgentVoteResult, VoterRole } from './vote-types.js';
+import type { AgentVoteResult, SeatFallback, VoterRole } from './vote-types.js';
 import { voterModelOverrideEnvKey } from './voter-model-overrides.js';
 import { crossCliFallback, withAssignedCli } from './voter-fallback.js';
 import { preserveVoterAttemptTelemetry } from './voter-attempt-events.js';
@@ -22,9 +22,15 @@ export function withAssignment(
   return withAssignedCli({ ...result, pinnedModel }, assignedKey);
 }
 
+// Keep the original cause through assignment spreads without publishing a
+// successful fallback on an errored seat or retaining raw error text.
+const primaryFailure = Symbol('primaryFailure');
+type FailedSeat = AgentVoteResult & { readonly [primaryFailure]?: SeatFallback };
+
 export interface RetryPeer {
   readonly adapter: IModelAdapter;
-  readonly error: string;
+  readonly fallback: SeatFallback;
+  readonly timing: NonNullable<AgentVoteResult['timing']>;
 }
 
 /**
@@ -41,13 +47,32 @@ export function retryPeers(
   const adapter = soleAnsweringPrimary(first, seats);
   if (adapter === undefined || adapterCliKey(adapter) === adapterCliKey(defaultAdapter))
     return peers;
-  const defaultKey = adapterCliKey(defaultAdapter);
   for (const vote of first) {
-    if (vote.source !== 'error' || vote.timing?.attempts.at(-1)?.cli !== defaultKey) continue;
-    if (isPinnedOrSameRoute(vote.role, seats.get(vote.role), adapter)) continue;
-    peers.set(vote.role, { adapter, error: vote.error ?? '' });
+    const seat = seats.get(vote.role);
+    if (seat === undefined) continue;
+    const peer = retryPeerFor(vote, seat, adapter, defaultAdapter);
+    if (peer) peers.set(vote.role, peer);
   }
   return peers;
+}
+
+function retryPeerFor(
+  vote: AgentVoteResult,
+  seat: IModelAdapter,
+  adapter: IModelAdapter,
+  defaultAdapter: IModelAdapter
+): RetryPeer | undefined {
+  const timing = vote.timing;
+  if (!timing) return;
+  const last = timing.attempts.at(-1);
+  if (vote.source !== 'error' || last === undefined) return;
+  // A lazy default can change providerId during detection.
+  if (!last.fallback && seat !== defaultAdapter && last.cli !== adapterCliKey(defaultAdapter))
+    return;
+  if (isPinnedOrSameRoute(vote.role, seat, adapter)) return;
+  const fallback =
+    (vote as FailedSeat)[primaryFailure] ?? crossCliFallback(seat, last.cli, vote.error ?? '');
+  return { adapter, fallback, timing };
 }
 
 function soleAnsweringPrimary(
@@ -68,11 +93,10 @@ function soleAnsweringPrimary(
 
 function isPinnedOrSameRoute(
   role: VoterRole,
-  seat: IModelAdapter | undefined,
+  seat: IModelAdapter,
   adapter: IModelAdapter
 ): boolean {
   return (
-    seat === undefined ||
     adapterCliKey(seat) === adapterCliKey(adapter) ||
     (process.env[voterModelOverrideEnvKey(role)]?.trim() ?? '') !== ''
   );
@@ -81,9 +105,16 @@ function isPinnedOrSameRoute(
 export function withPeerFallback(
   result: AgentVoteResult,
   assigned: IModelAdapter,
-  prior: { readonly error?: string | undefined }
+  prior: AgentVoteResult | RetryPeer
 ): AgentVoteResult {
-  if (result.source === 'error') return result;
-  const fallback = crossCliFallback(assigned, adapterCliKey(assigned), prior.error ?? '');
-  return preserveVoterAttemptTelemetry(result, { ...result, fallback });
+  const fallback =
+    'source' in prior
+      ? crossCliFallback(assigned, adapterCliKey(assigned), prior.error ?? '')
+      : prior.fallback;
+  if (result.source === 'error') {
+    return preserveVoterAttemptTelemetry(result, { ...result, [primaryFailure]: fallback });
+  }
+  if ('source' in prior) return preserveVoterAttemptTelemetry(result, { ...result, fallback });
+  const attempts = [...prior.timing.attempts, ...(result.timing?.attempts ?? [])];
+  return preserveVoterAttemptTelemetry(result, { ...result, fallback, timing: { attempts } });
 }
