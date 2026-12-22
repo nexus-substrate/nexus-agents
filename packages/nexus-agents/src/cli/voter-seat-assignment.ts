@@ -159,7 +159,8 @@ async function preferDiscoveredModels(
   )
     return seats;
   const roles = [...seats].filter(
-    ([role, slot]) => slot === codex && !process.env[voterModelOverrideEnvKey(role)]?.trim()
+    ([role, slot]) =>
+      slot === codex && (process.env[voterModelOverrideEnvKey(role)]?.trim() ?? '') === ''
   );
   if (!roles.length) return seats;
   const { listCodexModels } = await import('../cli-adapters/adapters/codex-discovery.js');
