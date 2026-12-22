@@ -1,6 +1,7 @@
 /** One bounded inventory per process. Explicitly enabled by the operator. */
 import { execFileSync } from 'node:child_process';
 import { GEMINI_CLI_COMMAND } from '../cli-error-envelope.js';
+import { buildChildEnv } from '../subprocess-env.js';
 import { createLogger } from '../../core/logger.js';
 
 export function parseAgyModels(table: string): readonly string[] {
@@ -22,6 +23,7 @@ export function discoverAgyModels(): readonly string[] {
     inventory = parseAgyModels(
       execFileSync(GEMINI_CLI_COMMAND, ['models'], {
         encoding: 'utf8',
+        env: buildChildEnv('gemini'),
         stdio: ['ignore', 'pipe', 'ignore'],
         timeout: 5000,
         killSignal: 'SIGKILL',
