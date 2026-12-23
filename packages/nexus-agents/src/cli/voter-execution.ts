@@ -287,9 +287,8 @@ function buildVoteRequest({
     accessMode: VOTER_ACCESS_MODE,
     signal: seatSignal(timeoutMs, signal),
   };
-  return withResponseFormat
-    ? { ...base, responseFormat: { type: 'json_schema', schema: VOTE_JSON_SCHEMA } }
-    : base;
+  if (!withResponseFormat) return base;
+  return { ...base, responseFormat: { type: 'json_schema', schema: VOTE_JSON_SCHEMA } };
 }
 
 /**
@@ -317,14 +316,16 @@ async function runVoteCompletion(
   let attemptEventId: string | undefined;
   collector?.started();
   // Observe the raw response BEFORE timeout/cancel racing can hide settlement.
-  const call = args.adapter.complete(buildVoteRequest(args)).then((response) => {
+  const request = buildVoteRequest(args);
+  const requestedTokens = request.maxTokens;
+  const call = args.adapter.complete(request).then((response) => {
     if (response.ok)
       attemptEventId = collector?.settled(
         args.role,
         args.adapter,
         response.value,
         args.attemptKind ?? 'initial',
-        args.withinRoleRetry
+        { withinRoleRetry: args.withinRoleRetry, requestedTokens }
       );
     return response;
   });
@@ -335,9 +336,8 @@ async function runVoteCompletion(
   );
   if (!timeoutResult.ok) return { ok: false, error: timeoutResult.error };
   const response = timeoutResult.value;
-  if (!response.ok) {
+  if (!response.ok)
     return { ok: false, error: response.error.message, retryable: response.error.retryable };
-  }
   const usage = readVoteUsage(response.value);
   if (response.value.stopReason === 'max_tokens') {
     collector?.classified(attemptEventId, 'parse_failed');

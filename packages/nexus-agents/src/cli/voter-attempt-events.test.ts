@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IModelAdapter, ILogger } from '../core/index.js';
+import { AttemptTelemetrySchema } from '../observability/attempt-usage.js';
 import { ModelError } from '../core/index.js';
 import { collectRealVotes, executeAgentVote } from './voter-agents.js';
 import { launchVotesWithOverallDeadline } from './voter-agents-deadline.js';
@@ -108,6 +109,9 @@ describe('immutable voter outer-attempt telemetry (#6821)', () => {
       cli: 'cli-codex',
       adapter: 'cli-codex',
       model: 'served-model',
+      requestedTokens: 4000,
+      stopReason: 'end_turn',
+      isGateway: false,
       attemptKind: 'initial',
       outcome: 'final',
       usage: { kind: 'reported', input: 17, output: 9 },
@@ -475,4 +479,22 @@ describe('immutable voter outer-attempt telemetry (#6821)', () => {
     expect(before).toMatchObject({ observableAttempts: 1, events: [] });
     expect(Object.isFrozen(before.events)).toBe(true);
   });
+});
+
+it('persists the requested ceiling and provider cutoff without a gateway name', async () => {
+  const answer = response();
+  if (!answer.ok) throw new Error('expected a response');
+  const adapter = {
+    ...seat([{ ok: true, value: { ...answer.value, stopReason: 'max_tokens' } }]),
+    gatewayArm: 'api:gateway-voter',
+  };
+  const result = await vote(adapter);
+  const saved = AttemptTelemetrySchema.parse(telemetry(result));
+  expect(saved.events[0]).toMatchObject({
+    requestedTokens: 4000,
+    stopReason: 'max_tokens',
+    isGateway: true,
+    outcome: 'parse_failed',
+  });
+  expect(JSON.stringify(saved)).not.toContain('api:gateway-voter');
 });

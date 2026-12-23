@@ -198,6 +198,9 @@ const VoterAttemptEventSchema = z
       .enum(['parsed', 'parse_failed', 'superseded', 'final', 'unknown'])
       .or(z.string().transform(() => 'unknown' as const)),
     withinRoleRetry: z.boolean().optional(),
+    requestedTokens: z.number().int().positive().optional(),
+    stopReason: z.enum(['end_turn', 'max_tokens', 'stop_sequence', 'tool_use']).optional(),
+    isGateway: z.boolean().optional(),
     usage: z.discriminatedUnion('kind', [
       z
         .object({ kind: z.literal('unknown') })
