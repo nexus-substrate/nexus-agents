@@ -24,12 +24,8 @@ import { trackVoterCompletion } from './voter-late-settlement.js';
 import { cancelledSeat, isCancelled, seatSignal, unlessCancelled } from './voter-cancel.js';
 import { resolveSeatTimeout, waitForVoteRetry } from './voter-cancel.js';
 import { getVoterPrompts, SIMULATED_VOTE_REASONING } from './voter-prompts.js';
-import {
-  buildVotePrompt,
-  parseVoteResponse,
-  SyntheticVoteError,
-  VOTE_JSON_SCHEMA,
-} from './voter-response.js';
+import { buildVotePrompt, parseVoteResponse } from './voter-response.js';
+import { SyntheticVoteError, VOTE_JSON_SCHEMA } from './voter-response.js';
 
 // Import timeout constants from canonical source (Issue #984)
 import {
@@ -408,6 +404,7 @@ export async function executeSingleVoteAttempt(
   timeoutMs: number,
   context: VotePromptContext = {}
 ): Promise<VoteAttemptSuccess | VoteAttemptFailure> {
+  const deadline = performance.now() + timeoutMs;
   const budget = await resolveSeatTimeout(adapter, timeoutMs, context.signal, role);
   if (!budget.ok) return budget;
   const completionArgs = {
@@ -427,8 +424,11 @@ export async function executeSingleVoteAttempt(
     completion.retryable !== false &&
     isStructuredOutputUnsupported(completion.error)
   ) {
+    const remaining = Math.floor(deadline - performance.now());
+    if (remaining <= 0 || isCancelled(context.signal)) return completion;
     completion = await runVoteCompletion({
       ...completionArgs,
+      timeoutMs: remaining,
       withResponseFormat: false,
       attemptKind: 'error_retry',
     });

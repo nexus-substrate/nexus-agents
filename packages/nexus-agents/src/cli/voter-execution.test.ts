@@ -577,6 +577,7 @@ describe('voter-execution', () => {
       const adapter = {
         ...mockAdapter,
         countTokens: vi.fn(() => {
+          vi.advanceTimersByTime(11000);
           current = modelId;
           return Promise.resolve(0);
         }),
@@ -586,12 +587,24 @@ describe('voter-execution', () => {
       };
       vi.mocked(mockAdapter.complete)
         .mockImplementationOnce(() => {
+          vi.advanceTimersByTime(5000);
           current = 'test-model';
           return Promise.resolve(toolUse404);
         })
         .mockResolvedValueOnce(success);
-      const result = await executeSingleVoteAttempt('devex', 'Test proposal', adapter, 5000);
-      lookup.mockRestore();
+      vi.useFakeTimers({ toFake: ['performance'] });
+      const result = await executeSingleVoteAttempt(
+        'devex',
+        'Test proposal',
+        adapter,
+        30000
+      ).finally(() => {
+        vi.useRealTimers();
+        lookup.mockRestore();
+      });
+      expect(
+        vi.mocked(mockAdapter.complete).mock.calls.map(([request]) => request.timeoutMs)
+      ).toEqual([19000, 14000]);
       expect(adapter.countTokens).toHaveBeenCalledExactlyOnceWith('');
       expect(
         vi.mocked(mockAdapter.complete).mock.calls.map(([request]) => request.maxTokens)
