@@ -24,6 +24,7 @@ import { nexusSharedPath } from './nexus-data-dir.js';
 const HOUR = 3600000;
 const metadata = z.object({
   next: z.number(),
+  rateLimitedUntil: z.number().optional(),
   validatedAt: z.number().optional(),
   etag: z.string().max(MAX_CATALOG_ETAG_LENGTH).optional(),
   digest: z.string().optional(),
@@ -113,6 +114,7 @@ function shouldWait(
   valid: ModelsDevSnapshotLoadResult | undefined,
   now: number
 ): boolean {
+  if ((previous.rateLimitedUntil ?? 0) > now) return true;
   return (
     (valid !== undefined || previous.digest === undefined) &&
     previous.next > now &&
@@ -149,9 +151,12 @@ async function update(dir: string, publish: Publish, now: number, minimum: numbe
     atomic(state, JSON.stringify({ ...prior, next: now + delay }));
   // Reserve a retry window before connecting so short-lived CLIs cannot hammer the API.
   await defer(HOUR / 4);
+  const started = Date.now();
   const result = await fetchCatalogUpdate(valid ? previous.etag : undefined);
   if (result.status === 429) {
-    await defer(Math.min(24 * HOUR, Math.max(HOUR / 4, result.retryAfterMs ?? HOUR)));
+    const next =
+      now + Math.max(0, Date.now() - started) + Math.max(HOUR / 4, result.retryAfterMs ?? HOUR);
+    await atomic(state, JSON.stringify({ ...prior, next, rateLimitedUntil: next }));
     return;
   }
   if (result.status === 304) {

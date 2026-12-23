@@ -194,3 +194,20 @@ it('compares a first download with the bundled coverage floor', async () => {
   await expect(refreshModelsDev(dir, publish, hour, 100)).rejects.toThrow('contraction');
   expect(publish).not.toHaveBeenCalled();
 });
+
+it('honors a two-day Retry-After across restarts even if the cached body is lost', async () => {
+  fetcher
+    .mockResolvedValueOnce(respond())
+    .mockResolvedValueOnce(
+      new Response(null, { status: 429, headers: { 'retry-after': '172800' } })
+    )
+    .mockResolvedValueOnce(respond());
+  await refreshModelsDev(dir, publish, hour);
+  await refreshModelsDev(dir, publish, 8 * hour);
+  await refreshModelsDev(dir, publish, 33 * hour);
+  rmSync(join(dir, 'models.dev.json'));
+  await refreshModelsDev(dir, publish, 55 * hour);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  await refreshModelsDev(dir, publish, 57 * hour);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
