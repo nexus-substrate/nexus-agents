@@ -36,6 +36,7 @@ describe('CLI registry timeout defaults', () => {
     });
 
     await import('./cli.js');
+    await vi.dynamicImportSettled();
 
     expect(dispatchCommand).toHaveBeenCalledOnce();
     expect(created).toHaveBeenCalledOnce();
