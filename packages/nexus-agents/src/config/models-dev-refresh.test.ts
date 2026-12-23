@@ -43,14 +43,17 @@ describe('user models.dev refresh', () => {
     fetcher
       .mockResolvedValueOnce(respond())
       .mockResolvedValueOnce(new Response(null, { status: 304 }));
-    await Promise.all([refreshModelsDev(dir, publish, hour), refreshModelsDev(dir, publish, hour)]);
+    await Promise.all([
+      refreshModelsDev(dir, publish, () => hour),
+      refreshModelsDev(dir, publish, () => hour),
+    ]);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(publish.mock.calls[0]?.[0].entries).toHaveLength(3);
     expect(readFileSync(join(dir, 'models.dev.json'), 'utf8')).toEqual(raw);
-    await refreshModelsDev(dir, publish, 8 * hour);
+    await refreshModelsDev(dir, publish, () => 8 * hour);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).get('if-none-match')).toBe(tag);
-    await refreshModelsDev(dir, publish, 9 * hour);
+    await refreshModelsDev(dir, publish, () => 9 * hour);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it('serves cached entries before a 429 and respects Retry-After', async () => {
@@ -59,26 +62,26 @@ describe('user models.dev refresh', () => {
       .mockResolvedValueOnce(
         new Response(null, { status: 429, headers: { 'retry-after': '3600' } })
       );
-    await refreshModelsDev(dir, publish, hour);
+    await refreshModelsDev(dir, publish, () => hour);
     publish.mockClear();
-    await refreshModelsDev(dir, publish, 8 * hour);
+    await refreshModelsDev(dir, publish, () => 8 * hour);
     expect(publish).toHaveBeenCalled();
-    await refreshModelsDev(dir, publish, 8.5 * hour);
+    await refreshModelsDev(dir, publish, () => 8.5 * hour);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it('preserves the previous response on an incomplete catalog', async () => {
     fetcher
       .mockResolvedValueOnce(respond())
       .mockResolvedValueOnce(new Response(JSON.stringify({ openai: catalog['openai'] })));
-    await refreshModelsDev(dir, publish, hour);
-    await expect(refreshModelsDev(dir, publish, 8 * hour)).rejects.toThrow();
+    await refreshModelsDev(dir, publish, () => hour);
+    await expect(refreshModelsDev(dir, publish, () => 8 * hour)).rejects.toThrow();
     expect(readFileSync(join(dir, 'models.dev.json'), 'utf8')).toBe(raw);
   });
   it('does not revalidate corrupt local bytes with the old ETag', async () => {
     fetcher.mockImplementation(() => Promise.resolve(respond()));
-    await refreshModelsDev(dir, publish, hour);
+    await refreshModelsDev(dir, publish, () => hour);
     writeFileSync(join(dir, 'models.dev.json'), '{bad');
-    await refreshModelsDev(dir, publish, 2 * hour);
+    await refreshModelsDev(dir, publish, () => 2 * hour);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).has('if-none-match')).toBe(false);
   });
@@ -99,11 +102,11 @@ it('keeps last successful validation on a transport failure and updates on 304',
     .mockResolvedValueOnce(respond())
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(new Response(null, { status: 304 }));
-  await refreshModelsDev(dir, publish, hour);
+  await refreshModelsDev(dir, publish, () => hour);
   expect(checked()).toBe(hour);
-  await expect(refreshModelsDev(dir, publish, 8 * hour)).rejects.toThrow('offline');
+  await expect(refreshModelsDev(dir, publish, () => 8 * hour)).rejects.toThrow('offline');
   expect(checked()).toBe(hour);
-  await refreshModelsDev(dir, publish, 9 * hour);
+  await refreshModelsDev(dir, publish, () => 9 * hour);
   expect(checked()).toBe(9 * hour);
 });
 
@@ -121,8 +124,8 @@ it('keeps the last catalog after a large partial response affecting every provid
   );
   const prior = JSON.stringify(wider);
   fetcher.mockResolvedValueOnce(new Response(prior)).mockResolvedValueOnce(respond());
-  await refreshModelsDev(dir, publish, hour);
-  await expect(refreshModelsDev(dir, publish, 8 * hour)).rejects.toThrow();
+  await refreshModelsDev(dir, publish, () => hour);
+  await expect(refreshModelsDev(dir, publish, () => 8 * hour)).rejects.toThrow();
   expect(readFileSync(join(dir, 'models.dev.json'), 'utf8')).toBe(prior);
 });
 
@@ -184,14 +187,14 @@ it('recovers after interruption between raw replacement and metadata commit', as
     JSON.stringify({ digest: sha(raw + ' '), etag: tag, next: 0, pendingDigest: sha(raw) })
   );
   fetcher.mockRejectedValueOnce(new Error('offline'));
-  await expect(refreshModelsDev(dir, publish, hour)).rejects.toThrow('offline');
+  await expect(refreshModelsDev(dir, publish, () => hour)).rejects.toThrow('offline');
   expect(publish).toHaveBeenCalledOnce();
   expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).has('if-none-match')).toBe(false);
 });
 
 it('compares a first download with the bundled coverage floor', async () => {
   fetcher.mockResolvedValueOnce(respond());
-  await expect(refreshModelsDev(dir, publish, hour, 100)).rejects.toThrow('contraction');
+  await expect(refreshModelsDev(dir, publish, () => hour, 100)).rejects.toThrow('contraction');
   expect(publish).not.toHaveBeenCalled();
 });
 
@@ -202,13 +205,13 @@ it.each([429, 503])(
       .mockResolvedValueOnce(respond())
       .mockResolvedValueOnce(new Response(null, { status, headers: { 'retry-after': '172800' } }))
       .mockResolvedValueOnce(respond());
-    await refreshModelsDev(dir, publish, hour);
-    await refreshModelsDev(dir, publish, 8 * hour);
-    await refreshModelsDev(dir, publish, 33 * hour);
+    await refreshModelsDev(dir, publish, () => hour);
+    await refreshModelsDev(dir, publish, () => 8 * hour);
+    await refreshModelsDev(dir, publish, () => 33 * hour);
     rmSync(join(dir, 'models.dev.json'));
-    await refreshModelsDev(dir, publish, 55 * hour);
+    await refreshModelsDev(dir, publish, () => 55 * hour);
     expect(fetcher).toHaveBeenCalledTimes(2);
-    await refreshModelsDev(dir, publish, 57 * hour);
+    await refreshModelsDev(dir, publish, () => 57 * hour);
     expect(fetcher).toHaveBeenCalledTimes(3);
   }
 );
@@ -233,7 +236,27 @@ it('does not let unrelated additions hide the loss of previously admitted ids', 
     );
   const prior = feed(0);
   fetcher.mockResolvedValueOnce(new Response(prior)).mockResolvedValueOnce(new Response(feed(4)));
-  await refreshModelsDev(dir, publish, hour);
-  await expect(refreshModelsDev(dir, publish, 8 * hour)).rejects.toThrow('contraction');
+  await refreshModelsDev(dir, publish, () => hour);
+  await expect(refreshModelsDev(dir, publish, () => 8 * hour)).rejects.toThrow('contraction');
   expect(readFileSync(join(dir, 'models.dev.json'), 'utf8')).toBe(prior);
+});
+
+it('starts the retry window at response time even after waiting for cache access', async () => {
+  fetcher
+    .mockResolvedValueOnce(respond())
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'retry-after': '3600' } }));
+  await refreshModelsDev(dir, publish, () => hour);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(8 * hour);
+  try {
+    publish.mockImplementationOnce(() => {
+      clock.mockReturnValue(8 * hour + 4000);
+      return Promise.resolve();
+    });
+    await refreshModelsDev(dir, publish);
+    clock.mockReturnValue(9 * hour + 3000);
+    await refreshModelsDev(dir, publish);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    clock.mockRestore();
+  }
 });

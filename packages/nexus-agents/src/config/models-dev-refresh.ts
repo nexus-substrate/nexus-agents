@@ -157,27 +157,35 @@ async function readPrevious(
   return { previous, valid };
 }
 
-async function update(dir: string, publish: Publish, now: number, minimum: number): Promise<void> {
+async function update(
+  dir: string,
+  publish: Publish,
+  clock: () => number,
+  minimum: number
+): Promise<void> {
   const path = join(dir, 'models.dev.json');
   const state = join(dir, 'refresh.json');
   const { previous, valid } = await readPrevious(path, state, minimum);
   if (valid) await publish(valid);
+  const now = clock();
   if (shouldWait(previous, valid, now)) return;
   const prior = valid ? previous : {};
   const defer = (delay: number): Promise<void> =>
     atomic(state, JSON.stringify({ ...prior, next: now + delay }));
   // Reserve a retry window before connecting so short-lived CLIs cannot hammer the API.
   await defer(HOUR / 4);
-  const started = Date.now();
   const result = await fetchCatalogUpdate(valid ? previous.etag : undefined);
+  const checkedAt = clock();
   if ('retryAfterMs' in result) {
-    const next =
-      now + Math.max(0, Date.now() - started) + Math.max(HOUR / 4, result.retryAfterMs ?? HOUR);
+    const next = checkedAt + Math.max(HOUR / 4, result.retryAfterMs ?? HOUR);
     await atomic(state, JSON.stringify({ ...prior, next, rateLimitedUntil: next }));
     return;
   }
   if (result.status === 304) {
-    await atomic(state, JSON.stringify({ ...prior, validatedAt: now, next: now + 6 * HOUR }));
+    await atomic(
+      state,
+      JSON.stringify({ ...prior, validatedAt: checkedAt, next: checkedAt + 6 * HOUR })
+    );
     return;
   }
   const snapshot = project(result.catalog, path, Math.max(minimum, valid?.entries.length ?? 0));
@@ -188,10 +196,10 @@ async function update(dir: string, publish: Publish, now: number, minimum: numbe
   await atomic(
     state,
     JSON.stringify({
-      validatedAt: now,
+      validatedAt: checkedAt,
       digest: pendingDigest,
       etag: result.etag,
-      next: now + 6 * HOUR,
+      next: checkedAt + 6 * HOUR,
     })
   );
   await publish(snapshot);
@@ -200,11 +208,11 @@ async function update(dir: string, publish: Publish, now: number, minimum: numbe
 export async function refreshModelsDev(
   dir: string,
   publish: Publish,
-  now = Date.now(),
+  clock: () => number = Date.now,
   minimum = 0
 ): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  await withFileLock(join(dir, 'refresh.lock'), () => update(dir, publish, now, minimum));
+  await withFileLock(join(dir, 'refresh.lock'), () => update(dir, publish, clock, minimum));
 }
 
 export function startModelRefresh(): NodeJS.Timeout | undefined {
@@ -223,7 +231,7 @@ export function startModelRefresh(): NodeJS.Timeout | undefined {
     current = snapshot;
   };
   const tick = (): void => {
-    void refreshModelsDev(nexusSharedPath('models-dev'), publish, Date.now(), minimum).catch(
+    void refreshModelsDev(nexusSharedPath('models-dev'), publish, Date.now, minimum).catch(
       (error: unknown) => {
         logger.warn('Catalog refresh failed; keeping available models', {
           kind: error instanceof Error ? error.name : 'unknown',
