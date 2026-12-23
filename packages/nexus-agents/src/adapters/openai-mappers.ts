@@ -278,11 +278,15 @@ export function mapResponseUsage(response: ChatCompletion): TokenUsage | undefin
   // "zero tokens" from "we do not know".
   if (u === undefined) return undefined;
   const cached = u.prompt_tokens_details?.cached_tokens;
+  const writes = u.prompt_tokens_details?.cache_write_tokens;
   return {
     inputTokens: u.prompt_tokens,
     outputTokens: u.completion_tokens,
     totalTokens: u.total_tokens,
     ...(cached !== undefined ? { cachedInputTokens: cached } : {}),
+    ...(writes !== undefined && Number.isSafeInteger(writes) && writes >= 0
+      ? { cacheCreationInputTokens: writes }
+      : {}),
   };
 }
 

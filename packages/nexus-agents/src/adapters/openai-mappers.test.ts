@@ -405,3 +405,19 @@ describe('mapStreamChunk usage on an unreported stream', () => {
     expect(delta?.usage?.inputTokensMeasured).toBe(false);
   });
 });
+
+it.each([0, 23, undefined])('keeps cache writes %s separate from total input', async (writes) => {
+  const { responsesToChatCompletion } = await import('./openai-responses.js');
+  const response = responsesToChatCompletion({
+    output: [],
+    usage: {
+      input_tokens: 100,
+      output_tokens: 10,
+      total_tokens: 110,
+      input_tokens_details: { cached_tokens: 50, cache_write_tokens: writes },
+    },
+  } as unknown as Parameters<typeof responsesToChatCompletion>[0]);
+  const usage = mapResponseUsage(response);
+  expect(usage?.cacheCreationInputTokens).toBe(writes);
+  expect(usage).toMatchObject({ inputTokens: 100, totalTokens: 110, cachedInputTokens: 50 });
+});
