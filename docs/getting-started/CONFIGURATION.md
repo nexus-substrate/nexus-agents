@@ -1497,7 +1497,10 @@ The downloaded list passes through the same gateway admission rules as the
 bundled list. Catalog presence does not grant account access. Native probes,
 operator overrides and in-tree model definitions retain precedence.
 Set `NEXUS_MODELS_DEV_REFRESH=false` to keep the bundled path, or true to
-refresh metadata without enabling dynamic routing.
+refresh metadata without enabling dynamic routing. A declared `NEXUS_SANDBOX`
+requires explicit opt-in. Refresh metadata tracks the latest successful check
+separately from retry timing. A response missing a core provider or losing
+more than half of the previously admitted entries leaves the old file intact.
 
 Set both `NEXUS_DYNAMIC_MODELS=true` and `NEXUS_ROUTE_MODEL_SELECTION=true` to distribute
 Codex panel roles across visible native models. The CLI inventory refreshes after five

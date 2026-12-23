@@ -13,14 +13,21 @@ import {
 } from './model-catalog-admission.js';
 import { MAX_CATALOG_PAYLOAD_BYTES } from './model-catalog-ssrf.js';
 import { fetchCatalogUpdate, MAX_CATALOG_ETAG_LENGTH } from './models-dev-client.js';
-import { setLiveSnapshot, type ModelsDevSnapshotLoadResult } from './models-dev-snapshot-loader.js';
+import {
+  loadModelsDevSnapshot,
+  setLiveSnapshot,
+  type ModelsDevSnapshotLoadResult,
+} from './models-dev-snapshot-loader.js';
+import { detectSandbox } from './sandbox-detection.js';
 import { nexusSharedPath } from './nexus-data-dir.js';
 
 const HOUR = 3600000;
 const metadata = z.object({
   next: z.number(),
+  validatedAt: z.number().optional(),
   etag: z.string().max(MAX_CATALOG_ETAG_LENGTH).optional(),
   digest: z.string().optional(),
+  pendingDigest: z.string().optional(),
 });
 type Metadata = z.infer<typeof metadata>;
 type Publish = (s: ModelsDevSnapshotLoadResult) => Promise<void>;
@@ -29,7 +36,7 @@ const digest = (raw: string): string => createHash('sha256').update(raw).digest(
 export function refreshEnabled(): boolean {
   if (process.env['NEXUS_MODELS_DEV_REFRESH'] !== undefined)
     return parseBoolEnv('NEXUS_MODELS_DEV_REFRESH', false);
-  return parseBoolEnv('NEXUS_DYNAMIC_MODELS', false);
+  return !detectSandbox().active && parseBoolEnv('NEXUS_DYNAMIC_MODELS', false);
 }
 
 function validateEntry(entry: ModelsDevSnapshotLoadResult['entries'][number]): void {
@@ -43,7 +50,11 @@ function validateEntry(entry: ModelsDevSnapshotLoadResult['entries'][number]): v
     throw new Error('Invalid model id');
 }
 
-function project(catalog: ModelsDevCatalog, path: string): ModelsDevSnapshotLoadResult {
+function project(
+  catalog: ModelsDevCatalog,
+  path: string,
+  previousSize = 0
+): ModelsDevSnapshotLoadResult {
   for (const vendor of ['openai', 'anthropic', 'google']) {
     if (!Object.keys(catalog[vendor]?.models ?? {}).length)
       throw new Error('Incomplete models.dev catalog');
@@ -51,6 +62,8 @@ function project(catalog: ModelsDevCatalog, path: string): ModelsDevSnapshotLoad
   const { admittedEntries: entries, gatewaysByModel } = filterAdmittedModels(catalog, {
     configuredGateways: ['claude', 'codex', 'gemini', 'opencode'],
   });
+  if (entries.length * 2 < previousSize)
+    throw new Error('Unexpected models.dev catalog contraction');
   entries.forEach(validateEntry);
   return { entries, gatewaysByModel, status: 'loaded', path };
 }
@@ -107,13 +120,28 @@ function shouldWait(
   );
 }
 
-async function update(dir: string, publish: Publish, now: number): Promise<void> {
+// Only reuse a validator with its exact bytes. The pending digest permits
+// recovery after the body rename even if the metadata commit never ran.
+async function readPrevious(
+  path: string,
+  state: string,
+  minimum: number
+): Promise<{ previous: Metadata; valid?: ModelsDevSnapshotLoadResult }> {
+  const meta = await readMetadata(state);
+  const raw = await read(path, MAX_CATALOG_PAYLOAD_BYTES);
+  if (raw === undefined) return { previous: meta };
+  const hash = digest(raw);
+  if (hash !== meta.digest && hash !== meta.pendingDigest) return { previous: meta };
+  const valid = cached(raw, path);
+  if (!valid || valid.entries.length * 2 < minimum) return { previous: meta };
+  const previous = hash === meta.digest ? meta : { digest: hash, next: 0 };
+  return { previous, valid };
+}
+
+async function update(dir: string, publish: Publish, now: number, minimum: number): Promise<void> {
   const path = join(dir, 'models.dev.json');
   const state = join(dir, 'refresh.json');
-  const previous = await readMetadata(state);
-  const raw = await read(path, MAX_CATALOG_PAYLOAD_BYTES);
-  const valid =
-    raw !== undefined && previous.digest === digest(raw) ? cached(raw, path) : undefined;
+  const { previous, valid } = await readPrevious(path, state, minimum);
   if (valid) await publish(valid);
   if (shouldWait(previous, valid, now)) return;
   const prior = valid ? previous : {};
@@ -127,14 +155,21 @@ async function update(dir: string, publish: Publish, now: number): Promise<void>
     return;
   }
   if (result.status === 304) {
-    await defer(6 * HOUR);
+    await atomic(state, JSON.stringify({ ...prior, validatedAt: now, next: now + 6 * HOUR }));
     return;
   }
-  const snapshot = project(result.catalog, path);
+  const snapshot = project(result.catalog, path, Math.max(minimum, valid?.entries.length ?? 0));
+  const pendingDigest = digest(result.raw);
+  await atomic(state, JSON.stringify({ ...prior, next: now + HOUR / 4, pendingDigest }));
   await atomic(path, result.raw);
   await atomic(
     state,
-    JSON.stringify({ digest: digest(result.raw), etag: result.etag, next: now + 6 * HOUR })
+    JSON.stringify({
+      validatedAt: now,
+      digest: pendingDigest,
+      etag: result.etag,
+      next: now + 6 * HOUR,
+    })
   );
   await publish(snapshot);
 }
@@ -142,32 +177,37 @@ async function update(dir: string, publish: Publish, now: number): Promise<void>
 export async function refreshModelsDev(
   dir: string,
   publish: Publish,
-  now = Date.now()
+  now = Date.now(),
+  minimum = 0
 ): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  await withFileLock(join(dir, 'refresh.lock'), () => update(dir, publish, now));
+  await withFileLock(join(dir, 'refresh.lock'), () => update(dir, publish, now, minimum));
 }
 
-export function startModelRefresh(): void {
-  if (!refreshEnabled()) return;
+export function startModelRefresh(): NodeJS.Timeout | undefined {
+  if (!refreshEnabled()) return undefined;
+  const minimum = loadModelsDevSnapshot().entries.length;
   const logger = createLogger({ component: 'models-dev-refresh' });
   let current: ModelsDevSnapshotLoadResult | undefined;
   const publish: Publish = async (snapshot) => {
     if (current && JSON.stringify(current.entries) === JSON.stringify(snapshot.entries)) return;
-    const { reloadDefaultRegistry } = await import('./model-registry.js');
+    const { replaceCatalogMetadata } = await import('./model-registry.js');
     const { resetModelsDevByVendorCache } = await import('./models-dev-by-vendor.js');
+    replaceCatalogMetadata(snapshot.entries);
     setLiveSnapshot(snapshot);
     resetModelsDevByVendorCache();
-    await reloadDefaultRegistry();
+
     current = snapshot;
   };
   const tick = (): void => {
-    void refreshModelsDev(nexusSharedPath('models-dev'), publish).catch((error: unknown) => {
-      logger.warn('Catalog refresh failed; keeping available models', {
-        kind: error instanceof Error ? error.name : 'unknown',
-      });
-    });
+    void refreshModelsDev(nexusSharedPath('models-dev'), publish, Date.now(), minimum).catch(
+      (error: unknown) => {
+        logger.warn('Catalog refresh failed; keeping available models', {
+          kind: error instanceof Error ? error.name : 'unknown',
+        });
+      }
+    );
   };
   tick();
-  setInterval(tick, HOUR / 4).unref();
+  return setInterval(tick, HOUR / 4).unref();
 }

@@ -32,6 +32,7 @@ afterEach(() => {
 });
 describe('user models.dev refresh', () => {
   it('respects explicit opt out even with discovery enabled', () => {
+    vi.stubEnv('NEXUS_SANDBOX', undefined);
     vi.stubEnv('NEXUS_DYNAMIC_MODELS', 'true');
     vi.stubEnv('NEXUS_MODELS_DEV_REFRESH', undefined);
     expect(refreshEnabled()).toBe(true);
@@ -81,4 +82,115 @@ describe('user models.dev refresh', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).has('if-none-match')).toBe(false);
   });
+});
+
+it('does not infer network permission from discovery in a declared sandbox', () => {
+  vi.stubEnv('NEXUS_DYNAMIC_MODELS', '1');
+  vi.stubEnv('NEXUS_SANDBOX', 'ci-restricted');
+  vi.stubEnv('NEXUS_MODELS_DEV_REFRESH', undefined);
+  expect(refreshEnabled()).toBe(false);
+});
+
+it('keeps last successful validation on a transport failure and updates on 304', async () => {
+  const checked = (): unknown =>
+    (JSON.parse(readFileSync(join(dir, 'refresh.json'), 'utf8')) as { validatedAt: unknown })
+      .validatedAt;
+  fetcher
+    .mockResolvedValueOnce(respond())
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(new Response(null, { status: 304 }));
+  await refreshModelsDev(dir, publish, hour);
+  expect(checked()).toBe(hour);
+  await expect(refreshModelsDev(dir, publish, 8 * hour)).rejects.toThrow('offline');
+  expect(checked()).toBe(hour);
+  await refreshModelsDev(dir, publish, 9 * hour);
+  expect(checked()).toBe(9 * hour);
+});
+
+it('keeps the last catalog after a large partial response affecting every provider', async () => {
+  const wider = Object.fromEntries(
+    ['openai', 'anthropic', 'google'].map((id) => [
+      id,
+      {
+        id,
+        models: Object.fromEntries(
+          [1, 2, 3, 4].map((n) => [id + String(n), { id: id + String(n) }])
+        ),
+      },
+    ])
+  );
+  const prior = JSON.stringify(wider);
+  fetcher.mockResolvedValueOnce(new Response(prior)).mockResolvedValueOnce(respond());
+  await refreshModelsDev(dir, publish, hour);
+  await expect(refreshModelsDev(dir, publish, 8 * hour)).rejects.toThrow();
+  expect(readFileSync(join(dir, 'models.dev.json'), 'utf8')).toBe(prior);
+});
+
+it('publishes a newly discovered reply limit and resets the vendor list without a restart', async () => {
+  const { getDefaultRegistry, setDefaultRegistry } = await import('./model-registry.js');
+  const { setLiveSnapshot } = await import('./models-dev-snapshot-loader.js');
+  const { listModelsByVendor, resetModelsDevByVendorCache } =
+    await import('./models-dev-by-vendor.js');
+  const { voteReplyTokens } = await import('./vote-reply-budget.js');
+  const { startModelRefresh } = await import('./models-dev-refresh.js');
+  vi.stubEnv('NEXUS_DATA_DIR', dir);
+  vi.stubEnv('NEXUS_MODELS_DEV_REFRESH', 'true');
+  const { getGlobalRegistry } = await import('../adapters/unified-registry.js');
+  const adapters = getGlobalRegistry();
+  const registry = getDefaultRegistry();
+  const id = 'test-new-variant';
+  expect(voteReplyTokens(id, registry, 16000)).toBe(4000);
+  expect(listModelsByVendor('openai')).not.toContainEqual({ id });
+  fetcher.mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        ...catalog,
+        openai: {
+          models: {
+            ...Object.fromEntries(
+              Array.from({ length: 150 }, (_, i) => [String(i), { id: 'fixture' + String(i) }])
+            ),
+            [id]: { id, limit: { context: 128000, output: 20000 } },
+          },
+        },
+      })
+    )
+  );
+  const timer = startModelRefresh();
+  try {
+    await vi.waitFor(
+      () => {
+        expect(voteReplyTokens(id, getDefaultRegistry(), 16000)).toBe(16000);
+      },
+      {
+        timeout: 5000,
+      }
+    );
+    expect(listModelsByVendor('openai')).toContainEqual({ id });
+    expect(getGlobalRegistry()).toBe(adapters);
+  } finally {
+    clearInterval(timer);
+    setLiveSnapshot(undefined);
+    resetModelsDevByVendorCache();
+    setDefaultRegistry(registry);
+  }
+}, 10000);
+it('recovers after interruption between raw replacement and metadata commit', async () => {
+  const { createHash } = await import('node:crypto');
+  const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
+  writeFileSync(join(dir, 'models.dev.json'), raw);
+  writeFileSync(
+    join(dir, 'refresh.json'),
+    JSON.stringify({ digest: sha(raw + ' '), etag: tag, next: 0, pendingDigest: sha(raw) })
+  );
+  fetcher.mockRejectedValueOnce(new Error('offline'));
+  await expect(refreshModelsDev(dir, publish, hour)).rejects.toThrow('offline');
+  expect(publish).toHaveBeenCalledOnce();
+  expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).has('if-none-match')).toBe(false);
+});
+
+it('compares a first download with the bundled coverage floor', async () => {
+  fetcher.mockResolvedValueOnce(respond());
+  await expect(refreshModelsDev(dir, publish, hour, 100)).rejects.toThrow('contraction');
+  expect(publish).not.toHaveBeenCalled();
 });
