@@ -3,13 +3,13 @@
  *
  * How many bytes of a PR diff the voter PANEL is sent is a TOKEN question, not
  * a byte question (the #6003 contrarian seat, adopted by the panel): the bound
- * is the smallest context window across the models the panel runs on. The
+ * is the smallest remaining context window across the models the panel runs on. The
  * hash binding is a different question — `MAX_REVIEWED_DIFF_BYTES`, measured in
  * UTF-8 bytes — and `pr-review-diff-budget.ts` keeps the two apart.
  *
  * Derivation, per {@link resolvePanelReadBudget}:
  *
- *   panelReadBudgetBytes = floor((minContextWindow − PANEL_PROMPT_OVERHEAD_TOKENS)
+ *   panelReadBudgetBytes = floor((min(contextWindow − seatOverhead))
  *                                × conservativeBytesPerToken)
  *
  * The models are the panel's OWN seats: {@link resolvePanelSeats} runs the same
@@ -29,6 +29,7 @@
  * @module mcp/tools/pr-review-panel-budget
  */
 
+import { panelOverhead, VOTE_REPLY_CEILING } from '../../config/vote-reply-budget.js';
 import type { ILogger, IModelAdapter } from '../../core/index.js';
 import { MAX_REVIEWED_DIFF_BYTES } from '../../audit/reviewed-diff-hash.js';
 import { getTokenEstimator, type TokenEstimatorProvider } from '../../core/token-estimator.js';
@@ -58,12 +59,12 @@ import { ensureGatewayDiscovered } from '../../adapters/gateway-rediscovery.js';
  *    10,000 + repoContext 2,000 chars → ~3,600 tokens at 3.5 chars/token;
  *  - the voter system prompt + vote scaffold (`cli/voter-prompts.ts`,
  *    `buildVotePrompt`): ~2,000 chars → ~600 tokens;
- *  - the reply: `maxTokens: 4000` in `cli/voter-execution.ts`.
+ *  - the reply defaults to 4,000 tokens, with any opted-in extra reserved in full.
  *
- * ≈ 8,200 tokens; doubled for headroom, because the estimator is an average
+ * ≈ 8,200 tokens by default; doubled for headroom, because the estimator is an average
  * and an overflowed seat is a seat that did not review.
  */
-export const PANEL_PROMPT_OVERHEAD_TOKENS = 16_000;
+export const PANEL_PROMPT_OVERHEAD_TOKENS = panelOverhead(VOTE_REPLY_CEILING);
 
 /** The registry surface this module reads — `ModelRegistry.getEntry` satisfies it. */
 export interface ContextWindowLookup {
@@ -118,17 +119,28 @@ function seatWindow(
   return { contextWindow: window };
 }
 
-/** The smallest known window on the panel, or the first seat whose window is unknown. */
+// A seat too small for expansion keeps its default reply. Avoid widening
+// a tight read budget by falling back to the hash cap.
+function seatOverhead(window: number): number {
+  return window <= PANEL_PROMPT_OVERHEAD_TOKENS
+    ? panelOverhead(4000)
+    : PANEL_PROMPT_OVERHEAD_TOKENS;
+}
+
+/** Choose the least remaining space after reserving each seat's reply. */
 function smallestWindow(
   seats: readonly PanelSeatModel[],
   registry: ContextWindowLookup
 ):
   { readonly seat: PanelSeatModel; readonly contextWindow: number } | { readonly unknown: string } {
   let smallest: { seat: PanelSeatModel; contextWindow: number } | undefined;
+  let leastRoom = Infinity;
   for (const seat of seats) {
     const window = seatWindow(seat, registry);
     if ('unknown' in window) return window;
-    if (smallest === undefined || window.contextWindow < smallest.contextWindow) {
+    const room = window.contextWindow - seatOverhead(window.contextWindow);
+    if (room < leastRoom) {
+      leastRoom = room;
       smallest = { seat, contextWindow: window.contextWindow };
     }
   }
@@ -151,12 +163,13 @@ export function resolvePanelReadBudget(
   }
   const window = smallestWindow(seats, registry);
   if ('unknown' in window) return bindingCapFallback(bindingCapBytes, window.unknown);
-  const roomTokens = window.contextWindow - PANEL_PROMPT_OVERHEAD_TOKENS;
+  const overhead = seatOverhead(window.contextWindow);
+  const roomTokens = window.contextWindow - overhead;
   if (roomTokens <= 0) {
     return bindingCapFallback(
       bindingCapBytes,
       `smallest window ${num(window.contextWindow)} tok (${window.seat.modelId}) ≤ ` +
-        `${num(PANEL_PROMPT_OVERHEAD_TOKENS)} tok prompt overhead`
+        `${num(overhead)} tok prompt overhead`
     );
   }
   const bytesPerToken = conservativeBytesPerToken();
@@ -169,7 +182,7 @@ export function resolvePanelReadBudget(
     source: 'registry',
     detail:
       `min window ${num(window.contextWindow)} tok (${window.seat.modelId}) − ` +
-      `${num(PANEL_PROMPT_OVERHEAD_TOKENS)} × ${String(bytesPerToken)} B/tok = ${num(panelReadBudgetBytes)} B`,
+      `${num(overhead)} × ${String(bytesPerToken)} B/tok = ${num(panelReadBudgetBytes)} B`,
   };
 }
 
