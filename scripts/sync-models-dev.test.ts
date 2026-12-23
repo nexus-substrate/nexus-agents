@@ -14,6 +14,7 @@ describe('sync-models-dev fetchCatalog security bounds', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -33,12 +34,7 @@ describe('sync-models-dev fetchCatalog security bounds', () => {
   it('rejects responses with oversized Content-Length', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        headers: {
-          get: (h: string) => (h.toLowerCase() === 'content-length' ? '100000000' : null),
-        },
-      })
+      vi.fn().mockResolvedValue(new Response('', { headers: { 'content-length': '100000000' } }))
     );
 
     await expect(fetchCatalog('https://models.dev/api.json')).rejects.toThrow(/oversized/i);
@@ -46,14 +42,7 @@ describe('sync-models-dev fetchCatalog security bounds', () => {
 
   it('rejects responses with invalid schema', async () => {
     const invalidJson = JSON.stringify({ notAProvider: 'invalid' });
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        headers: { get: () => null },
-        arrayBuffer: () => Promise.resolve(new TextEncoder().encode(invalidJson).buffer),
-      })
-    );
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(invalidJson)));
 
     await expect(fetchCatalog('https://models.dev/api.json')).rejects.toThrow(/schema validation/i);
   });
