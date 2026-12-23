@@ -161,9 +161,11 @@ it('publishes a newly discovered reply limit and resets the vendor list without 
   );
   const loader = await import('./models-dev-snapshot-loader.js');
   const bundled = vi.spyOn(loader, 'loadModelsDevSnapshot');
-  const timer = startModelRefresh();
+  const cold = startModelRefresh();
   try {
     expect(bundled).not.toHaveBeenCalled();
+    await cold?.localReady;
+    expect(voteReplyTokens(id, getDefaultRegistry(), 16000)).toBe(4000);
     await vi.waitFor(
       () => {
         expect(voteReplyTokens(id, getDefaultRegistry(), 16000)).toBe(16000);
@@ -174,9 +176,21 @@ it('publishes a newly discovered reply limit and resets the vendor list without 
     );
     expect(listModelsByVendor('openai')).toContainEqual({ id });
     expect(getGlobalRegistry()).toBe(adapters);
+    // Simulate the next CLI invocation before its first ballot.
+    setLiveSnapshot(undefined);
+    setDefaultRegistry(registry);
+    expect(voteReplyTokens(id, getDefaultRegistry(), 16000)).toBe(4000);
+    const warm = startModelRefresh();
+    try {
+      await warm?.localReady;
+      expect(voteReplyTokens(id, getDefaultRegistry(), 16000)).toBe(16000);
+      expect(fetcher).toHaveBeenCalledOnce();
+    } finally {
+      clearInterval(warm?.timer);
+    }
   } finally {
     bundled.mockRestore();
-    clearInterval(timer);
+    clearInterval(cold?.timer);
     setLiveSnapshot(undefined);
     resetModelsDevByVendorCache();
     setDefaultRegistry(registry);

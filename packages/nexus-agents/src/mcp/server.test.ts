@@ -103,7 +103,9 @@ describe('MCP Server', () => {
     it('starts the catalog task for embedded servers and stops the interval on close', async () => {
       const refresh = await import('../config/models-dev-refresh.js');
       const timer = setInterval(() => undefined, 60000).unref();
-      const start = vi.spyOn(refresh, 'startModelRefresh').mockReturnValue(timer);
+      const start = vi
+        .spyOn(refresh, 'startModelRefresh')
+        .mockReturnValue({ timer, localReady: Promise.resolve() });
       const stop = vi.spyOn(globalThis, 'clearInterval');
       const result = createServer({ logger: mockLogger });
       if (!result.ok) throw new Error(result.error.message);

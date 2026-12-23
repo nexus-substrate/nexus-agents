@@ -204,12 +204,12 @@ async function update(
   await publish(snapshot);
 }
 
-export async function refreshModelsDev(
+async function prepareRefresh(
   dir: string,
   publish: Publish,
   clock: () => number = Date.now,
   minimum: () => number = () => 0
-): Promise<void> {
+): Promise<(() => Promise<void>) | undefined> {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   // Readers can use a verified body even while a different process fetches.
   // Re-read under the writer lock before deciding whether to contact the API.
@@ -221,10 +221,21 @@ export async function refreshModelsDev(
     await publish(valid);
     if (shouldWait(previous, valid, clock())) return;
   }
-  await withFileLock(join(dir, 'refresh.lock'), () => update(dir, publish, clock, minimum));
+  return () => withFileLock(join(dir, 'refresh.lock'), () => update(dir, publish, clock, minimum));
 }
 
-export function startModelRefresh(): NodeJS.Timeout | undefined {
+export async function refreshModelsDev(...args: Parameters<typeof prepareRefresh>): Promise<void> {
+  const updateCache = await prepareRefresh(...args);
+  await updateCache?.();
+}
+
+interface RefreshHandle {
+  readonly timer: NodeJS.Timeout;
+  /** Resolves after local publication, before waiting for any writer or network. */
+  readonly localReady: Promise<void>;
+}
+
+export function startModelRefresh(): RefreshHandle | undefined {
   if (!refreshEnabled()) return undefined;
   const minimum = (): number => loadModelsDevSnapshot().entries.length;
   const logger = createLogger({ component: 'models-dev-refresh' });
@@ -239,15 +250,19 @@ export function startModelRefresh(): NodeJS.Timeout | undefined {
 
     current = snapshot;
   };
-  const tick = (): void => {
-    void refreshModelsDev(nexusSharedPath('models-dev'), publish, Date.now, minimum).catch(
-      (error: unknown) => {
-        logger.warn('Catalog refresh failed; keeping available models', {
-          kind: error instanceof Error ? error.name : 'unknown',
-        });
-      }
-    );
+  const warn = (error: unknown): void => {
+    logger.warn('Catalog refresh failed; keeping available models', {
+      kind: error instanceof Error ? error.name : 'unknown',
+    });
   };
-  tick();
-  return setInterval(tick, HOUR / 4).unref();
+  const dir = nexusSharedPath('models-dev');
+  const localReady = prepareRefresh(dir, publish, Date.now, minimum)
+    .then((updateCache) => {
+      void updateCache?.().catch(warn);
+    })
+    .catch(warn);
+  const timer = setInterval(() => {
+    void refreshModelsDev(dir, publish, Date.now, minimum).catch(warn);
+  }, HOUR / 4).unref();
+  return { timer, localReady };
 }
