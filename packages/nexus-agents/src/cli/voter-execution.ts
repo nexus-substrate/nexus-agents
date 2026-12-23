@@ -262,14 +262,15 @@ function buildVoteRequest({
   signal,
 }: VoteCompletionArgs): CompletionRequest {
   const maxTokens = voteReplyTokens(adapter.modelId);
+  const prompt = buildVotePrompt(proposal, options, workspace, workspaceSha);
   const base: CompletionRequest = {
     messages: [
       // #6110: the seat judges the caller's target project, not this
       // repository's. `undefined` renders the `nexus-agents` default.
-      { role: 'system', content: budgetPrompt(maxTokens, getVoterPrompts(project)[role]) },
+      { role: 'system', content: getVoterPrompts(project)[role] },
       // #6254: and the working directory the seats run in, so a seat with
       // file tools knows where the artifact is and that reading it is expected.
-      { role: 'user', content: buildVotePrompt(proposal, options, workspace, workspaceSha) },
+      { role: 'user', content: budgetPrompt(maxTokens, prompt) },
     ],
     maxTokens,
     temperature: 0.3, // Low temperature for consistent evaluations
