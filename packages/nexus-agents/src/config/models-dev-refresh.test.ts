@@ -260,3 +260,15 @@ it('starts the retry window at response time even after waiting for cache access
     clock.mockRestore();
   }
 });
+
+it('uses the bundle size only on cold start and keeps verified user data across upgrades', async () => {
+  fetcher.mockResolvedValueOnce(respond());
+  await refreshModelsDev(dir, publish, () => hour, 6);
+  publish.mockClear();
+  await refreshModelsDev(dir, publish, () => hour * 2, 7);
+  expect(publish).toHaveBeenCalledOnce();
+  expect(fetcher).toHaveBeenCalledOnce();
+  fetcher.mockResolvedValueOnce(respond());
+  await refreshModelsDev(dir, publish, () => hour * 8, 7);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});

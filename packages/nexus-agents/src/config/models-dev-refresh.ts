@@ -143,8 +143,7 @@ function shouldWait(
 // recovery after the body rename even if the metadata commit never ran.
 async function readPrevious(
   path: string,
-  state: string,
-  minimum: number
+  state: string
 ): Promise<{ previous: Metadata; valid?: ModelsDevSnapshotLoadResult }> {
   const meta = await readMetadata(state);
   const raw = await read(path, MAX_CATALOG_PAYLOAD_BYTES);
@@ -152,7 +151,7 @@ async function readPrevious(
   const hash = digest(raw);
   if (hash !== meta.digest && hash !== meta.pendingDigest) return { previous: meta };
   const valid = cached(raw, path);
-  if (!valid || valid.entries.length * 2 < minimum) return { previous: meta };
+  if (!valid) return { previous: meta };
   const previous = hash === meta.digest ? meta : { digest: hash, next: 0 };
   return { previous, valid };
 }
@@ -165,7 +164,7 @@ async function update(
 ): Promise<void> {
   const path = join(dir, 'models.dev.json');
   const state = join(dir, 'refresh.json');
-  const { previous, valid } = await readPrevious(path, state, minimum);
+  const { previous, valid } = await readPrevious(path, state);
   if (valid) await publish(valid);
   const now = clock();
   if (shouldWait(previous, valid, now)) return;
@@ -188,7 +187,7 @@ async function update(
     );
     return;
   }
-  const snapshot = project(result.catalog, path, Math.max(minimum, valid?.entries.length ?? 0));
+  const snapshot = project(result.catalog, path, valid?.entries.length ?? minimum);
   checkRetention(valid, snapshot);
   const pendingDigest = digest(result.raw);
   await atomic(state, JSON.stringify({ ...prior, next: now + HOUR / 4, pendingDigest }));
