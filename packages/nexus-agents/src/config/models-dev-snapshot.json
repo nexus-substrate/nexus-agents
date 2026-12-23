@@ -56,10 +56,20 @@
         "inputPer1M": 10,
         "outputPer1M": 50
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-fable-5-1",
@@ -107,10 +117,20 @@
         "inputPer1M": 10,
         "outputPer1M": 50
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-fable-5-2",
@@ -150,10 +170,20 @@
         "inputPer1M": 8,
         "outputPer1M": 40
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-haiku-4-5",
@@ -226,10 +256,20 @@
         "inputPer1M": 1,
         "outputPer1M": 5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-haiku-4-5-20251001",
@@ -269,10 +309,20 @@
         "inputPer1M": 1,
         "outputPer1M": 5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-haiku-4-5@20251001",
@@ -345,10 +395,20 @@
         "inputPer1M": 1,
         "outputPer1M": 5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-haiku-5-5",
@@ -431,10 +491,20 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-haiku-5-5@default",
@@ -517,10 +587,20 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-5",
@@ -576,10 +656,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-5-20251101",
@@ -611,10 +701,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-5@20251101",
@@ -670,10 +770,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-6",
@@ -743,10 +853,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-6@default",
@@ -816,10 +936,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-7",
@@ -897,10 +1027,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-7@default",
@@ -978,10 +1118,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-8",
@@ -1064,10 +1214,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-4-8@default",
@@ -1150,10 +1310,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-5",
@@ -1234,10 +1404,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-5-5",
@@ -1329,10 +1509,20 @@
         "inputPer1M": 4,
         "outputPer1M": 20
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-5-5@default",
@@ -1424,10 +1614,20 @@
         "inputPer1M": 4,
         "outputPer1M": 20
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-5-6",
@@ -1479,10 +1679,20 @@
         "inputPer1M": 4,
         "outputPer1M": 20
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-5-6@default",
@@ -1534,10 +1744,20 @@
         "inputPer1M": 4,
         "outputPer1M": 20
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-opus-5@default",
@@ -1618,10 +1838,20 @@
         "inputPer1M": 5,
         "outputPer1M": 25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-4-6",
@@ -1704,10 +1934,20 @@
         "inputPer1M": 3,
         "outputPer1M": 15
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-4-6@default",
@@ -1790,10 +2030,20 @@
         "inputPer1M": 3,
         "outputPer1M": 15
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-5",
@@ -1878,10 +2128,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-5-5",
@@ -1972,10 +2232,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-5-5@default",
@@ -2066,10 +2336,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-5-6",
@@ -2121,10 +2401,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-5-6@default",
@@ -2176,10 +2466,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "claude-sonnet-5@default",
@@ -2264,10 +2564,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "codestral-2508",
@@ -2300,9 +2610,16 @@
         "inputPer1M": 0.3,
         "outputPer1M": 0.9
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "deep-research-max-preview-04-2026",
@@ -2316,7 +2633,10 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["edenai", "google"],
+      "gateways": [
+        "edenai",
+        "google"
+      ],
       "displayName": "Deep Research Max Preview (Apr-21-2026)",
       "verifiedAt": "2026-04-21",
       "contextWindow": 1048576,
@@ -2325,10 +2645,23 @@
         "inputPer1M": 2,
         "outputPer1M": 12
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text", "image"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ]
     },
     {
       "id": "deep-research-preview-04-2026",
@@ -2342,7 +2675,10 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["edenai", "google"],
+      "gateways": [
+        "edenai",
+        "google"
+      ],
       "displayName": "Deep Research Preview (Apr-21-2026)",
       "verifiedAt": "2026-04-21",
       "contextWindow": 1048576,
@@ -2351,10 +2687,23 @@
         "inputPer1M": 2,
         "outputPer1M": 12
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text", "image"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ]
     },
     {
       "id": "deepseek-v4-flash",
@@ -2405,10 +2754,19 @@
         "inputPer1M": 0.15,
         "outputPer1M": 0.6
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "deepseek-v4-flash-vision-exp",
@@ -2422,7 +2780,14 @@
       "quirks": [],
       "profileId": "models-dev-deepseek",
       "source": "models-dev",
-      "gateways": ["aihubmix", "concentrate", "deepseek", "edenai", "llmgateway", "opencode"],
+      "gateways": [
+        "aihubmix",
+        "concentrate",
+        "deepseek",
+        "edenai",
+        "llmgateway",
+        "opencode"
+      ],
       "displayName": "DeepSeek V4 Flash Vision Exp",
       "verifiedAt": "2026-12-14",
       "contextWindow": 1048576,
@@ -2431,10 +2796,19 @@
         "inputPer1M": 0.15,
         "outputPer1M": 0.6
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "deepseek-v4-pro",
@@ -2501,10 +2875,18 @@
         "inputPer1M": 0.66,
         "outputPer1M": 1.98
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-2.5-flash",
@@ -2550,10 +2932,22 @@
         "inputPer1M": 0.3,
         "outputPer1M": 2.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "audio", "video", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-2.5-flash-image",
@@ -2587,8 +2981,15 @@
         "inputPer1M": 0.3,
         "outputPer1M": 2.5
       },
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text", "image"]
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ]
     },
     {
       "id": "gemini-2.5-flash-lite",
@@ -2631,10 +3032,22 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0.4
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "audio", "video", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-2.5-flash-preview-tts",
@@ -2680,8 +3093,12 @@
         "inputPer1M": 0.5,
         "outputPer1M": 10
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["audio"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "audio"
+      ]
     },
     {
       "id": "gemini-2.5-flash-tts",
@@ -2727,8 +3144,12 @@
         "inputPer1M": 0.5,
         "outputPer1M": 10
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["audio"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "audio"
+      ]
     },
     {
       "id": "gemini-2.5-pro",
@@ -2774,10 +3195,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "audio", "video", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-2.5-pro-preview-tts",
@@ -2823,8 +3256,12 @@
         "inputPer1M": 1,
         "outputPer1M": 20
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["audio"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "audio"
+      ]
     },
     {
       "id": "gemini-2.5-pro-tts",
@@ -2870,8 +3307,12 @@
         "inputPer1M": 1,
         "outputPer1M": 20
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["audio"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "audio"
+      ]
     },
     {
       "id": "gemini-3-flash-preview",
@@ -2927,10 +3368,22 @@
         "inputPer1M": 0.5,
         "outputPer1M": 3
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3-pro-image",
@@ -2969,9 +3422,18 @@
         "inputPer1M": 2,
         "outputPer1M": 12
       },
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text", "image"]
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ]
     },
     {
       "id": "gemini-3.1-flash-image",
@@ -3008,9 +3470,19 @@
         "inputPer1M": 0.5,
         "outputPer1M": 3
       },
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf"],
-      "outputModalities": ["text", "image"]
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ]
     },
     {
       "id": "gemini-3.1-flash-lite",
@@ -3065,10 +3537,22 @@
         "inputPer1M": 0.25,
         "outputPer1M": 1.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3.1-flash-lite-image",
@@ -3101,9 +3585,19 @@
         "inputPer1M": 0.25,
         "outputPer1M": 1.5
       },
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf"],
-      "outputModalities": ["text", "image"]
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ]
     },
     {
       "id": "gemini-3.1-flash-live-preview",
@@ -3117,7 +3611,9 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["google"],
+      "gateways": [
+        "google"
+      ],
       "displayName": "Gemini 3.1 Flash Live Preview",
       "verifiedAt": "2026-03-26",
       "contextWindow": 131072,
@@ -3126,10 +3622,22 @@
         "inputPer1M": 0.75,
         "outputPer1M": 4.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio"],
-      "outputModalities": ["text", "audio"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ]
     },
     {
       "id": "gemini-3.1-flash-tts-preview",
@@ -3143,7 +3651,9 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["google"],
+      "gateways": [
+        "google"
+      ],
       "displayName": "Gemini 3.1 Flash TTS Preview",
       "verifiedAt": "2026-04-15",
       "contextWindow": 8192,
@@ -3152,8 +3662,12 @@
         "inputPer1M": 1,
         "outputPer1M": 20
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["audio"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "audio"
+      ]
     },
     {
       "id": "gemini-3.1-pro-preview",
@@ -3221,10 +3735,22 @@
         "inputPer1M": 2,
         "outputPer1M": 12
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3.1-pro-preview-customtools",
@@ -3292,10 +3818,22 @@
         "inputPer1M": 2,
         "outputPer1M": 12
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3.5-flash",
@@ -3353,10 +3891,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 9
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3.5-flash-lite",
@@ -3424,10 +3974,22 @@
         "inputPer1M": 0.3,
         "outputPer1M": 2.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3.5-live-translate-preview",
@@ -3441,7 +4003,10 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["google", "vercel"],
+      "gateways": [
+        "google",
+        "vercel"
+      ],
       "displayName": "Gemini 3.5 Live Translate Preview",
       "verifiedAt": "2026-06-09",
       "contextWindow": 16384,
@@ -3450,8 +4015,13 @@
         "inputPer1M": 3.5,
         "outputPer1M": 21
       },
-      "inputModalities": ["audio"],
-      "outputModalities": ["audio", "text"]
+      "inputModalities": [
+        "audio"
+      ],
+      "outputModalities": [
+        "audio",
+        "text"
+      ]
     },
     {
       "id": "gemini-3.6-flash",
@@ -3508,10 +4078,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3.7-flash",
@@ -3566,10 +4148,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-3.8-flash",
@@ -3645,10 +4239,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-4-argon",
@@ -3717,10 +4323,22 @@
         "inputPer1M": 4,
         "outputPer1M": 20
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-4-carbon",
@@ -3789,10 +4407,22 @@
         "inputPer1M": 4,
         "outputPer1M": 20
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-4-hydrogen",
@@ -3861,10 +4491,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-4-neon",
@@ -3933,10 +4575,22 @@
         "inputPer1M": 3,
         "outputPer1M": 15
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-embedding-001",
@@ -3982,8 +4636,12 @@
         "inputPer1M": 0.15,
         "outputPer1M": 0
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-embedding-2",
@@ -4029,8 +4687,16 @@
         "inputPer1M": 0.2,
         "outputPer1M": 0
       },
-      "inputModalities": ["text", "image", "audio", "video", "pdf"],
-      "outputModalities": ["text"]
+      "inputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-flash-latest",
@@ -4063,10 +4729,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-flash-lite-latest",
@@ -4080,7 +4758,12 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["google", "merge-gateway", "nano-gpt", "orcarouter"],
+      "gateways": [
+        "google",
+        "merge-gateway",
+        "nano-gpt",
+        "orcarouter"
+      ],
       "displayName": "Gemini Flash-Lite Latest",
       "verifiedAt": "2026-07-21",
       "contextWindow": 1048576,
@@ -4089,10 +4772,22 @@
         "inputPer1M": 0.3,
         "outputPer1M": 2.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-helium",
@@ -4138,10 +4833,22 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemini-nano-banana-2.1",
@@ -4155,7 +4862,15 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["edenai", "google-vertex", "kilo", "nano-gpt", "openrouter", "saygm", "vercel"],
+      "gateways": [
+        "edenai",
+        "google-vertex",
+        "kilo",
+        "nano-gpt",
+        "openrouter",
+        "saygm",
+        "vercel"
+      ],
       "displayName": "Nano Banana 2.1",
       "verifiedAt": "2026-10-06",
       "contextWindow": 131072,
@@ -4164,9 +4879,19 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf"],
-      "outputModalities": ["text", "image"]
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text",
+        "image"
+      ]
     },
     {
       "id": "gemini-pro-latest",
@@ -4198,10 +4923,22 @@
         "inputPer1M": 2,
         "outputPer1M": 12
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "audio", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemma-4-26b-a4b-it",
@@ -4215,7 +4952,15 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["adaption", "cortecs", "google", "hyper", "llmgateway", "requesty", "scaleway"],
+      "gateways": [
+        "adaption",
+        "cortecs",
+        "google",
+        "hyper",
+        "llmgateway",
+        "requesty",
+        "scaleway"
+      ],
       "displayName": "Gemma 4 26B A4B IT",
       "verifiedAt": "2026-04-02",
       "contextWindow": 262144,
@@ -4224,10 +4969,19 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gemma-4-31b-it",
@@ -4241,7 +4995,14 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["adaption", "cortecs", "google", "llmgateway", "opper", "requesty"],
+      "gateways": [
+        "adaption",
+        "cortecs",
+        "google",
+        "llmgateway",
+        "opper",
+        "requesty"
+      ],
       "displayName": "Gemma 4 31B IT",
       "verifiedAt": "2026-04-02",
       "contextWindow": 262144,
@@ -4250,10 +5011,19 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "glm-5.2",
@@ -4311,10 +5081,18 @@
         "inputPer1M": 1.4,
         "outputPer1M": 4.4
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-4.1",
@@ -4371,9 +5149,17 @@
         "inputPer1M": 2,
         "outputPer1M": 8
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-4.1-mini",
@@ -4427,9 +5213,17 @@
         "inputPer1M": 0.4,
         "outputPer1M": 1.6
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-4o",
@@ -4480,9 +5274,17 @@
         "inputPer1M": 2.5,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-4o-2024-08-06",
@@ -4515,9 +5317,16 @@
         "inputPer1M": 2.5,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-4o-2024-11-20",
@@ -4551,9 +5360,16 @@
         "inputPer1M": 2.5,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-4o-mini",
@@ -4604,9 +5420,17 @@
         "inputPer1M": 0.15,
         "outputPer1M": 0.6
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.1",
@@ -4643,10 +5467,19 @@
         "inputPer1M": 1.25,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.2",
@@ -4681,10 +5514,19 @@
         "inputPer1M": 1.75,
         "outputPer1M": 14
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.2-pro",
@@ -4698,7 +5540,12 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "jiekou", "llmgateway", "openai"],
+      "gateways": [
+        "edenai",
+        "jiekou",
+        "llmgateway",
+        "openai"
+      ],
       "displayName": "GPT-5.2 Pro",
       "verifiedAt": "2025-12-11",
       "contextWindow": 400000,
@@ -4707,10 +5554,19 @@
         "inputPer1M": 21,
         "outputPer1M": 168
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.3-codex",
@@ -4748,10 +5604,20 @@
         "inputPer1M": 1.75,
         "outputPer1M": 14
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.4",
@@ -4798,10 +5664,20 @@
         "inputPer1M": 2.5,
         "outputPer1M": 15
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.4-mini",
@@ -4842,10 +5718,19 @@
         "inputPer1M": 0.75,
         "outputPer1M": 4.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.4-nano",
@@ -4884,10 +5769,19 @@
         "inputPer1M": 0.2,
         "outputPer1M": 1.25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.4-pro",
@@ -4920,10 +5814,19 @@
         "inputPer1M": 30,
         "outputPer1M": 180
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.5",
@@ -4973,10 +5876,20 @@
         "inputPer1M": 5,
         "outputPer1M": 30
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.5-pro",
@@ -5008,10 +5921,20 @@
         "inputPer1M": 30,
         "outputPer1M": 180
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.6",
@@ -5025,7 +5948,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["openai", "xpersona"],
+      "gateways": [
+        "openai",
+        "xpersona"
+      ],
       "displayName": "GPT-5.6",
       "verifiedAt": "2026-07-09",
       "contextWindow": 1050000,
@@ -5034,10 +5960,20 @@
         "inputPer1M": 5,
         "outputPer1M": 30
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.6-luna",
@@ -5092,10 +6028,20 @@
         "inputPer1M": 0.2,
         "outputPer1M": 1.2
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.6-sol",
@@ -5151,10 +6097,20 @@
         "inputPer1M": 5,
         "outputPer1M": 30
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-5.6-terra",
@@ -5208,10 +6164,20 @@
         "inputPer1M": 2,
         "outputPer1M": 12
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6-astra",
@@ -5273,10 +6239,20 @@
         "inputPer1M": 10,
         "outputPer1M": 50
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6-astra-healthcare",
@@ -5290,7 +6266,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "openai"],
+      "gateways": [
+        "edenai",
+        "openai"
+      ],
       "displayName": "GPT-6 Astra Healthcare",
       "verifiedAt": "2026-11-24",
       "contextWindow": 1050000,
@@ -5299,10 +6278,20 @@
         "inputPer1M": 10,
         "outputPer1M": 50
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6-luna",
@@ -5361,10 +6350,20 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6-luna-healthcare",
@@ -5378,7 +6377,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "openai"],
+      "gateways": [
+        "edenai",
+        "openai"
+      ],
       "displayName": "GPT-6 Luna Healthcare",
       "verifiedAt": "2026-12-11",
       "contextWindow": 1050000,
@@ -5387,10 +6389,20 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6-sol",
@@ -5444,10 +6456,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.1-sol",
@@ -5504,10 +6526,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.1-sol-healthcare",
@@ -5521,7 +6553,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "openai"],
+      "gateways": [
+        "edenai",
+        "openai"
+      ],
       "displayName": "GPT-6.1 Sol Healthcare",
       "verifiedAt": "2026-11-24",
       "contextWindow": 1050000,
@@ -5530,10 +6565,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.1-terra",
@@ -5578,10 +6623,20 @@
         "inputPer1M": 1,
         "outputPer1M": 5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.1-terra-healthcare",
@@ -5595,7 +6650,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "openai"],
+      "gateways": [
+        "edenai",
+        "openai"
+      ],
       "displayName": "GPT-6.1 Terra Healthcare",
       "verifiedAt": "2026-12-11",
       "contextWindow": 1050000,
@@ -5604,10 +6662,20 @@
         "inputPer1M": 1,
         "outputPer1M": 5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.2-astra",
@@ -5650,10 +6718,20 @@
         "inputPer1M": 8,
         "outputPer1M": 40
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.2-astra-healthcare",
@@ -5667,7 +6745,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "openai"],
+      "gateways": [
+        "edenai",
+        "openai"
+      ],
       "displayName": "GPT-6.2 Astra Healthcare",
       "verifiedAt": "2026-11-24",
       "contextWindow": 1050000,
@@ -5676,10 +6757,20 @@
         "inputPer1M": 8,
         "outputPer1M": 40
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.2-sol",
@@ -5722,10 +6813,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.2-sol-healthcare",
@@ -5739,7 +6840,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "openai"],
+      "gateways": [
+        "edenai",
+        "openai"
+      ],
       "displayName": "GPT-6.2 Sol Healthcare",
       "verifiedAt": "2026-11-24",
       "contextWindow": 1050000,
@@ -5748,10 +6852,20 @@
         "inputPer1M": 2,
         "outputPer1M": 10
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.3-astra",
@@ -5789,10 +6903,21 @@
         "inputPer1M": 8,
         "outputPer1M": 40
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf", "audio"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-6.3-astra-healthcare",
@@ -5806,7 +6931,10 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["edenai", "openai"],
+      "gateways": [
+        "edenai",
+        "openai"
+      ],
       "displayName": "GPT-6.3 Astra Healthcare",
       "verifiedAt": "2026-12-11",
       "contextWindow": 1050000,
@@ -5815,10 +6943,21 @@
         "inputPer1M": 8,
         "outputPer1M": 40
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf", "audio"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-daybreak-blue-latest",
@@ -5832,7 +6971,9 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["openai"],
+      "gateways": [
+        "openai"
+      ],
       "displayName": "Daybreak Blue",
       "verifiedAt": "2026-08-07",
       "contextWindow": 1050000,
@@ -5841,10 +6982,20 @@
         "inputPer1M": 5,
         "outputPer1M": 30
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-daybreak-red-latest",
@@ -5858,7 +7009,9 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["openai"],
+      "gateways": [
+        "openai"
+      ],
       "displayName": "Daybreak Red",
       "verifiedAt": "2026-08-07",
       "contextWindow": 400000,
@@ -5867,10 +7020,19 @@
         "inputPer1M": 12.5,
         "outputPer1M": 75
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "gpt-image-2",
@@ -5884,12 +7046,23 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["aihubmix", "azure", "azure-cognitive-services", "kenari", "openai"],
+      "gateways": [
+        "aihubmix",
+        "azure",
+        "azure-cognitive-services",
+        "kenari",
+        "openai"
+      ],
       "verifiedAt": "2026-04-21",
       "contextWindow": 0,
       "maxOutputTokens": 0,
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["image"]
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "image"
+      ]
     },
     {
       "id": "kimi-k3",
@@ -5964,10 +7137,19 @@
         "inputPer1M": 3,
         "outputPer1M": 15
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "kimi-k3.1-pro",
@@ -6034,10 +7216,19 @@
         "inputPer1M": 1.837,
         "outputPer1M": 9.611
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "lyria-3-clip-preview",
@@ -6051,13 +7242,21 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["google"],
+      "gateways": [
+        "google"
+      ],
       "displayName": "Lyria 3 Clip Preview",
       "verifiedAt": "2026-03-25",
       "contextWindow": 131072,
       "maxOutputTokens": 65536,
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text", "audio"]
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ]
     },
     {
       "id": "lyria-3-pro-preview",
@@ -6071,13 +7270,21 @@
       "quirks": [],
       "profileId": "models-dev-google",
       "source": "models-dev",
-      "gateways": ["google"],
+      "gateways": [
+        "google"
+      ],
       "displayName": "Lyria 3 Pro Preview",
       "verifiedAt": "2026-03-25",
       "contextWindow": 131072,
       "maxOutputTokens": 65536,
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text", "audio"]
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text",
+        "audio"
+      ]
     },
     {
       "id": "mistral-embed",
@@ -6141,8 +7348,12 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-large-2512",
@@ -6206,9 +7417,17 @@
         "inputPer1M": 0.5,
         "outputPer1M": 1.5
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-large-4",
@@ -6272,10 +7491,20 @@
         "inputPer1M": 0.7,
         "outputPer1M": 2.1
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-large-latest",
@@ -6339,10 +7568,20 @@
         "inputPer1M": 0.7,
         "outputPer1M": 2.1
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-medium-2604",
@@ -6406,10 +7645,20 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-medium-3",
@@ -6473,9 +7722,16 @@
         "inputPer1M": 0.4,
         "outputPer1M": 2
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-medium-latest",
@@ -6539,10 +7795,20 @@
         "inputPer1M": 1.5,
         "outputPer1M": 7.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-small-2503",
@@ -6602,9 +7868,16 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0.3
       },
-      "toolCapabilities": ["function_calling"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-small-2603",
@@ -6664,10 +7937,20 @@
         "inputPer1M": 0.15,
         "outputPer1M": 0.6
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "mistral-small-latest",
@@ -6727,10 +8010,20 @@
         "inputPer1M": 0.15,
         "outputPer1M": 0.6
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "moonshotai/kimi-k3.1-pro",
@@ -6773,10 +8066,20 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "muse-ember-1.0",
@@ -6790,7 +8093,12 @@
       "quirks": [],
       "profileId": "models-dev-meta",
       "source": "models-dev",
-      "gateways": ["abacus", "llmgateway", "meta", "opencode"],
+      "gateways": [
+        "abacus",
+        "llmgateway",
+        "meta",
+        "opencode"
+      ],
       "displayName": "Muse Ember",
       "verifiedAt": "2026-11-09",
       "contextWindow": 1048576,
@@ -6799,10 +8107,22 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0.5
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf", "audio"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "muse-ember-1.1",
@@ -6834,10 +8154,22 @@
         "inputPer1M": 0.07,
         "outputPer1M": 0.35
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf", "audio"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "muse-spark-1.2",
@@ -6870,10 +8202,22 @@
         "inputPer1M": 1.25,
         "outputPer1M": 4.25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf", "audio"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "muse-spark-1.3",
@@ -6907,10 +8251,22 @@
         "inputPer1M": 1.25,
         "outputPer1M": 4.25
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf", "audio"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "muse-wonder-1.0",
@@ -6943,10 +8299,22 @@
         "inputPer1M": 4,
         "outputPer1M": 20
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf", "audio"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf",
+        "audio"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "nvidia/nemotron-3-ultra-550b-a55b",
@@ -6979,10 +8347,18 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "qwen/qwen4-35b-a3b",
@@ -7019,10 +8395,19 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "qwen3.5-plus",
@@ -7054,10 +8439,20 @@
         "inputPer1M": 0.4,
         "outputPer1M": 2.4
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "qwen3.6-plus",
@@ -7094,10 +8489,20 @@
         "inputPer1M": 0.5,
         "outputPer1M": 3
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "qwen3.8-flash",
@@ -7139,10 +8544,20 @@
         "inputPer1M": 0.113,
         "outputPer1M": 0.382
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "qwen3.8-max",
@@ -7194,10 +8609,21 @@
         "inputPer1M": 2,
         "outputPer1M": 6
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "video", "pdf"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "video",
+        "pdf"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "qwen3.8-omni-flash",
@@ -7229,10 +8655,21 @@
         "inputPer1M": 0.15,
         "outputPer1M": 0.47
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image", "audio", "video"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "text-embedding-3-large",
@@ -7246,7 +8683,12 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["azure", "azure-cognitive-services", "openai", "sap-ai-core"],
+      "gateways": [
+        "azure",
+        "azure-cognitive-services",
+        "openai",
+        "sap-ai-core"
+      ],
       "verifiedAt": "2024-01-25",
       "contextWindow": 8191,
       "maxOutputTokens": 3072,
@@ -7254,8 +8696,12 @@
         "inputPer1M": 0.13,
         "outputPer1M": 0
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "text-embedding-3-small",
@@ -7269,7 +8715,12 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["azure", "azure-cognitive-services", "openai", "sap-ai-core"],
+      "gateways": [
+        "azure",
+        "azure-cognitive-services",
+        "openai",
+        "sap-ai-core"
+      ],
       "verifiedAt": "2024-01-25",
       "contextWindow": 8191,
       "maxOutputTokens": 1536,
@@ -7277,8 +8728,12 @@
         "inputPer1M": 0.02,
         "outputPer1M": 0
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "text-embedding-ada-002",
@@ -7292,7 +8747,11 @@
       "quirks": [],
       "profileId": "models-dev-openai",
       "source": "models-dev",
-      "gateways": ["azure", "azure-cognitive-services", "openai"],
+      "gateways": [
+        "azure",
+        "azure-cognitive-services",
+        "openai"
+      ],
       "verifiedAt": "2022-12-15",
       "contextWindow": 8192,
       "maxOutputTokens": 1536,
@@ -7300,8 +8759,12 @@
         "inputPer1M": 0.1,
         "outputPer1M": 0
       },
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "thinkingmachines/inkling-2-mini",
@@ -7334,10 +8797,18 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "thinkingmachines/inkling-2-small",
@@ -7351,7 +8822,15 @@
       "quirks": [],
       "profileId": "models-dev-nvidia",
       "source": "models-dev",
-      "gateways": ["kilo", "nano-gpt", "nvidia", "openrouter", "prime", "trustedrouter", "vercel"],
+      "gateways": [
+        "kilo",
+        "nano-gpt",
+        "nvidia",
+        "openrouter",
+        "prime",
+        "trustedrouter",
+        "vercel"
+      ],
       "displayName": "Inkling 2 Small",
       "verifiedAt": "2026-11-05",
       "contextWindow": 1048576,
@@ -7360,10 +8839,19 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     },
     {
       "id": "z-ai/glm-5.3-flash",
@@ -7413,10 +8901,19 @@
         "inputPer1M": 0,
         "outputPer1M": 0
       },
-      "toolCapabilities": ["function_calling"],
-      "specialFeatures": ["extended_thinking"],
-      "inputModalities": ["text", "image"],
-      "outputModalities": ["text"]
+      "toolCapabilities": [
+        "function_calling"
+      ],
+      "specialFeatures": [
+        "extended_thinking"
+      ],
+      "inputModalities": [
+        "text",
+        "image"
+      ],
+      "outputModalities": [
+        "text"
+      ]
     }
   ],
   "gatewaysByModel": {
@@ -8922,8 +10419,14 @@
       "nano-gpt",
       "openrouter"
     ],
-    "deep-research-max-preview-04-2026": ["edenai", "google"],
-    "deep-research-preview-04-2026": ["edenai", "google"],
+    "deep-research-max-preview-04-2026": [
+      "edenai",
+      "google"
+    ],
+    "deep-research-preview-04-2026": [
+      "edenai",
+      "google"
+    ],
     "deepseek-v4-flash": [
       "above",
       "adaption",
@@ -9293,8 +10796,12 @@
       "steadyrouter",
       "vercel"
     ],
-    "gemini-3.1-flash-live-preview": ["google"],
-    "gemini-3.1-flash-tts-preview": ["google"],
+    "gemini-3.1-flash-live-preview": [
+      "google"
+    ],
+    "gemini-3.1-flash-tts-preview": [
+      "google"
+    ],
     "gemini-3.1-pro-preview": [
       "302ai",
       "abacus",
@@ -9469,7 +10976,10 @@
       "venice",
       "vercel"
     ],
-    "gemini-3.5-live-translate-preview": ["google", "vercel"],
+    "gemini-3.5-live-translate-preview": [
+      "google",
+      "vercel"
+    ],
     "gemini-3.6-flash": [
       "302ai",
       "abacus",
@@ -9839,7 +11349,12 @@
       "orcarouter",
       "vercel"
     ],
-    "gemini-flash-lite-latest": ["google", "merge-gateway", "nano-gpt", "orcarouter"],
+    "gemini-flash-lite-latest": [
+      "google",
+      "merge-gateway",
+      "nano-gpt",
+      "orcarouter"
+    ],
     "gemini-helium": [
       "abacus",
       "aixy",
@@ -9892,7 +11407,14 @@
       "requesty",
       "scaleway"
     ],
-    "gemma-4-31b-it": ["adaption", "cortecs", "google", "llmgateway", "opper", "requesty"],
+    "gemma-4-31b-it": [
+      "adaption",
+      "cortecs",
+      "google",
+      "llmgateway",
+      "opper",
+      "requesty"
+    ],
     "glm-5.2": [
       "302ai",
       "above",
@@ -10105,7 +11627,12 @@
       "opencode",
       "sap-ai-core"
     ],
-    "gpt-5.2-pro": ["edenai", "jiekou", "llmgateway", "openai"],
+    "gpt-5.2-pro": [
+      "edenai",
+      "jiekou",
+      "llmgateway",
+      "openai"
+    ],
     "gpt-5.3-codex": [
       "abacus",
       "aihubmix",
@@ -10232,7 +11759,10 @@
       "requesty",
       "saygm"
     ],
-    "gpt-5.6": ["openai", "xpersona"],
+    "gpt-5.6": [
+      "openai",
+      "xpersona"
+    ],
     "gpt-5.6-luna": [
       "302ai",
       "abacus",
@@ -10372,7 +11902,10 @@
       "vivgrid",
       "xxapi"
     ],
-    "gpt-6-astra-healthcare": ["edenai", "openai"],
+    "gpt-6-astra-healthcare": [
+      "edenai",
+      "openai"
+    ],
     "gpt-6-luna": [
       "302ai",
       "abacus",
@@ -10410,7 +11943,10 @@
       "uplinkswitch",
       "vivgrid"
     ],
-    "gpt-6-luna-healthcare": ["edenai", "openai"],
+    "gpt-6-luna-healthcare": [
+      "edenai",
+      "openai"
+    ],
     "gpt-6-sol": [
       "302ai",
       "abacus",
@@ -10478,7 +12014,10 @@
       "vivgrid",
       "xxapi"
     ],
-    "gpt-6.1-sol-healthcare": ["edenai", "openai"],
+    "gpt-6.1-sol-healthcare": [
+      "edenai",
+      "openai"
+    ],
     "gpt-6.1-terra": [
       "302ai",
       "abacus",
@@ -10502,7 +12041,10 @@
       "tokenharbor",
       "vivgrid"
     ],
-    "gpt-6.1-terra-healthcare": ["edenai", "openai"],
+    "gpt-6.1-terra-healthcare": [
+      "edenai",
+      "openai"
+    ],
     "gpt-6.2-astra": [
       "302ai",
       "abacus",
@@ -10524,7 +12066,10 @@
       "tokenharbor",
       "vivgrid"
     ],
-    "gpt-6.2-astra-healthcare": ["edenai", "openai"],
+    "gpt-6.2-astra-healthcare": [
+      "edenai",
+      "openai"
+    ],
     "gpt-6.2-sol": [
       "302ai",
       "abacus",
@@ -10546,7 +12091,10 @@
       "tokenharbor",
       "vivgrid"
     ],
-    "gpt-6.2-sol-healthcare": ["edenai", "openai"],
+    "gpt-6.2-sol-healthcare": [
+      "edenai",
+      "openai"
+    ],
     "gpt-6.3-astra": [
       "302ai",
       "abacus",
@@ -10563,10 +12111,23 @@
       "requesty",
       "saygm"
     ],
-    "gpt-6.3-astra-healthcare": ["edenai", "openai"],
-    "gpt-daybreak-blue-latest": ["openai"],
-    "gpt-daybreak-red-latest": ["openai"],
-    "gpt-image-2": ["aihubmix", "azure", "azure-cognitive-services", "kenari", "openai"],
+    "gpt-6.3-astra-healthcare": [
+      "edenai",
+      "openai"
+    ],
+    "gpt-daybreak-blue-latest": [
+      "openai"
+    ],
+    "gpt-daybreak-red-latest": [
+      "openai"
+    ],
+    "gpt-image-2": [
+      "aihubmix",
+      "azure",
+      "azure-cognitive-services",
+      "kenari",
+      "openai"
+    ],
     "kimi-k3": [
       "302ai",
       "abliteratedllm",
@@ -10665,8 +12226,12 @@
       "tokenharbor",
       "volcengine-coding-plan"
     ],
-    "lyria-3-clip-preview": ["google"],
-    "lyria-3-pro-preview": ["google"],
+    "lyria-3-clip-preview": [
+      "google"
+    ],
+    "lyria-3-pro-preview": [
+      "google"
+    ],
     "mistral-embed": [
       "302ai",
       "aimlapi",
@@ -11096,7 +12661,12 @@
       "vercel",
       "wallaby"
     ],
-    "muse-ember-1.0": ["abacus", "llmgateway", "meta", "opencode"],
+    "muse-ember-1.0": [
+      "abacus",
+      "llmgateway",
+      "meta",
+      "opencode"
+    ],
     "muse-ember-1.1": [
       "azure",
       "azure-cognitive-services",
@@ -11252,9 +12822,23 @@
       "llmgateway",
       "opencode"
     ],
-    "text-embedding-3-large": ["azure", "azure-cognitive-services", "openai", "sap-ai-core"],
-    "text-embedding-3-small": ["azure", "azure-cognitive-services", "openai", "sap-ai-core"],
-    "text-embedding-ada-002": ["azure", "azure-cognitive-services", "openai"],
+    "text-embedding-3-large": [
+      "azure",
+      "azure-cognitive-services",
+      "openai",
+      "sap-ai-core"
+    ],
+    "text-embedding-3-small": [
+      "azure",
+      "azure-cognitive-services",
+      "openai",
+      "sap-ai-core"
+    ],
+    "text-embedding-ada-002": [
+      "azure",
+      "azure-cognitive-services",
+      "openai"
+    ],
     "thinkingmachines/inkling-2-mini": [
       "kilo",
       "munito",

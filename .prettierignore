@@ -21,3 +21,6 @@ skills/documentation-management/pipeline-notes/3596-inject-governance-ts-extract
 
 # Preserve pinned upstream schema bytes and their integrity assertion (#7560).
 scripts/fixtures/mcp-registry-server.schema-2025-12-11.json
+
+# Keep sync-models-dev.ts output byte-identical for snapshot drift checks.
+packages/nexus-agents/src/config/models-dev-snapshot.json
