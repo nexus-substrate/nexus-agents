@@ -414,10 +414,10 @@ export async function executeSingleVoteAttempt(
     role,
     proposal,
     adapter,
-    timeoutMs: budget.remainingMs,
     project: context.project,
     workspace: context.workspace,
     ...context,
+    timeoutMs: budget.remainingMs,
   };
   let completion = await runVoteCompletion({ ...completionArgs, withResponseFormat: true });
   // #3497: retry once WITHOUT responseFormat when the backend rejects the

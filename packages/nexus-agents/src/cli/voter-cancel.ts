@@ -10,7 +10,6 @@
  * @module cli/voter-cancel
  */
 import { createLogger } from '../core/logger.js';
-import { warmModelMetadata } from '../adapters/model-metadata.js';
 import { UNRESOLVED_MODEL_ID } from '../config/model-equivalence.js';
 import type { IModelAdapter } from '../core/types/model.js';
 import { raceAbort } from '../adapters/abort-utils.js';
@@ -91,7 +90,7 @@ export async function resolveSeatTimeout(
     const start = performance.now();
     const signal = seatSignal(timeoutMs, cancel);
     try {
-      await warmModelMetadata([adapter], signal);
+      await raceAbort(adapter.countTokens(''), signal);
     } catch {
       if (!signal.aborted)
         createLogger({ component: 'voter-execution' }).warn(

@@ -716,6 +716,54 @@ describe('voter-execution', () => {
       confidence: 0.8,
     });
 
+    it.each([400, 11000])(
+      'charges %i ms of model selection against the seat before packing',
+      async (ms) => {
+        const registry = getDefaultRegistry();
+        const selected = 'claude-fable-5';
+        const entry = registry.getEntry(selected);
+        vi.spyOn(registry, 'getEntry').mockReturnValue({ ...entry, maxOutputTokens: 1200 });
+        let model: string = UNRESOLVED_MODEL_ID;
+        const adapter = {
+          ...mockAdapter,
+          get modelId() {
+            return model;
+          },
+          countTokens: async () => {
+            await new Promise((resolve) => setTimeout(resolve, ms));
+            model = selected;
+            return 0;
+          },
+        };
+        vi.mocked(mockAdapter.complete).mockResolvedValue({
+          ok: true,
+          value: {
+            content: [{ type: 'text', text: VALID_VOTE_JSON }],
+            stopReason: 'end_turn',
+            model: selected,
+          },
+        });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+        try {
+          const result = executeWithRetries({
+            role: 'devex',
+            proposal: 'Proposal',
+            adapter,
+            logger: mockLogger,
+            timeoutMs: 30000,
+            maxRetries: 0,
+          });
+          await vi.advanceTimersByTimeAsync(ms);
+          expect((await result).ok).toBe(true);
+          const request = vi.mocked(adapter.complete).mock.calls[0]?.[0];
+          expect(request?.maxTokens).toBe(1200);
+          expect(request?.timeoutMs).toBe(30000 - ms);
+        } finally {
+          vi.useRealTimers();
+        }
+      }
+    );
+
     it('should succeed on first attempt', async () => {
       const mockResponse: MockCompletionResult = {
         ok: true,
