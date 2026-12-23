@@ -212,3 +212,28 @@ it.each([429, 503])(
     expect(fetcher).toHaveBeenCalledTimes(3);
   }
 );
+
+it('does not let unrelated additions hide the loss of previously admitted ids', async () => {
+  const feed = (offset: number): string =>
+    JSON.stringify(
+      Object.fromEntries(
+        ['openai', 'anthropic', 'google'].map((id) => [
+          id,
+          {
+            id,
+            models: Object.fromEntries(
+              [0, 1, 2, 3].map((i) => {
+                const name = id + String(i === 0 ? 0 : i + offset);
+                return [name, { id: name }];
+              })
+            ),
+          },
+        ])
+      )
+    );
+  const prior = feed(0);
+  fetcher.mockResolvedValueOnce(new Response(prior)).mockResolvedValueOnce(new Response(feed(4)));
+  await refreshModelsDev(dir, publish, hour);
+  await expect(refreshModelsDev(dir, publish, 8 * hour)).rejects.toThrow('contraction');
+  expect(readFileSync(join(dir, 'models.dev.json'), 'utf8')).toBe(prior);
+});

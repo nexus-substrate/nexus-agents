@@ -1500,7 +1500,8 @@ Set `NEXUS_MODELS_DEV_REFRESH=false` to keep the bundled path, or true to
 refresh metadata without enabling dynamic routing. A declared `NEXUS_SANDBOX`
 requires explicit opt-in. Refresh metadata tracks the latest successful check
 separately from retry timing. A response missing a core provider or losing
-more than half of the previously admitted entries leaves the old file intact.
+more than half of previously admitted IDs overall or from a core provider
+leaves the old file intact. First downloads use bundled size as a sanity check.
 
 Set both `NEXUS_DYNAMIC_MODELS=true` and `NEXUS_ROUTE_MODEL_SELECTION=true` to distribute
 Codex panel roles across visible native models. The CLI inventory refreshes after five

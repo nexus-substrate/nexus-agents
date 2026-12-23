@@ -51,6 +51,23 @@ function validateEntry(entry: ModelsDevSnapshotLoadResult['entries'][number]): v
     throw new Error('Invalid model id');
 }
 
+// Compare successive user downloads by identity. The bundled catalog can
+// be several releases older, so its cold-start check uses size only.
+function checkRetention(
+  previous: ModelsDevSnapshotLoadResult | undefined,
+  next: ModelsDevSnapshotLoadResult
+): void {
+  if (!previous) return;
+  const keys = new Set(next.entries.map((e) => e.vendor + '/' + e.id));
+  const retained = previous.entries.filter((e) => keys.has(e.vendor + '/' + e.id));
+  for (const vendor of [undefined, 'openai', 'google', 'anthropic']) {
+    const count = (entries: ModelsDevSnapshotLoadResult['entries']): number =>
+      vendor === undefined ? entries.length : entries.filter((e) => e.vendor === vendor).length;
+    if (count(retained) * 2 < count(previous.entries))
+      throw new Error('Unexpected models.dev catalog contraction');
+  }
+}
+
 function project(
   catalog: ModelsDevCatalog,
   path: string,
@@ -164,6 +181,7 @@ async function update(dir: string, publish: Publish, now: number, minimum: numbe
     return;
   }
   const snapshot = project(result.catalog, path, Math.max(minimum, valid?.entries.length ?? 0));
+  checkRetention(valid, snapshot);
   const pendingDigest = digest(result.raw);
   await atomic(state, JSON.stringify({ ...prior, next: now + HOUR / 4, pendingDigest }));
   await atomic(path, result.raw);
