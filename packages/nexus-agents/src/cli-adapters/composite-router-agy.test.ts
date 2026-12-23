@@ -19,6 +19,7 @@ import { ZeroRouter } from './zero-router.js';
 import { createModelToCliAdapter } from './model-to-cli-adapter.js';
 import type { IModelAdapter } from '../core/index.js';
 import type { CliTask, ICliAdapter, RoutingArmId } from './types.js';
+import * as discovery from './adapters/agy-discovery.js';
 import * as agyMap from '../config/agy-model-map.js';
 import { DEFAULT_MODEL_PER_CLI } from '../config/in-tree-data.js';
 import { mapCompositeDecisionToOutput } from '../mcp/tools/delegate-to-model-router.js';
@@ -66,6 +67,48 @@ function apiBridge(): ICliAdapter {
 }
 
 describe('AGY-only tier availability (#7423)', () => {
+  it.each([
+    ['auto', ['gemini-3.8-flash-low'], 'gemini-3.8-flash-low'],
+    ['gemini-new-low', ['gemini-3.8-flash-high', 'gemini-new-low'], 'gemini-new-low'],
+    ['auto', [], false],
+    ['gemini-retired-high', ['gemini-new-low'], false],
+  ] as const)('keeps exact native defaults or refuses %s with %j', async (pin, ids, expected) => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', pin);
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue(ids);
+    const result = await routerFor('gemini', new GeminiCliAdapter()).route({
+      content: 'Explain this code',
+    });
+    expect(result.ok && result.value.model).toBe(expected);
+  });
+
+  it.each(['auto', 'gemini-retired-high'])(
+    'prefers an explicit advertised task pin over %s',
+    async (configured) => {
+      vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', configured);
+      vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue([
+        'gemini-next-high',
+        'gemini-other-low',
+      ]);
+      const router = routerFor('gemini', new GeminiCliAdapter());
+      const result = await router.route({
+        content: 'Explain this code',
+        model: 'gemini-other-low',
+      });
+      expect(result.ok && result.value.model).toBe('gemini-other-low');
+      expect(
+        (await router.route({ content: 'Explain this code', model: 'gemini-missing' })).ok
+      ).toBe(false);
+    }
+  );
+
+  it('uses the discovered native default when no canonical tier is advertised', async () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', 'auto');
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue(['gemini-new-high']);
+    const router = routerFor('gemini', new GeminiCliAdapter());
+    const result = await router.route({ content: 'Explain this code' });
+    expect(result.ok && result.value.model).toBe('gemini-new-high');
+  });
+
   it('selects the actual available Argon model for a powerful native CLI task', async () => {
     const router = routerFor('gemini', new GeminiCliAdapter());
     const result = await router.route({ content: 'Explain this code' });

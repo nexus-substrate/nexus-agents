@@ -127,8 +127,8 @@ describe('probeCli — codex', () => {
 });
 
 // #4391/#4393: the gemini ARM runs `agy` (Antigravity), which offers NO
-// non-interactive auth check — `agy models` hangs without a TTY (90s, no
-// output), there is no auth/login/whoami subcommand, and it does not use
+// reliable non-interactive auth check. Version 1.6.2 lists models without
+// a TTY but does not prove login. There is no auth/login/whoami and it ignores
 // `~/.gemini/oauth_creds.json` (verified: it served a completion while that
 // file sat expired and untouched). So the probe declines to guess.
 describe('probeCli — gemini (agy)', () => {

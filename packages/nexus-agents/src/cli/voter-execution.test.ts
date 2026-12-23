@@ -6,6 +6,7 @@
  * (Source: Issue #285, CODING_STANDARDS.md)
  */
 
+import { getDefaultRegistry } from '../config/model-registry.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   DEFAULT_VOTE_TIMEOUT_MS,
@@ -453,8 +454,6 @@ describe('voter-execution', () => {
     // Pin the maxTokens to prevent regression to the truncated value (#2245).
     // The v3 retest showed JSON parse failures at character positions 267 and
     // 791 — caused by 500-token output cap cutting the JSON envelope mid-string.
-    // Lower bound = 1500 leaves headroom; upper bound prevents accidental
-    // unbounded growth.
     it('should configure maxTokens large enough to fit JSON envelope + reasoning + YAML findings (#2245)', async () => {
       const mockResponse: MockCompletionResult = {
         ok: true,
@@ -472,8 +471,27 @@ describe('voter-execution', () => {
       const calls = vi.mocked(mockAdapter.complete).mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       const request = calls[0]?.[0] as { maxTokens?: number };
-      expect(request.maxTokens).toBeGreaterThanOrEqual(1500);
-      expect(request.maxTokens).toBeLessThanOrEqual(8000);
+      expect(request.maxTokens).toBe(4000);
+      expect(calls[0]?.[0].messages[1]?.content).toContain('4000 tokens');
+      expect(calls[0]?.[0].messages[1]?.content).toContain('reasoning');
+    });
+
+    it('rejects provider truncation even with a complete-looking vote and keeps usage', async () => {
+      vi.mocked(mockAdapter.complete).mockResolvedValue({
+        ok: true,
+        value: {
+          content: [{ type: 'text', text: VALID_VOTE_JSON }],
+          usage: { inputTokens: 100, outputTokens: 4000, totalTokens: 4100 },
+          stopReason: 'max_tokens',
+          model: 'test-model',
+        },
+      });
+      const result = await executeSingleVoteAttempt('devex', 'Test proposal', mockAdapter, 5000);
+      expect(result).toMatchObject({
+        ok: false,
+        error: expect.stringContaining('truncated'),
+        usage: { outputTokens: 4000 },
+      });
     });
 
     it('requests native structured output via responseFormat=json_schema (#3433)', async () => {
@@ -531,15 +549,35 @@ describe('voter-execution', () => {
           model: 'test-model',
         },
       };
+      const registry = getDefaultRegistry();
+      const modelId = 'claude-fable-5';
+      const entry = registry.getEntry(modelId);
+      const lookup = vi
+        .spyOn(registry, 'getEntry')
+        .mockReturnValueOnce({ ...entry, maxOutputTokens: 1200 });
+      let current = modelId;
+      const adapter = {
+        ...mockAdapter,
+        get modelId() {
+          return current;
+        },
+      };
       vi.mocked(mockAdapter.complete)
-        .mockResolvedValueOnce(toolUse404)
+        .mockImplementationOnce(() => {
+          current = 'test-model';
+          return Promise.resolve(toolUse404);
+        })
         .mockResolvedValueOnce(success);
-
-      const result = await executeSingleVoteAttempt('devex', 'Test proposal', mockAdapter, 5000);
-
+      const result = await executeSingleVoteAttempt('devex', 'Test proposal', adapter, 5000);
+      lookup.mockRestore();
+      expect(
+        vi.mocked(mockAdapter.complete).mock.calls.map(([request]) => request.maxTokens)
+      ).toEqual([1200, 4000]);
       expect(result.ok).toBe(true);
       const calls = vi.mocked(mockAdapter.complete).mock.calls;
       expect(calls).toHaveLength(2);
+      expect(calls[0]?.[0].messages[1]?.content).toContain('1200 tokens');
+      expect(calls[1]?.[0].messages[1]?.content).toContain('4000 tokens');
       // First attempt asks for structured output; the retry omits it.
       expect((calls[0]?.[0] as { responseFormat?: unknown }).responseFormat).toBeDefined();
       expect((calls[1]?.[0] as { responseFormat?: unknown }).responseFormat).toBeUndefined();

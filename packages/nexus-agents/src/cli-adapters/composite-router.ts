@@ -211,22 +211,44 @@ function applyDistillationSwitch(config: CompositeRouterConfig): CompositeRouter
 }
 
 /** Availability constrains only the actual native Gemini arm, never API/gateway slots. */
-async function nativeAgyTierOptions(
-  arm: RoutingArmId,
-  adapter: ICliAdapter
-): Promise<Parameters<typeof resolveModelForTier>[2]> {
-  if (arm !== 'gemini' || gatewayServedSlotOf(adapter) !== undefined) return {};
-  // Loading the subprocess class at module initialization would cycle through core/routing.
-  const { GeminiCliAdapter } = await import('./adapters/gemini-adapter.js');
-  if (!(cliBinaryAdapterOf(adapter) instanceof GeminiCliAdapter)) return {};
-  return {
-    liveModelIds: new Set(
-      AGY_MODEL_SLUGS.flatMap((slug) => {
-        const canonical = fromAgyModelSlug(slug);
-        return canonical === null ? [] : [canonical];
-      })
-    ),
-  };
+async function resolveRoutingModel(
+  params: BuildDecisionParams & PipelineResult,
+  adapter: ICliAdapter,
+  requested?: string
+): Promise<Result<string | undefined, CompositeRoutingError>> {
+  const arm = params.selectedCli;
+  const slot = routingArmCliSlot(arm);
+  let tierOptions: Parameters<typeof resolveModelForTier>[2] = {};
+  if (arm === 'gemini' && gatewayServedSlotOf(adapter) === undefined) {
+    // Loading the subprocess class at module initialization would cycle through core/routing.
+    const { GeminiCliAdapter } = await import('./adapters/gemini-adapter.js');
+    const native = cliBinaryAdapterOf(adapter);
+    if (native instanceof GeminiCliAdapter) {
+      try {
+        const pin = native.discoveredModel(requested);
+        if (pin !== undefined) return ok(pin);
+      } catch (cause) {
+        return err(
+          new CompositeRoutingError(
+            'No matching native Gemini model in agy models',
+            'selection',
+            cause instanceof Error ? cause : undefined
+          )
+        );
+      }
+      tierOptions = {
+        liveModelIds: new Set(AGY_MODEL_SLUGS.flatMap((slug) => fromAgyModelSlug(slug) ?? [])),
+      };
+    }
+  }
+  if (
+    !isRouteModelSelectionEnabled() ||
+    params.difficultyTier === undefined ||
+    slot === undefined
+  ) {
+    return ok(undefined);
+  }
+  return ok(resolveModelForTier(slot, params.difficultyTier, tierOptions));
 }
 
 /** CompositeRouter implementation. */
@@ -811,12 +833,15 @@ export class CompositeRouter implements ICompositeRouter {
         return pipelineResult;
       }
 
-      const decisionResult = await this.buildRoutingDecision({
-        ...pipelineResult.value,
-        taskProfile,
-        stagesExecuted,
-        startTime,
-      });
+      const decisionResult = await this.buildRoutingDecision(
+        {
+          ...pipelineResult.value,
+          taskProfile,
+          stagesExecuted,
+          startTime,
+        },
+        task.model
+      );
       // #4197: SHADOW-ONLY comparison of the tier resolver's would-be model vs
       // the model actually used. Exception-guarded inside — never alters or
       // breaks the live decision.
@@ -931,7 +956,8 @@ export class CompositeRouter implements ICompositeRouter {
   }
 
   private async buildRoutingDecision(
-    params: BuildDecisionParams & PipelineResult
+    params: BuildDecisionParams & PipelineResult,
+    requested?: string
   ): Promise<Result<CompositeRoutingDecision, CompositeRoutingError>> {
     const selectedAdapter = this.adapters.get(params.selectedCli);
     if (selectedAdapter === undefined) {
@@ -950,22 +976,9 @@ export class CompositeRouter implements ICompositeRouter {
       billingMode: this.config.billingMode,
     });
 
-    // #3394: pick a concrete model from the difficulty tier (opt-in, default
-    // OFF). Canonical gateway availability is resolved first. Consumers
-    // fall back to getDefaultModelForCli when absent.
-    // Concrete model resolution is registry/slot-level; collapse an api:* arm
-    // to its display slot for the lookup (#3422).
-    const modelSlot = routingArmCliSlot(params.selectedCli);
-    const model =
-      isRouteModelSelectionEnabled() &&
-      params.difficultyTier !== undefined &&
-      modelSlot !== undefined
-        ? resolveModelForTier(
-            modelSlot,
-            params.difficultyTier,
-            await nativeAgyTierOptions(params.selectedCli, selectedAdapter)
-          )
-        : undefined;
+    const selection = await resolveRoutingModel(params, selectedAdapter, requested);
+    if (!selection.ok) return err(selection.error);
+    const model = selection.value;
 
     return ok({
       adapter: selectedAdapter,

@@ -25,3 +25,5 @@ overrides:
   katex@<0.18.2: '>=0.18.2'
   # GHSA-587h-7wmj-h5pm: keep every Vite selection on the patched 8.x line.
   vite: '>=8.3.3 <9'
+  # GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr via Astro's SVGO.
+  css-select@6>domutils: '4.1.0'

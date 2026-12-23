@@ -4253,6 +4253,7 @@ InterfaceDeclaration GeminiAdapterConfig
   modelId: string
   timeout?: number | undefined
 ClassDeclaration GeminiCliAdapter
+  discoveredModel(requested?: string) => string | undefined
   execute(task: CliTask, options?: ExecutionOptions) => Promise<Result<CliResponse, CliError>>
   executeWithMetadata(task: CliTask, options?: ExecutionOptions) => Promise<Result<GeminiExecutionResult, CliError>>
   extends SubprocessCliAdapter
@@ -4263,6 +4264,7 @@ ClassDeclaration GeminiCliAdapter
   readonly enforcesReadOnlyAnalysis: true
   readonly name: "claude" | "codex" | "gemini" | "opencode"
   resetCircuitBreaker() => void
+  resolveNativeModel(requested: string) => string
 InterfaceDeclaration GeminiCliResponse
   readonly response: string
   readonly session_id?: string | undefined
@@ -9210,6 +9212,7 @@ InterfaceDeclaration StaggeredVoteInput
   readonly logger: ILogger
   readonly onVoteCollected?: ((vote: AgentVoteResult) => void) | undefined
   readonly proposal: string
+  readonly retryPeers?: ReadonlyMap<VoterRole, import("./voter-retry-peer.js").RetryPeer> | undefined
   readonly roleAdapters: Map<VoterRole, IModelAdapter>
   readonly roles: readonly VoterRole[]
   readonly signal?: AbortSignal | undefined
