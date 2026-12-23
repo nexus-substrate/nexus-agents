@@ -330,7 +330,7 @@ async function attachCatalogRefresh(transport: Transport, logger: ILogger): Prom
   };
   try {
     const { startModelRefresh } = await import('../config/models-dev-refresh.js');
-    if (!lifecycle.closed) timer = startModelRefresh();
+    if (!lifecycle.closed) timer = startModelRefresh()?.timer;
   } catch {
     logger.warn('Catalog refresh unavailable; using bundled model metadata');
   }

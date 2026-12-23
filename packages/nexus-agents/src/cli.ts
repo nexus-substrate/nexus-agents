@@ -225,7 +225,7 @@ async function startStandaloneRefresh(parsedArgs: ParsedCliArgs): Promise<void> 
     !parsedArgs.options.dryRun
   ) {
     const { startModelRefresh } = await import('./config/models-dev-refresh.js');
-    startModelRefresh();
+    await startModelRefresh()?.localReady;
   }
 }
 

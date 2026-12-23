@@ -8,12 +8,8 @@
  */
 
 import type { Vote } from '../consensus/types.js';
-import type {
-  VoterRole,
-  AgentVoteResult,
-  VoteCompletionArgs,
-  VotePromptContext,
-} from './vote-types.js';
+import type { VoterRole, AgentVoteResult } from './vote-types.js';
+import type { VoteCompletionArgs, VotePromptContext } from './vote-types.js';
 import { budgetPrompt, voteReplyTokens } from '../config/vote-reply-budget.js';
 import type { IModelAdapter, CompletionRequest, ILogger } from '../core/index.js';
 import { getRandomProvider } from '../core/index.js';
@@ -26,14 +22,10 @@ import {
 } from './voter-attempt-events.js';
 import { trackVoterCompletion } from './voter-late-settlement.js';
 import { cancelledSeat, isCancelled, seatSignal, unlessCancelled } from './voter-cancel.js';
-import { waitForVoteRetry } from './voter-cancel.js';
+import { resolveSeatTimeout, waitForVoteRetry } from './voter-cancel.js';
 import { getVoterPrompts, SIMULATED_VOTE_REASONING } from './voter-prompts.js';
-import {
-  buildVotePrompt,
-  parseVoteResponse,
-  SyntheticVoteError,
-  VOTE_JSON_SCHEMA,
-} from './voter-response.js';
+import { buildVotePrompt, parseVoteResponse } from './voter-response.js';
+import { SyntheticVoteError, VOTE_JSON_SCHEMA } from './voter-response.js';
 
 // Import timeout constants from canonical source (Issue #984)
 import {
@@ -412,14 +404,17 @@ export async function executeSingleVoteAttempt(
   timeoutMs: number,
   context: VotePromptContext = {}
 ): Promise<VoteAttemptSuccess | VoteAttemptFailure> {
+  const deadline = performance.now() + timeoutMs;
+  const budget = await resolveSeatTimeout(adapter, timeoutMs, context.signal, role);
+  if (!budget.ok) return budget;
   const completionArgs = {
     role,
     proposal,
     adapter,
-    timeoutMs,
     project: context.project,
     workspace: context.workspace,
     ...context,
+    timeoutMs: budget.remainingMs,
   };
   let completion = await runVoteCompletion({ ...completionArgs, withResponseFormat: true });
   // #3497: retry once WITHOUT responseFormat when the backend rejects the
@@ -429,8 +424,11 @@ export async function executeSingleVoteAttempt(
     completion.retryable !== false &&
     isStructuredOutputUnsupported(completion.error)
   ) {
+    const remaining = Math.floor(deadline - performance.now());
+    if (remaining <= 0 || isCancelled(context.signal)) return completion;
     completion = await runVoteCompletion({
       ...completionArgs,
+      timeoutMs: remaining,
       withResponseFormat: false,
       attemptKind: 'error_retry',
     });

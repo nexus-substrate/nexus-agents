@@ -6,6 +6,7 @@
  * (Source: Issue #285, CODING_STANDARDS.md)
  */
 
+import { UNRESOLVED_MODEL_ID } from '../config/model-equivalence.js';
 import { getDefaultRegistry } from '../config/model-registry.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -451,6 +452,23 @@ describe('voter-execution', () => {
       }
     });
 
+    it('stops before completion if cancelled during model detection', async () => {
+      const controller = new AbortController();
+      const adapter = {
+        ...mockAdapter,
+        modelId: UNRESOLVED_MODEL_ID,
+        countTokens: () => {
+          controller.abort();
+          return Promise.resolve(0);
+        },
+      };
+      const result = await executeSingleVoteAttempt('devex', 'proposal', adapter, 5000, {
+        signal: controller.signal,
+      });
+      expect(result.ok).toBe(false);
+      expect(adapter.complete).not.toHaveBeenCalled();
+    });
+
     // Pin the maxTokens to prevent regression to the truncated value (#2245).
     // The v3 retest showed JSON parse failures at character positions 267 and
     // 791 — caused by 500-token output cap cutting the JSON envelope mid-string.
@@ -555,21 +573,39 @@ describe('voter-execution', () => {
       const lookup = vi
         .spyOn(registry, 'getEntry')
         .mockReturnValueOnce({ ...entry, maxOutputTokens: 1200 });
-      let current = modelId;
+      let current: string = UNRESOLVED_MODEL_ID;
       const adapter = {
         ...mockAdapter,
+        countTokens: vi.fn(() => {
+          vi.advanceTimersByTime(11000);
+          current = modelId;
+          return Promise.resolve(0);
+        }),
         get modelId() {
           return current;
         },
       };
       vi.mocked(mockAdapter.complete)
         .mockImplementationOnce(() => {
+          vi.advanceTimersByTime(5000);
           current = 'test-model';
           return Promise.resolve(toolUse404);
         })
         .mockResolvedValueOnce(success);
-      const result = await executeSingleVoteAttempt('devex', 'Test proposal', adapter, 5000);
-      lookup.mockRestore();
+      vi.useFakeTimers({ toFake: ['performance'] });
+      const result = await executeSingleVoteAttempt(
+        'devex',
+        'Test proposal',
+        adapter,
+        30000
+      ).finally(() => {
+        vi.useRealTimers();
+        lookup.mockRestore();
+      });
+      expect(
+        vi.mocked(mockAdapter.complete).mock.calls.map(([request]) => request.timeoutMs)
+      ).toEqual([19000, 14000]);
+      expect(adapter.countTokens).toHaveBeenCalledExactlyOnceWith('');
       expect(
         vi.mocked(mockAdapter.complete).mock.calls.map(([request]) => request.maxTokens)
       ).toEqual([1200, 4000]);
@@ -692,6 +728,54 @@ describe('voter-execution', () => {
       reasoning: 'This looks good and reasonable to implement',
       confidence: 0.8,
     });
+
+    it.each([400, 11000])(
+      'charges %i ms of model selection against the seat before packing',
+      async (ms) => {
+        const registry = getDefaultRegistry();
+        const selected = 'claude-fable-5';
+        const entry = registry.getEntry(selected);
+        vi.spyOn(registry, 'getEntry').mockReturnValue({ ...entry, maxOutputTokens: 1200 });
+        let model: string = UNRESOLVED_MODEL_ID;
+        const adapter = {
+          ...mockAdapter,
+          get modelId() {
+            return model;
+          },
+          countTokens: async () => {
+            await new Promise((resolve) => setTimeout(resolve, ms));
+            model = selected;
+            return 0;
+          },
+        };
+        vi.mocked(mockAdapter.complete).mockResolvedValue({
+          ok: true,
+          value: {
+            content: [{ type: 'text', text: VALID_VOTE_JSON }],
+            stopReason: 'end_turn',
+            model: selected,
+          },
+        });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+        try {
+          const result = executeWithRetries({
+            role: 'devex',
+            proposal: 'Proposal',
+            adapter,
+            logger: mockLogger,
+            timeoutMs: 30000,
+            maxRetries: 0,
+          });
+          await vi.advanceTimersByTimeAsync(ms);
+          expect((await result).ok).toBe(true);
+          const request = vi.mocked(adapter.complete).mock.calls[0]?.[0];
+          expect(request?.maxTokens).toBe(1200);
+          expect(request?.timeoutMs).toBe(30000 - ms);
+        } finally {
+          vi.useRealTimers();
+        }
+      }
+    );
 
     it('should succeed on first attempt', async () => {
       const mockResponse: MockCompletionResult = {
