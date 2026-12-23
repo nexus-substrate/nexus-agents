@@ -213,15 +213,20 @@ async function main(): Promise<void> {
     await wireGateway(createLogger({ component: 'nexus-cli' }));
   }
 
+  await startStandaloneRefresh(parsedArgs);
+  await dispatchCommand(parsedArgs);
+}
+
+async function startStandaloneRefresh(parsedArgs: ParsedCliArgs): Promise<void> {
   if (
-    ['server', 'vote', 'orchestrate'].includes(parsedArgs.command) &&
+    (['vote', 'orchestrate'].includes(parsedArgs.command) ||
+      (parsedArgs.command === 'server' && parsedArgs.options.mode === 'orchestrator')) &&
     !parsedArgs.options.version &&
     !parsedArgs.options.dryRun
   ) {
     const { startModelRefresh } = await import('./config/models-dev-refresh.js');
     startModelRefresh();
   }
-  await dispatchCommand(parsedArgs);
 }
 
 // Run main only if this is the direct entry point (not imported as module).

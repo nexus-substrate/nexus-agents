@@ -100,6 +100,30 @@ describe('MCP Server', () => {
   });
 
   describe('connectTransport', () => {
+    it('starts the catalog task for embedded servers and stops the interval on close', async () => {
+      const refresh = await import('../config/models-dev-refresh.js');
+      const timer = setInterval(() => undefined, 60000).unref();
+      const start = vi.spyOn(refresh, 'startModelRefresh').mockReturnValue(timer);
+      const stop = vi.spyOn(globalThis, 'clearInterval');
+      const result = createServer({ logger: mockLogger });
+      if (!result.ok) throw new Error(result.error.message);
+      const [client, transport] = InMemoryTransport.createLinkedPair();
+      try {
+        const connected = await connectTransport(result.value.server, transport, mockLogger);
+        expect(connected.ok).toBe(true);
+        await vi.waitFor(() => {
+          expect(start).toHaveBeenCalledOnce();
+        });
+        await result.value.server.close();
+        expect(stop).toHaveBeenCalledWith(timer);
+      } finally {
+        stop.mockRestore();
+        start.mockRestore();
+        clearInterval(timer);
+        await client.close();
+      }
+    });
+
     it('should connect server to InMemoryTransport', async () => {
       const serverResult = createServer({ logger: mockLogger });
       expect(serverResult.ok).toBe(true);
