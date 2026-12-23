@@ -74,7 +74,7 @@ async function readCatalog(response: Response): Promise<string> {
 type CatalogUpdate =
   | { status: 200; catalog: ModelsDevCatalog; raw: string; etag?: string }
   | { status: 304 }
-  | { status: 429; retryAfterMs?: number };
+  | { status: 429 | 503; retryAfterMs: number | undefined };
 
 /** Allow one bounded quoted opaque tag, including weak validators. */
 function validator(value: string | null | undefined): string | undefined {
@@ -83,6 +83,12 @@ function validator(value: string | null | undefined): string | undefined {
     /^(?:W\/)?"[!#-~]*"$/u.test(value)
     ? value
     : undefined;
+}
+
+function shouldBackOff(response: Response): response is Response & { status: 429 | 503 } {
+  return (
+    response.status === 429 || (response.status === 503 && response.headers.has('retry-after'))
+  );
 }
 
 async function resolveResponse(
@@ -96,11 +102,12 @@ async function resolveResponse(
     }
     return { status: 304 };
   }
-  if (response.status === 429) {
+  if (shouldBackOff(response)) {
     const delay = parseRetryAfterHeader(response.headers.get('retry-after'));
-    return delay !== undefined && Number.isSafeInteger(delay)
-      ? { status: 429, retryAfterMs: delay }
-      : { status: 429 };
+    return {
+      status: response.status,
+      retryAfterMs: Number.isSafeInteger(delay) ? delay : undefined,
+    };
   }
   if (response.status !== 200)
     throw new Error(`models.dev returned HTTP ${String(response.status)}`);

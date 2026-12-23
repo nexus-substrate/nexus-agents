@@ -153,7 +153,7 @@ async function update(dir: string, publish: Publish, now: number, minimum: numbe
   await defer(HOUR / 4);
   const started = Date.now();
   const result = await fetchCatalogUpdate(valid ? previous.etag : undefined);
-  if (result.status === 429) {
+  if ('retryAfterMs' in result) {
     const next =
       now + Math.max(0, Date.now() - started) + Math.max(HOUR / 4, result.retryAfterMs ?? HOUR);
     await atomic(state, JSON.stringify({ ...prior, next, rateLimitedUntil: next }));
