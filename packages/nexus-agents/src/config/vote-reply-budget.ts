@@ -2,9 +2,11 @@
 import { getDefaultRegistry } from './model-registry.js';
 
 const DEFAULT_REPLY = 4_000;
-type Ceiling = 4000 | 6000 | 8000;
+type Ceiling = 4000 | 6000 | 8000 | 16000 | 32000;
 
 export function replyCeiling(raw: string | undefined): Ceiling {
+  if (raw === '32000') return 32000;
+  if (raw === '16000') return 16000;
   if (raw === '8000') return 8000;
   if (raw === '6000') return 6000;
   return DEFAULT_REPLY;
@@ -44,4 +46,9 @@ export function voteReplyTokens(
     Number.isSafeInteger(contextWindow) &&
     contextWindow > panelOverhead(ceiling);
   return Math.min(maxOutputTokens, room ? ceiling : DEFAULT_REPLY);
+}
+
+export function budgetPrompt(maxTokens: number, prompt: string): string {
+  const budget = `Requested completion budget: ${String(maxTokens)} tokens. Hidden reasoning may count against it. Keep analysis brief and reserve room for the complete required JSON vote. Prioritize material findings and include all required evidence. If review is incomplete, abstain.`;
+  return `${budget}\n\n${prompt}`;
 }

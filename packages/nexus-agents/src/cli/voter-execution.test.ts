@@ -472,6 +472,26 @@ describe('voter-execution', () => {
       expect(calls.length).toBeGreaterThan(0);
       const request = calls[0]?.[0] as { maxTokens?: number };
       expect(request.maxTokens).toBe(4000);
+      expect(calls[0]?.[0].messages[0]?.content).toContain('4000 tokens');
+      expect(calls[0]?.[0].messages[0]?.content).toContain('reasoning');
+    });
+
+    it('rejects provider truncation even with a complete-looking vote and keeps usage', async () => {
+      vi.mocked(mockAdapter.complete).mockResolvedValue({
+        ok: true,
+        value: {
+          content: [{ type: 'text', text: VALID_VOTE_JSON }],
+          usage: { inputTokens: 100, outputTokens: 4000, totalTokens: 4100 },
+          stopReason: 'max_tokens',
+          model: 'test-model',
+        },
+      });
+      const result = await executeSingleVoteAttempt('devex', 'Test proposal', mockAdapter, 5000);
+      expect(result).toMatchObject({
+        ok: false,
+        error: expect.stringContaining('truncated'),
+        usage: { outputTokens: 4000 },
+      });
     });
 
     it('requests native structured output via responseFormat=json_schema (#3433)', async () => {
@@ -556,6 +576,8 @@ describe('voter-execution', () => {
       expect(result.ok).toBe(true);
       const calls = vi.mocked(mockAdapter.complete).mock.calls;
       expect(calls).toHaveLength(2);
+      expect(calls[0]?.[0].messages[0]?.content).toContain('1200 tokens');
+      expect(calls[1]?.[0].messages[0]?.content).toContain('4000 tokens');
       // First attempt asks for structured output; the retry omits it.
       expect((calls[0]?.[0] as { responseFormat?: unknown }).responseFormat).toBeDefined();
       expect((calls[1]?.[0] as { responseFormat?: unknown }).responseFormat).toBeUndefined();

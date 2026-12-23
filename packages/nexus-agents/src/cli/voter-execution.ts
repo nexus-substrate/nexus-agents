@@ -14,7 +14,7 @@ import type {
   VoteCompletionArgs,
   VotePromptContext,
 } from './vote-types.js';
-import { voteReplyTokens } from '../config/vote-reply-budget.js';
+import { budgetPrompt, voteReplyTokens } from '../config/vote-reply-budget.js';
 import type { IModelAdapter, CompletionRequest, ILogger } from '../core/index.js';
 import { getRandomProvider } from '../core/index.js';
 import { withTimeout } from '../utils/async-utils.js';
@@ -261,16 +261,17 @@ function buildVoteRequest({
   workspaceSha,
   signal,
 }: VoteCompletionArgs): CompletionRequest {
+  const maxTokens = voteReplyTokens(adapter.modelId);
   const base: CompletionRequest = {
     messages: [
       // #6110: the seat judges the caller's target project, not this
       // repository's. `undefined` renders the `nexus-agents` default.
-      { role: 'system', content: getVoterPrompts(project)[role] },
+      { role: 'system', content: budgetPrompt(maxTokens, getVoterPrompts(project)[role]) },
       // #6254: and the working directory the seats run in, so a seat with
       // file tools knows where the artifact is and that reading it is expected.
       { role: 'user', content: buildVotePrompt(proposal, options, workspace, workspaceSha) },
     ],
-    maxTokens: voteReplyTokens(adapter.modelId),
+    maxTokens,
     temperature: 0.3, // Low temperature for consistent evaluations
     // Thread the vote budget so the CLI timeout doesn't fire first (#3304); pass
     // signal too for CLI-vs-API cancellation parity (#3036/#3304). #6729: the
@@ -337,6 +338,10 @@ async function runVoteCompletion(
     return { ok: false, error: response.error.message, retryable: response.error.retryable };
   }
   const usage = readVoteUsage(response.value);
+  if (response.value.stopReason === 'max_tokens') {
+    collector?.classified(attemptEventId, 'parse_failed');
+    return { ok: false, error: 'Vote truncated at provider output limit', usage, retryable: false };
+  }
   return {
     ok: true,
     output: extractTextFromResponse(response.value.content),
