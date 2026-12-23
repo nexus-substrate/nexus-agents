@@ -293,3 +293,21 @@ it('publishes stale data in another process while revalidation is pending', asyn
     await Promise.all([first, second]);
   }
 });
+
+it('tracks each provider separately when providers share the same model IDs', async () => {
+  const records = Object.fromEntries(['one', 'two', 'three', 'four'].map((id) => [id, { id }]));
+  const prior = JSON.stringify({
+    openai: { models: records },
+    google: { models: records },
+    anthropic: catalog['anthropic'],
+  });
+  const next = JSON.stringify({
+    openai: { models: records },
+    google: { models: { one: { id: 'one' } } },
+    anthropic: catalog['anthropic'],
+  });
+  fetcher.mockResolvedValueOnce(new Response(prior)).mockResolvedValueOnce(new Response(next));
+  await refreshModelsDev(dir, publish, () => hour);
+  await expect(refreshModelsDev(dir, publish, () => 8 * hour)).rejects.toThrow('contraction');
+  expect(readFileSync(join(dir, 'models.dev.json'), 'utf8')).toBe(prior);
+});

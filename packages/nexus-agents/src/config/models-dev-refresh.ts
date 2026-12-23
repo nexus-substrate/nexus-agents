@@ -53,29 +53,26 @@ function validateEntry(entry: ModelsDevSnapshotLoadResult['entries'][number]): v
 
 // Compare successive user downloads by identity. The bundled catalog can
 // be several releases older, so its cold-start check uses size only.
-function checkRetention(
-  previous: ModelsDevSnapshotLoadResult | undefined,
-  next: ModelsDevSnapshotLoadResult
-): void {
+const coreProviders = ['openai', 'anthropic', 'google'] as const;
+type Projection = ModelsDevSnapshotLoadResult & {
+  readonly coverage: ReadonlyMap<string, ReadonlySet<string>>;
+};
+
+function checkRetention(previous: Projection | undefined, next: Projection): void {
   if (!previous) return;
-  const keys = new Set(next.entries.map((e) => e.vendor + '/' + e.id));
-  const retained = previous.entries.filter((e) => keys.has(e.vendor + '/' + e.id));
-  for (const vendor of [undefined, 'openai', 'google', 'anthropic']) {
-    const count = (entries: ModelsDevSnapshotLoadResult['entries']): number =>
-      vendor === undefined ? entries.length : entries.filter((e) => e.vendor === vendor).length;
-    if (count(retained) * 2 < count(previous.entries))
-      throw new Error('Unexpected models.dev catalog contraction');
+  for (const [provider, ids] of previous.coverage) {
+    const current = next.coverage.get(provider);
+    const kept = [...ids].filter((id) => current?.has(id) === true);
+    if (kept.length * 2 < ids.size) throw new Error('Unexpected models.dev catalog contraction');
   }
 }
 
-function project(
-  catalog: ModelsDevCatalog,
-  path: string,
-  previousSize = 0
-): ModelsDevSnapshotLoadResult {
-  for (const vendor of ['openai', 'anthropic', 'google']) {
-    if (!Object.keys(catalog[vendor]?.models ?? {}).length)
-      throw new Error('Incomplete models.dev catalog');
+function project(catalog: ModelsDevCatalog, path: string, previousSize = 0): Projection {
+  const coverage = new Map<string, Set<string>>();
+  for (const vendor of coreProviders) {
+    const ids = new Set(Object.values(catalog[vendor]?.models ?? {}).map((model) => model.id));
+    if (!ids.size) throw new Error('Incomplete models.dev catalog');
+    coverage.set(vendor, ids);
   }
   const { admittedEntries: entries, gatewaysByModel } = filterAdmittedModels(catalog, {
     configuredGateways: ['claude', 'codex', 'gemini', 'opencode'],
@@ -83,7 +80,8 @@ function project(
   if (entries.length * 2 < previousSize)
     throw new Error('Unexpected models.dev catalog contraction');
   entries.forEach(validateEntry);
-  return { entries, gatewaysByModel, status: 'loaded', path };
+  coverage.set('all', new Set(entries.map((e) => e.id)));
+  return { entries, gatewaysByModel, status: 'loaded', path, coverage };
 }
 
 async function atomic(path: string, data: string): Promise<void> {
@@ -117,7 +115,7 @@ async function readMetadata(path: string): Promise<Metadata> {
   }
 }
 
-function cached(raw: string, path: string): ModelsDevSnapshotLoadResult | undefined {
+function cached(raw: string, path: string): Projection | undefined {
   try {
     const parsed = parseModelsDevCatalog(JSON.parse(raw));
     return parsed.ok ? project(parsed.data, path) : undefined;
@@ -144,7 +142,7 @@ function shouldWait(
 async function readPrevious(
   path: string,
   state: string
-): Promise<{ previous: Metadata; valid?: ModelsDevSnapshotLoadResult }> {
+): Promise<{ previous: Metadata; valid?: Projection }> {
   const meta = await readMetadata(state);
   const raw = await read(path, MAX_CATALOG_PAYLOAD_BYTES);
   if (raw === undefined) return { previous: meta };
