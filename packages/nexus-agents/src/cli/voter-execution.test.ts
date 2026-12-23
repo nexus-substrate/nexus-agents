@@ -6,6 +6,7 @@
  * (Source: Issue #285, CODING_STANDARDS.md)
  */
 
+import { UNRESOLVED_MODEL_ID } from '../config/model-equivalence.js';
 import { getDefaultRegistry } from '../config/model-registry.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -451,6 +452,23 @@ describe('voter-execution', () => {
       }
     });
 
+    it('stops before completion if cancelled during model detection', async () => {
+      const controller = new AbortController();
+      const adapter = {
+        ...mockAdapter,
+        modelId: UNRESOLVED_MODEL_ID,
+        countTokens: () => {
+          controller.abort();
+          return Promise.resolve(0);
+        },
+      };
+      const result = await executeSingleVoteAttempt('devex', 'proposal', adapter, 5000, {
+        signal: controller.signal,
+      });
+      expect(result.ok).toBe(false);
+      expect(adapter.complete).not.toHaveBeenCalled();
+    });
+
     // Pin the maxTokens to prevent regression to the truncated value (#2245).
     // The v3 retest showed JSON parse failures at character positions 267 and
     // 791 — caused by 500-token output cap cutting the JSON envelope mid-string.
@@ -555,9 +573,13 @@ describe('voter-execution', () => {
       const lookup = vi
         .spyOn(registry, 'getEntry')
         .mockReturnValueOnce({ ...entry, maxOutputTokens: 1200 });
-      let current = modelId;
+      let current: string = UNRESOLVED_MODEL_ID;
       const adapter = {
         ...mockAdapter,
+        countTokens: vi.fn(() => {
+          current = modelId;
+          return Promise.resolve(0);
+        }),
         get modelId() {
           return current;
         },
@@ -570,6 +592,7 @@ describe('voter-execution', () => {
         .mockResolvedValueOnce(success);
       const result = await executeSingleVoteAttempt('devex', 'Test proposal', adapter, 5000);
       lookup.mockRestore();
+      expect(adapter.countTokens).toHaveBeenCalledExactlyOnceWith('');
       expect(
         vi.mocked(mockAdapter.complete).mock.calls.map(([request]) => request.maxTokens)
       ).toEqual([1200, 4000]);

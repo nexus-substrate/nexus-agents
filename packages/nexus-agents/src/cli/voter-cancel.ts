@@ -9,6 +9,10 @@
  *
  * @module cli/voter-cancel
  */
+import { createLogger } from '../core/logger.js';
+import { warmModelMetadata } from '../adapters/model-metadata.js';
+import { UNRESOLVED_MODEL_ID } from '../config/model-equivalence.js';
+import type { IModelAdapter } from '../core/types/model.js';
 import { raceAbort } from '../adapters/abort-utils.js';
 import { delay } from '../utils/async-utils.js';
 
@@ -71,4 +75,34 @@ export function cancelledSeat(lastError: string): { ok: false; error: string } {
 /** True for an error that {@link cancelledSeat} produced, with or without a carried last error. */
 export function isCancelledSeatError(error: string | undefined): boolean {
   return error?.startsWith(SEAT_CANCELLED_MESSAGE) === true;
+}
+
+export async function resolveSeatTimeout(
+  adapter: IModelAdapter,
+  timeoutMs: number,
+  cancel: AbortSignal | undefined,
+  role: string
+): Promise<{ ok: true; remainingMs: number } | { ok: false; error: string }> {
+  if (isCancelled(cancel)) return cancelledSeat('');
+  // The proxy selects its model lazily. Resolve it before packing the first
+  // prompt, charging detection against the same seat timeout.
+  let remainingMs = timeoutMs;
+  if (adapter.modelId === UNRESOLVED_MODEL_ID) {
+    const start = performance.now();
+    const signal = seatSignal(timeoutMs, cancel);
+    try {
+      await warmModelMetadata([adapter], signal);
+    } catch {
+      if (!signal.aborted)
+        createLogger({ component: 'voter-execution' }).warn(
+          'Model detection unavailable before vote packing',
+          { role }
+        );
+    }
+    if (isCancelled(cancel)) return cancelledSeat('');
+    remainingMs -= Math.ceil(performance.now() - start);
+    if (signal.aborted || remainingMs <= 0)
+      return { ok: false, error: 'Vote timeout during model detection' };
+  }
+  return { ok: true, remainingMs };
 }

@@ -8,12 +8,8 @@
  */
 
 import type { Vote } from '../consensus/types.js';
-import type {
-  VoterRole,
-  AgentVoteResult,
-  VoteCompletionArgs,
-  VotePromptContext,
-} from './vote-types.js';
+import type { VoterRole, AgentVoteResult } from './vote-types.js';
+import type { VoteCompletionArgs, VotePromptContext } from './vote-types.js';
 import { budgetPrompt, voteReplyTokens } from '../config/vote-reply-budget.js';
 import type { IModelAdapter, CompletionRequest, ILogger } from '../core/index.js';
 import { getRandomProvider } from '../core/index.js';
@@ -26,7 +22,7 @@ import {
 } from './voter-attempt-events.js';
 import { trackVoterCompletion } from './voter-late-settlement.js';
 import { cancelledSeat, isCancelled, seatSignal, unlessCancelled } from './voter-cancel.js';
-import { waitForVoteRetry } from './voter-cancel.js';
+import { resolveSeatTimeout, waitForVoteRetry } from './voter-cancel.js';
 import { getVoterPrompts, SIMULATED_VOTE_REASONING } from './voter-prompts.js';
 import {
   buildVotePrompt,
@@ -412,11 +408,13 @@ export async function executeSingleVoteAttempt(
   timeoutMs: number,
   context: VotePromptContext = {}
 ): Promise<VoteAttemptSuccess | VoteAttemptFailure> {
+  const budget = await resolveSeatTimeout(adapter, timeoutMs, context.signal, role);
+  if (!budget.ok) return budget;
   const completionArgs = {
     role,
     proposal,
     adapter,
-    timeoutMs,
+    timeoutMs: budget.remainingMs,
     project: context.project,
     workspace: context.workspace,
     ...context,
