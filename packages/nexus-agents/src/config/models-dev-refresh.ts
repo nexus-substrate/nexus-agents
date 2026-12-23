@@ -165,9 +165,11 @@ async function update(
   const path = join(dir, 'models.dev.json');
   const state = join(dir, 'refresh.json');
   const { previous, valid } = await readPrevious(path, state);
-  if (valid) await publish(valid);
   const now = clock();
-  if (shouldWait(previous, valid, now)) return;
+  if (shouldWait(previous, valid, now)) {
+    if (valid) await publish(valid);
+    return;
+  }
   const prior = valid ? previous : {};
   const defer = (delay: number): Promise<void> =>
     atomic(state, JSON.stringify({ ...prior, next: now + delay }));
@@ -211,6 +213,16 @@ export async function refreshModelsDev(
   minimum = 0
 ): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 });
+  // Readers can use a verified body even while a different process fetches.
+  // Re-read under the writer lock before deciding whether to contact the API.
+  const { previous, valid } = await readPrevious(
+    join(dir, 'models.dev.json'),
+    join(dir, 'refresh.json')
+  );
+  if (valid) {
+    await publish(valid);
+    if (shouldWait(previous, valid, clock())) return;
+  }
   await withFileLock(join(dir, 'refresh.lock'), () => update(dir, publish, clock, minimum));
 }
 

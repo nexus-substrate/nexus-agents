@@ -272,3 +272,24 @@ it('uses the bundle size only on cold start and keeps verified user data across 
   await refreshModelsDev(dir, publish, () => hour * 8, 7);
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
+
+it('publishes stale data in another process while revalidation is pending', async () => {
+  const pending = Promise.withResolvers<Response>();
+  fetcher.mockResolvedValueOnce(respond()).mockReturnValueOnce(pending.promise);
+  await refreshModelsDev(dir, publish, () => hour);
+  const first = refreshModelsDev(dir, publish, () => 8 * hour);
+  await vi.waitFor(() => {
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  const other = vi.fn<Parameters<typeof refreshModelsDev>[1]>().mockResolvedValue(undefined);
+  const second = refreshModelsDev(dir, other, () => 8 * hour);
+  try {
+    await vi.waitFor(() => {
+      expect(other).toHaveBeenCalled();
+    });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    pending.resolve(new Response(null, { status: 304 }));
+    await Promise.all([first, second]);
+  }
+});
