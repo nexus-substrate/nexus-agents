@@ -354,6 +354,7 @@ const NexusEnvSchema = z.object({
   // Exact opt-in: inferred gaps otherwise remain report-only (#6930).
   NEXUS_CAPABILITY_GAP_INFERRED: z.enum(['0', '1']).optional(),
   NEXUS_DYNAMIC_MODELS: boolLooseStr.optional(),
+  NEXUS_MODELS_DEV_REFRESH: boolLooseStr.optional(),
   NEXUS_GITIGNORE_AUTO: boolLooseStr.optional(),
   NEXUS_SUBPROCESS_ENV_ALLOWLIST: boolLooseStr.optional(),
   // #6431: the per-operator opt-in that runs the MCP PolicyFirewall in

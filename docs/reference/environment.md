@@ -71,6 +71,7 @@ or source comments. Custom validation may impose additional restrictions.
 | `NEXUS_MCP_POLICY_ENFORCE` | string; custom validation (Must be one of: true, false, 1, 0) | Not declared in schema | Not described in schema |
 | `NEXUS_MCP_TIMEOUT_MS` | string; pattern /^\\d+$/ | Not declared in schema | Not described in schema |
 | `NEXUS_META_SHADOW_TRAIN` | string; custom validation (Must be one of: true, false, 1, 0) | Not declared in schema | Not described in schema |
+| `NEXUS_MODELS_DEV_REFRESH` | string; custom validation (Must be one of: true, false, 1, 0) | Not declared in schema | Not described in schema |
 | `NEXUS_MODELS_OVERLAY_PATH` | string | Not declared in schema | Not described in schema |
 | `NEXUS_MODEL_REGISTRY_OVERLAY` | string | Not declared in schema | Not described in schema |
 | `NEXUS_NO_SCAFFOLD` | string; custom validation (Must be one of: true, false, 1, 0) | Not declared in schema | Not described in schema |

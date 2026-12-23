@@ -213,6 +213,14 @@ async function main(): Promise<void> {
     await wireGateway(createLogger({ component: 'nexus-cli' }));
   }
 
+  if (
+    ['server', 'vote', 'orchestrate'].includes(parsedArgs.command) &&
+    !parsedArgs.options.version &&
+    !parsedArgs.options.dryRun
+  ) {
+    const { startModelRefresh } = await import('./config/models-dev-refresh.js');
+    startModelRefresh();
+  }
   await dispatchCommand(parsedArgs);
 }
 

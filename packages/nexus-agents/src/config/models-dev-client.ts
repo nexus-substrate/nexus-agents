@@ -7,11 +7,13 @@
  * @module config/models-dev-client
  */
 
+import { parseRetryAfterHeader } from '../adapters/rate-limit-detector.js';
 import { validateCatalogFetchUrl, validateCatalogPayloadSize } from './model-catalog-ssrf.js';
 import { parseModelsDevCatalog, type ModelsDevCatalog } from './model-catalog-admission.js';
 
 export const MODELS_DEV_URL = 'https://models.dev/api.json';
 export const DEFAULT_FETCH_TIMEOUT_MS = 20_000;
+export const MAX_CATALOG_ETAG_LENGTH = 256;
 
 function checkContentLengthHeader(headers: Headers): void {
   const contentLength = headers.get('content-length');
@@ -38,45 +40,118 @@ function parseRawCatalogJson(text: string): ModelsDevCatalog {
   if (!parsed.ok) {
     throw new Error(`Catalog schema validation rejected input: ${parsed.error}`);
   }
+  if (
+    !Object.values(parsed.data).some((provider) => Object.keys(provider.models ?? {}).length > 0)
+  ) {
+    throw new Error('Catalog contains no models');
+  }
   return parsed.data;
 }
 
-async function readBoundedResponseBytes(response: Response): Promise<Uint8Array> {
-  const arrayBuffer = await response.arrayBuffer();
-  const sizeCheck = validateCatalogPayloadSize(arrayBuffer.byteLength);
-  if (!sizeCheck.ok) {
-    throw new Error(`Catalog fetch rejected: ${sizeCheck.error}`);
+/** Fetch streams contain decompressed bytes. Content-Length alone cannot bound these. */
+async function readCatalog(response: Response): Promise<string> {
+  if (response.body === null) throw new Error('Missing catalog body');
+  const stream: ReadableStream<Uint8Array> = response.body;
+  const reader = stream.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0;
+  let raw = '';
+  try {
+    checkContentLengthHeader(response.headers);
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) return raw + decoder.decode();
+      size += chunk.value.byteLength;
+      const check = validateCatalogPayloadSize(size);
+      if (!check.ok) throw new Error(`Catalog fetch rejected: ${check.error}`);
+      raw += decoder.decode(chunk.value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
   }
-  return new Uint8Array(arrayBuffer);
 }
 
-/**
- * Fetch catalog with SSRF check, payload size limit, and strict schema validation.
- */
-export async function fetchCatalog(
-  url: string = MODELS_DEV_URL,
-  timeoutMs: number = DEFAULT_FETCH_TIMEOUT_MS
-): Promise<ModelsDevCatalog> {
-  const urlCheck = validateCatalogFetchUrl(url);
-  if (!urlCheck.ok) {
-    throw new Error(`SSRF check refused catalog URL: ${urlCheck.error}`);
-  }
+type CatalogUpdate =
+  | { status: 200; catalog: ModelsDevCatalog; raw: string; etag?: string }
+  | { status: 304 }
+  | { status: 429; retryAfterMs?: number };
 
+/** Allow one bounded quoted opaque tag, including weak validators. */
+function validator(value: string | null | undefined): string | undefined {
+  return typeof value === 'string' &&
+    value.length <= MAX_CATALOG_ETAG_LENGTH &&
+    /^(?:W\/)?"[!#-~]*"$/u.test(value)
+    ? value
+    : undefined;
+}
+
+async function resolveResponse(
+  response: Response,
+  sent: string | undefined
+): Promise<CatalogUpdate> {
+  const etag = validator(response.headers.get('etag'));
+  if (response.status === 304 && sent !== undefined) {
+    if (etag !== undefined && etag.replace(/^W\//u, '') !== sent.replace(/^W\//u, '')) {
+      throw new Error('Catalog 304 validator mismatch');
+    }
+    return { status: 304 };
+  }
+  if (response.status === 429) {
+    const delay = parseRetryAfterHeader(response.headers.get('retry-after'));
+    return delay !== undefined && Number.isSafeInteger(delay)
+      ? { status: 429, retryAfterMs: delay }
+      : { status: 429 };
+  }
+  if (response.status !== 200)
+    throw new Error(`models.dev returned HTTP ${String(response.status)}`);
+  const raw = await readCatalog(response);
+  return {
+    status: 200,
+    raw,
+    catalog: parseRawCatalogJson(raw),
+    ...(etag !== undefined && { etag }),
+  };
+}
+
+async function requestCatalog(
+  url: string,
+  timeoutMs: number,
+  etag?: string
+): Promise<CatalogUpdate> {
+  const urlCheck = validateCatalogFetchUrl(url);
+  if (!urlCheck.ok) throw new Error(`SSRF check refused catalog URL: ${urlCheck.error}`);
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
   }, timeoutMs);
   try {
-    const response = await fetch(urlCheck.url.toString(), { signal: controller.signal });
-    if (!response.ok) {
-      throw new Error(`models.dev returned HTTP ${String(response.status)}`);
+    const response = await fetch(urlCheck.url.toString(), {
+      signal: controller.signal,
+      redirect: 'error',
+      ...(etag !== undefined && { headers: { 'If-None-Match': etag } }),
+    });
+    try {
+      return await resolveResponse(response, etag);
+    } finally {
+      await response.body?.cancel();
     }
-
-    checkContentLengthHeader(response.headers);
-    const bytes = await readBoundedResponseBytes(response);
-    const text = new TextDecoder().decode(bytes);
-    return parseRawCatalogJson(text);
   } finally {
     clearTimeout(timer);
+    controller.abort();
   }
+}
+
+/** Background refresh only. The caller owns retries and cached bytes. */
+export function fetchCatalogUpdate(etag?: string): Promise<CatalogUpdate> {
+  return requestCatalog(MODELS_DEV_URL, 5000, validator(etag));
+}
+
+/** The one-shot sync and drift callers require a complete body. */
+export async function fetchCatalog(
+  url: string = MODELS_DEV_URL,
+  timeoutMs: number = DEFAULT_FETCH_TIMEOUT_MS
+): Promise<ModelsDevCatalog> {
+  const result = await requestCatalog(url, timeoutMs);
+  if (result.status !== 200) throw new Error(`models.dev returned HTTP ${String(result.status)}`);
+  return result.catalog;
 }
