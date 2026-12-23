@@ -159,8 +159,11 @@ it('publishes a newly discovered reply limit and resets the vendor list without 
       })
     )
   );
+  const loader = await import('./models-dev-snapshot-loader.js');
+  const bundled = vi.spyOn(loader, 'loadModelsDevSnapshot');
   const timer = startModelRefresh();
   try {
+    expect(bundled).not.toHaveBeenCalled();
     await vi.waitFor(
       () => {
         expect(voteReplyTokens(id, getDefaultRegistry(), 16000)).toBe(16000);
@@ -172,6 +175,7 @@ it('publishes a newly discovered reply limit and resets the vendor list without 
     expect(listModelsByVendor('openai')).toContainEqual({ id });
     expect(getGlobalRegistry()).toBe(adapters);
   } finally {
+    bundled.mockRestore();
     clearInterval(timer);
     setLiveSnapshot(undefined);
     resetModelsDevByVendorCache();
@@ -194,7 +198,14 @@ it('recovers after interruption between raw replacement and metadata commit', as
 
 it('compares a first download with the bundled coverage floor', async () => {
   fetcher.mockResolvedValueOnce(respond());
-  await expect(refreshModelsDev(dir, publish, () => hour, 100)).rejects.toThrow('contraction');
+  await expect(
+    refreshModelsDev(
+      dir,
+      publish,
+      () => hour,
+      () => 100
+    )
+  ).rejects.toThrow('contraction');
   expect(publish).not.toHaveBeenCalled();
 });
 
@@ -263,13 +274,28 @@ it('starts the retry window at response time even after waiting for cache access
 
 it('uses the bundle size only on cold start and keeps verified user data across upgrades', async () => {
   fetcher.mockResolvedValueOnce(respond());
-  await refreshModelsDev(dir, publish, () => hour, 6);
+  await refreshModelsDev(
+    dir,
+    publish,
+    () => hour,
+    () => 6
+  );
   publish.mockClear();
-  await refreshModelsDev(dir, publish, () => hour * 2, 7);
+  await refreshModelsDev(
+    dir,
+    publish,
+    () => hour * 2,
+    () => 7
+  );
   expect(publish).toHaveBeenCalledOnce();
   expect(fetcher).toHaveBeenCalledOnce();
   fetcher.mockResolvedValueOnce(respond());
-  await refreshModelsDev(dir, publish, () => hour * 8, 7);
+  await refreshModelsDev(
+    dir,
+    publish,
+    () => hour * 8,
+    () => 7
+  );
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 

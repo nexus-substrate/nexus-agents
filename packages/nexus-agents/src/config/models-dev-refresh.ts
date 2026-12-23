@@ -158,7 +158,7 @@ async function update(
   dir: string,
   publish: Publish,
   clock: () => number,
-  minimum: number
+  minimum: () => number
 ): Promise<void> {
   const path = join(dir, 'models.dev.json');
   const state = join(dir, 'refresh.json');
@@ -187,7 +187,7 @@ async function update(
     );
     return;
   }
-  const snapshot = project(result.catalog, path, valid?.entries.length ?? minimum);
+  const snapshot = project(result.catalog, path, valid?.entries.length ?? minimum());
   checkRetention(valid, snapshot);
   const pendingDigest = digest(result.raw);
   await atomic(state, JSON.stringify({ ...prior, next: now + HOUR / 4, pendingDigest }));
@@ -208,7 +208,7 @@ export async function refreshModelsDev(
   dir: string,
   publish: Publish,
   clock: () => number = Date.now,
-  minimum = 0
+  minimum: () => number = () => 0
 ): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   // Readers can use a verified body even while a different process fetches.
@@ -226,7 +226,7 @@ export async function refreshModelsDev(
 
 export function startModelRefresh(): NodeJS.Timeout | undefined {
   if (!refreshEnabled()) return undefined;
-  const minimum = loadModelsDevSnapshot().entries.length;
+  const minimum = (): number => loadModelsDevSnapshot().entries.length;
   const logger = createLogger({ component: 'models-dev-refresh' });
   let current: ModelsDevSnapshotLoadResult | undefined;
   const publish: Publish = async (snapshot) => {
