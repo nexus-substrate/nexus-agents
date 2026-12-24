@@ -429,6 +429,7 @@ InterfaceDeclaration AgentVoteResult
   readonly vote: { artifactReadiness?: "artifact_starved" | "ready" | "unverifiable" | undefined; boundArtifactDigest?: string | undefined; conditions?: string[] | undefined; confidence: number; decision: "abstain" | "approve" | "reject"; findings?: undefined | { claim: string; gate: { named_assertion: string; reread_cited_line: "failed" | "passed" | "skipped"; ruled_out_language_non_issue: "failed" | "passed" | "skipped"; traced_call_path: "failed" | "passed" | "skipped"; }; location: string; severity: "critical" | "high" | "info" | "low" | "medium"; summary: string; }[]; reasoning: string; rejectionCategories?: ("DRY_VIOLATION" | "INSUFFICIENT_EVIDENCE" | "MISALIGNED" | "OVER_ENGINEERING" | "SCOPE_CREEP" | "SECURITY_RISK" | "YAGNI")[] | undefined; selectedOption?: string | undefined; timestamp?: string | undefined; }
 InterfaceDeclaration AgentVoteSummary
   assignedModel?: string | undefined
+  conditions?: readonly string[] | undefined
   confidence: number
   decision: "abstain" | "approve" | "reject"
   error: boolean
