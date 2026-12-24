@@ -100,6 +100,28 @@ describe('consensus_vote artifactPath (#7092)', () => {
     expect(ConsensusVoteInputSchema.safeParse({ proposal: 'p' }).success).toBe(true);
   });
 
+  it('discloses that inlining an artifact does not restrict file access', () => {
+    expect(CONSENSUS_VOTE_TOOL_SCHEMA.artifactPath.description).toContain('permitted files');
+    expect(CONSENSUS_VOTE_TOOL_SCHEMA.workspace.description).toContain('file access');
+  });
+
+  it('returns the same approval conditions as the recorded voter', async () => {
+    const conditions = ['Check empty inputs', 'Preserve ties'];
+    collectMock.mockResolvedValueOnce([
+      {
+        role: 'architect',
+        vote: { decision: 'approve', confidence: 0.9, reasoning: 'Scoped change', conditions },
+        source: 'llm',
+        cli: 'claude',
+        processingTimeMs: 1,
+      } satisfies Partial<AgentVoteResult>,
+    ]);
+    const result = await captureHandler()({ proposal: 'Review this choice', quickMode: true }, CTX);
+    const { records } = parseVoteRecordsText(readFileSync(ledger, 'utf-8'));
+    expect(records[0]?.voters[0]?.conditions).toEqual(conditions);
+    expect(result.structuredContent).toHaveProperty('votes.0.conditions', conditions);
+  });
+
   it.each(['sync', 'async'])(
     'inlines >4000 bytes into seats and proposalHash for %s',
     async (dispatch) => {

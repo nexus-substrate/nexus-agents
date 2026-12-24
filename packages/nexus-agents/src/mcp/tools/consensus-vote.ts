@@ -79,6 +79,7 @@ import {
 import { resolveVoteDecision } from '../../consensus/decision/verdict.js';
 import { applyErrorPolicy } from './consensus-vote-error-policy.js';
 import { maybeEscalateContrarian } from './consensus-vote-contrarian.js';
+import { VoterSummarySchema } from '../../audit/vote-record.js';
 import { recordVoteError } from './consensus-vote-recording.js';
 import { recordCompletedVote, AllVotersFailedError } from './consensus-vote-completed-recording.js';
 import { DecisionCostSummarySchema } from '../../observability/decision-cost.js';
@@ -1259,6 +1260,7 @@ export const CONSENSUS_VOTE_OUTPUT_SCHEMA = {
           .optional(),
         modelUsed: z.string().max(100).optional(),
         assignedModel: z.string().max(100).optional(),
+        conditions: VoterSummarySchema.shape.conditions,
         rejectionCategories: z
           .array(
             z.enum([
@@ -1406,6 +1408,7 @@ const CONSENSUS_VOTE_DESCRIPTION =
   'carries the per-option tally plus selection coverage. WITHOUT `options` the tally is ' +
   'approve/reject/abstain only, so every voter who engages returns `approve` and a 6-1 split on ' +
   'which option persists as 7-0, 100% (#4452). ' +
+  'votes[].conditions lists any approval conditions supplied by the voter. They are advisory and do not affect the tally. ' +
   'The response separates responding panelDiversity from optional assignedDistinctModels and assignedDistinctFamilies, and votes[].assignedModel shows each resolved assignment, including errored or abstaining seats. assignedCoverage reports resolved assignments out of all seats; assignment counts are omitted when unmeasured. panelWarning names ignored model pins and includes an artifactPath hint when unverifiable seats had no supplied artifact.';
 
 /**
