@@ -83,23 +83,30 @@ export interface Finding {
   readonly verified: boolean;
 }
 
+interface FindingScope {
+  readonly repoPath: string | undefined;
+  readonly reviewedPaths: ReadonlySet<string> | undefined;
+}
+
 /** Two distinct reviewers corroborate verified findings at the same file within ±3 lines. */
 export function findingsAgree(
   left: Finding,
   right: Finding,
   leftRole: string,
   rightRole: string,
-  repoPath?: string
+  context?: string | FindingScope
 ): boolean {
   if (leftRole === rightRole || !left.verified || !right.verified) return false;
-  const a = normalizeFindingLocation(left.location, repoPath);
-  const b = normalizeFindingLocation(right.location, repoPath);
+  const scope =
+    typeof context === 'object' ? context : { repoPath: context, reviewedPaths: undefined };
+  const a = normalizeFindingLocation(left.location, scope);
+  const b = normalizeFindingLocation(right.location, scope);
   return a !== undefined && a.file === b?.file && a.start <= b.end + 3 && b.start <= a.end + 3;
 }
 
 function normalizeFindingLocation(
   location: string,
-  repoPath?: string
+  scope: FindingScope
 ): { file: string; start: number; end: number } | undefined {
   const citation = location
     .trim()
@@ -107,7 +114,7 @@ function normalizeFindingLocation(
     .replaceAll('\\', '/');
   const match = /^(.+?):L?(\d+)(?:-L?(\d+))?(?::\d+)?$/.exec(citation);
   if (match === null) return undefined;
-  const file = normalizeFindingPath(match[1]?.trim() ?? '', repoPath);
+  const file = normalizeFindingPath(match[1]?.trim() ?? '', scope);
   const lines = parseFindingLines(match[2], match[3]);
   if (file === undefined || lines === undefined) return undefined;
   return { file, ...lines };
@@ -124,14 +131,26 @@ function parseFindingLines(
   return { start, end };
 }
 
-function normalizeFindingPath(path: string, repoPath?: string): string | undefined {
+function normalizeFindingPath(path: string, scope: FindingScope): string | undefined {
   if (path === '') return undefined;
-  const root = repoPath ?? findRepoRoot(process.cwd()) ?? process.cwd();
   const file = posix.isAbsolute(path)
-    ? posix.relative(root.replaceAll('\\', '/'), path)
-    : posix.normalize(path).replace(/^[ab]\//, '');
+    ? posix.relative(
+        (scope.repoPath ?? findRepoRoot(process.cwd()) ?? process.cwd()).replaceAll('\\', '/'),
+        path
+      )
+    : relativeFindingPath(path, scope.reviewedPaths);
   if (file === '' || file === '.' || file.endsWith('/')) return undefined;
   return file;
+}
+
+// A real directory can be named a or b. Prefer a literal reviewed path,
+// and only strip a Git header prefix when its target is in the diff.
+function relativeFindingPath(path: string, reviewedPaths?: ReadonlySet<string>): string {
+  const literal = posix.normalize(path);
+  const alias = literal.replace(/^[ab]\//, '');
+  if (reviewedPaths === undefined) return alias;
+  if (reviewedPaths.has(literal) || !reviewedPaths.has(alias)) return literal;
+  return alias;
 }
 
 /** Returns true if all 4 checks passed AND the named assertion is

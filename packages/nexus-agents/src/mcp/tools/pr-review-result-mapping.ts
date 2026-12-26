@@ -13,7 +13,7 @@ import type { AgentVoteResult, VoterRole } from '../../cli/vote-types.js';
 import type { ResolvedVoterProject } from '../../cli/voter-project.js';
 import type { DecisionCostSummary } from '../../observability/decision-cost.js';
 import type { PrReviewRecordOutcome } from './pr-review-record-producer.js';
-import type { PrReviewBindingCoverage } from './pr-review-diff-budget.js';
+import { splitByFile, type PrReviewBindingCoverage } from './pr-review-diff-budget.js';
 import { isAbsentSeat } from '../../cli/voter-unverifiable.js';
 import {
   BLOCKING_SEVERITY_FLOOR,
@@ -203,10 +203,24 @@ function describeUnconfirmedFindings(
   return `${prefix}${locations(locationLimit)}${suffix}`;
 }
 
+/** Use only file headers in the reviewed diff, never filesystem probes from citations. */
+function pathsForCorroboration(prDiff?: string): ReadonlySet<string> {
+  const reviewedPaths = new Set<string>();
+  for (const file of splitByFile((prDiff ?? '').replaceAll('\r\n', '\n'))) {
+    const header = file.text.split('\n', 1)[0] ?? '';
+    const quoted = /^diff --git "a\/[^"]+" "b\/([^"]+)"$/.exec(header);
+    if (quoted?.[1] !== undefined) reviewedPaths.add(quoted[1]);
+    else if (header.startsWith('diff --git a/') && header.includes(' b/'))
+      reviewedPaths.add(file.path);
+  }
+  return reviewedPaths;
+}
+
 /** Corroboration is between roles, never multiple findings from the same role. */
 export function aggregateBlockingFindings(
   valid: readonly PrReviewVote[],
-  repoPath?: string
+  repoPath?: string,
+  prDiff?: string
 ): PrReviewAggregate | undefined {
   const blockers = valid
     .filter((r) => r.decision === 'request_changes')
@@ -218,9 +232,11 @@ export function aggregateBlockingFindings(
   const first = blockers[0];
   // No verified findings at the floor: leave the decision to the remaining tiers.
   if (first === undefined) return undefined;
+  const reviewedPaths = pathsForCorroboration(prDiff);
+  const scope = { repoPath, reviewedPaths: reviewedPaths.size > 0 ? reviewedPaths : undefined };
   for (const [index, left] of blockers.entries()) {
     for (const right of blockers.slice(index + 1)) {
-      if (findingsAgree(left.finding, right.finding, left.role, right.role, repoPath)) {
+      if (findingsAgree(left.finding, right.finding, left.role, right.role, scope)) {
         return { decision: 'request_changes', verified: true };
       }
     }
