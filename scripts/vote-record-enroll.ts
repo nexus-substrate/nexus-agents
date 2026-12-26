@@ -1,6 +1,6 @@
 /** Prepare a public enrollment request. The trusted ledger policy remains read-only. */
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, unlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { signVoteRecordHash } from '../packages/nexus-agents/src/audit/vote-record-signature.js';
@@ -18,12 +18,27 @@ interface Setup {
   readonly keyPath: string;
   readonly principal: string;
   readonly trusted: string;
+  readonly baseSha?: string;
   readonly initialize: boolean;
+}
+
+interface Proposal {
+  readonly base: 'main';
+  readonly baseSha: string;
+  readonly path: 'governance/allowed_signers';
+  readonly branch: string;
+  readonly title: string;
+  readonly body: string;
 }
 
 type Enrollment =
   | { readonly status: 'missing' }
-  | { readonly status: 'pending'; readonly entry: string; readonly patch: string }
+  | {
+      readonly status: 'pending';
+      readonly entry: string;
+      readonly patch: string;
+      readonly proposal?: Proposal;
+    }
   | { readonly status: 'active'; readonly principal: string };
 
 function existing(path: string): boolean {
@@ -97,7 +112,23 @@ function publicPatch(trusted: string, entry: string): string {
   );
 }
 
-function publicEntry({ keyPath, principal, trusted }: Setup): Enrollment {
+function proposal(baseSha: string, principal: string, blob: string): Proposal {
+  const fingerprint = createHash('sha256').update(Buffer.from(blob, 'base64')).digest('hex');
+  return {
+    base: 'main',
+    baseSha,
+    path: 'governance/allowed_signers',
+    branch: 'enroll/agent-' + fingerprint.slice(0, 24),
+    title: 'chore(governance): enroll ' + principal + ' for vote signing',
+    body: [
+      'Add the public Ed25519 key for ' + principal + ' in the nexus-vote-record namespace.',
+      'Verified base ' + baseSha + '. Public key SHA-256 ' + fingerprint + '.',
+      'An existing authorized signer must ratify this change. The new signer cannot enroll itself.',
+    ].join('\n\n'),
+  };
+}
+
+function publicEntry({ keyPath, principal, trusted, baseSha }: Setup): Enrollment {
   const blob = readPublicKey(keyPath);
   const current = enrollmentLine(trusted, principal, blob);
   const now = new Date();
@@ -107,6 +138,7 @@ function publicEntry({ keyPath, principal, trusted }: Setup): Enrollment {
       { keyPath, principal, validAfter: todayUtc(lstatSync(keyPath).mtime) },
       'ssh-ed25519 ' + blob
     );
+  // signVoteRecordHash checks the SSH signature against the supplied policy and time.
   const proof = signVoteRecordHash({
     keyPath,
     hash: randomBytes(32).toString('hex'),
@@ -116,12 +148,19 @@ function publicEntry({ keyPath, principal, trusted }: Setup): Enrollment {
   if (!proof.ok || proof.signature.keyId !== principal)
     throw new Error('Agent signature verification failed');
   return current === undefined
-    ? { status: 'pending', entry, patch: publicPatch(trusted, entry) }
+    ? {
+        status: 'pending',
+        entry,
+        patch: publicPatch(trusted, entry),
+        ...(baseSha === undefined ? {} : { proposal: proposal(baseSha, principal, blob) }),
+      }
     : { status: 'active', principal };
 }
 
 function initializeOrCheck(input: Setup): Enrollment {
   const { keyPath, principal, initialize, trusted } = input;
+  if (input.baseSha !== undefined && !/^[a-f0-9]{40}$/.test(input.baseSha))
+    throw new Error('Invalid base revision');
   const hasKey = existing(keyPath);
   const hasPublic = existing(keyPath + '.pub');
   if (hasKey !== hasPublic) throw new Error('Incomplete signer pair');
@@ -165,7 +204,7 @@ export function prepareEnrollment(input: Setup): Enrollment {
   }
 }
 
-function trustedSigners(): string {
+function trustedSigners(): { trusted: string; baseSha: string } {
   const git = (...args: string[]): string =>
     execFileSync('git', ['--no-replace-objects', ...args], {
       cwd: REPOSITORY_ROOT,
@@ -174,6 +213,8 @@ function trustedSigners(): string {
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     });
   const tip = git(
+    '-c',
+    'credential.helper=',
     'ls-remote',
     '--exit-code',
     'https://github.com/nexus-substrate/nexus-agents.git',
@@ -190,14 +231,14 @@ function trustedSigners(): string {
   if (readFileSync(join(REPOSITORY_ROOT, 'governance/allowed_signers'), 'utf8') !== trusted) {
     throw new Error('Checkout signer policy differs from GitHub main');
   }
-  return trusted;
+  return { trusted, baseSha: tip };
 }
 
 if (process.argv[1]?.endsWith('vote-record-enroll.ts') === true) {
   const args = process.argv.slice(2);
   if (args.length > 1 || (args.length === 1 && args[0] !== '--init'))
     throw new Error('Usage: vote-record-enroll.ts [--init]');
-  const trusted = trustedSigners();
+  const policy = trustedSigners();
   const keyPath = agentSigningKeyPath();
   const fromRepo = relative(REPOSITORY_ROOT, keyPath);
   if (!fromRepo.startsWith('..' + sep)) throw new Error('Use an external signer directory');
@@ -206,7 +247,7 @@ if (process.argv[1]?.endsWith('vote-record-enroll.ts') === true) {
       prepareEnrollment({
         keyPath,
         principal: defaultAgentPrincipal(),
-        trusted,
+        ...policy,
         initialize: args[0] === '--init',
       })
     )

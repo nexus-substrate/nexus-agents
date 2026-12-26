@@ -98,3 +98,21 @@ it('prepares a single public line without changing the source policy', () => {
   expect(readFileSync(path, 'utf8')).toBe(policy + result.entry + '\n');
   expect(() => prepareEnrollment({ ...input, trusted: '# Missing final newline' })).toThrow();
 });
+
+it('binds a public proposal to the checked main revision and a stable branch', () => {
+  const input = { keyPath, principal, trusted: '', initialize: true, baseSha: 'a'.repeat(40) };
+  const first = prepareEnrollment(input);
+  const second = prepareEnrollment({ ...input, initialize: false });
+  expect(first).toEqual(second);
+  if (first.status !== 'pending' || first.proposal === undefined)
+    throw new Error('expected a pending proposal');
+  expect(first.proposal).toMatchObject({
+    base: 'main',
+    baseSha: input.baseSha,
+    path: 'governance/allowed_signers',
+  });
+  expect(first.proposal.branch).toMatch(/^enroll\/agent-[0-9a-f]{24}$/);
+  expect(first.proposal.body).toContain(principal);
+  expect(JSON.stringify(first)).not.toContain(keyPath);
+  expect(() => prepareEnrollment({ ...input, baseSha: 'bad' })).toThrow();
+});
