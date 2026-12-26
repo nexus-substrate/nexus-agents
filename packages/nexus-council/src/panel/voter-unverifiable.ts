@@ -16,7 +16,9 @@ export const UNVERIFIABLE_REASONING_RE =
 
 const UNVERIFIABLE_PREFIX_RE = /^\s*UNVERIFIABLE:/i;
 
-const FILE_LINE_CITATION_RE = /(?:^|[\s(`'"])[\w./-]*[\w-]+\.[a-z][a-z\d]{0,5}:\d+\b/i;
+// One final filename character is sufficient. Repeating both overlapping classes
+// makes the matcher backtrack over every split of the same filename.
+const FILE_LINE_CITATION_RE = /(?:^|[\s(`'"])[\w./-]*[\w-]\.[a-z][a-z\d]{0,5}:\d+\b/i;
 
 const RECOVERY_PHRASE_RE =
   /\b(?:retry|second attempt|subsequent attempt|re-?run) succeeded\b|\bthen read\b|\bwas able to read\b/i;
