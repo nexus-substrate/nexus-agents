@@ -148,7 +148,7 @@ function lstatOrUndefined(p: string): ReturnType<typeof lstatSync> | undefined {
  * symlink, or `undefined` when every existing ancestor is a real directory.
  * Walks up until the filesystem root; a missing directory is not a link.
  */
-function firstSymlinkAncestor(dir: string): string | undefined {
+export function firstSymlinkAncestor(dir: string): string | undefined {
   let current = dir;
   for (;;) {
     const entry = lstatOrUndefined(current);
