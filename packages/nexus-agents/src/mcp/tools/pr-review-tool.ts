@@ -289,6 +289,18 @@ export function aggregatePrDecisions(
   errorPolicy: 'standard' | 'absolute_quorum' = 'standard',
   repoPath?: string
 ): PrReviewAggregate {
+  return aggregateReviewedDiff(reviews, errorPolicy, repoPath);
+}
+
+/** Include actual file headers when the caller has the reviewed diff.
+ * @internal
+ */
+function aggregateReviewedDiff(
+  reviews: readonly PrReviewVote[],
+  errorPolicy: 'standard' | 'absolute_quorum' = 'standard',
+  repoPath?: string,
+  prDiff?: string
+): PrReviewAggregate {
   // #6094: an unverifiable seat is an absence like an errored one — it never
   // read the diff, so it neither approves nor completes the panel.
   const valid = reviews.filter((r) => !isAbsentSeat(r));
@@ -303,7 +315,7 @@ export function aggregatePrDecisions(
   if (valid.length === 0) return panelVerdict('abstain');
 
   // Tier 1 runs before quorum checks so an unconfirmed medium+ defect blocks approval.
-  const findingBlocker = aggregateBlockingFindings(valid, repoPath);
+  const findingBlocker = aggregateBlockingFindings(valid, repoPath, prDiff);
   if (findingBlocker !== undefined) return discloseSeverityFloor(findingBlocker, valid);
 
   // Tier 2: severity controls only finding verification/agreement, never turns
@@ -364,7 +376,7 @@ function resolveAggregate(
   coverage: PrReviewCoverage | undefined,
   logger: ILogger
 ): PrReviewAggregate {
-  const preGate = aggregatePrDecisions(reviews, input.errorPolicy, input.repoPath);
+  const preGate = aggregateReviewedDiff(reviews, input.errorPolicy, input.repoPath, input.prDiff);
   if (!preGate.verified && preGate.reason !== undefined) {
     // #6094: the degraded-panel warning counts every absent seat, and names
     // the two kinds separately so a reader can tell a dead adapter from a
