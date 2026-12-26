@@ -461,7 +461,7 @@ function parseVoteCompletion(
       context.attemptCollector?.classified(completion.attemptEventId, 'parse_failed');
       return {
         ok: false,
-        error: `Vote parsing failed: ${diagnostic.parseFailure}`,
+        error: `Vote parsing failed: Vote response parsing failed: ${diagnostic.parseFailure}`,
         cliStderr: completion.cliStderr,
         usage: completion.usage,
         diagnostic,
