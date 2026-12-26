@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prepareEnrollment } from './vote-record-enroll.js';
@@ -115,4 +114,52 @@ it('binds a public proposal to the checked main revision and a stable branch', (
   expect(first.proposal.body).toContain(principal);
   expect(JSON.stringify(first)).not.toContain(keyPath);
   expect(() => prepareEnrollment({ ...input, baseSha: 'bad' })).toThrow();
+});
+
+it('prepares a single-file signed branch and reuses it without touching the checkout', async () => {
+  const { prepareProposalBranch } = await import('./vote-record-enroll.js');
+  const git = (...args: string[]): string =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Fixture');
+  git('config', 'user.email', 'fixture@example.invalid');
+  const signer = join(root, 'fixture-signing-key');
+  execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', signer]);
+  git('config', 'gpg.format', 'ssh');
+  git('config', 'user.signingkey', signer);
+  const policy = '# Current policy\n';
+  mkdirSync(join(root, 'governance'));
+  writeFileSync(join(root, 'governance', 'allowed_signers'), policy);
+  git('add', 'governance/allowed_signers');
+  git('commit', '-qm', 'fixture policy');
+  const baseSha = git('rev-parse', 'HEAD');
+  const input = { keyPath, principal, trusted: policy, initialize: true, baseSha };
+  const pending = prepareEnrollment(input);
+  if (pending.status !== 'pending' || pending.proposal === undefined)
+    throw new Error('expected proposal');
+  const dirty = git('status', '--porcelain');
+  const request = pending.proposal;
+  expect(() =>
+    prepareProposalBranch(root, {
+      ...pending,
+      proposal: { ...request, branch: 'enroll/agent-' + '0'.repeat(24) },
+    })
+  ).toThrow();
+  git('config', 'user.signingkey', join(root, 'missing'));
+  expect(() => prepareProposalBranch(root, pending)).toThrow();
+  expect(git('worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
+  git('config', 'user.signingkey', signer);
+  const branch = prepareProposalBranch(root, pending);
+  expect(prepareProposalBranch(root, pending)).toEqual(branch);
+  expect(git('rev-parse', 'HEAD')).toBe(baseSha);
+  expect(git('status', '--porcelain')).toBe(dirty);
+  expect(git('diff', '--name-only', baseSha, branch)).toBe('governance/allowed_signers');
+  expect(git('show', branch + ':governance/allowed_signers')).toBe((policy + pending.entry).trim());
+  expect(git('cat-file', 'commit', branch)).toContain('gpgsig');
+  const tree = git('rev-parse', branch + '^{tree}');
+  const unsigned = git('commit-tree', tree, '-p', baseSha, '-m', request.title);
+  git('branch', '-f', branch, unsigned);
+  expect(() => prepareProposalBranch(root, pending)).toThrow();
+  git('branch', '-f', branch, baseSha);
+  expect(() => prepareProposalBranch(root, pending)).toThrow();
 });
