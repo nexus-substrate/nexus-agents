@@ -4,8 +4,9 @@
  * @module scripts/check-governor-ratification.test
  */
 
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +16,7 @@ import {
   GOVERNOR_SECTION_END_DIRECTIVE,
 } from './governor-section.js';
 import {
+  checkCouncilWorkspaceBinding,
   evaluateRatification,
   governorOwnersFromCodeowners,
   RATIFICATION_LABEL,
@@ -524,5 +526,32 @@ describe('a ratification label predating the head is not a ratification', () => 
     expect(message).toContain('2026-09-06T10:00:00Z');
     expect(message).toContain('2026-09-06T11:00:00Z');
     expect(message).toContain('re-apply');
+  });
+});
+
+describe('council workspace binding', () => {
+  it('requires the canonical package and lockfile in a real workspace', () => {
+    const root = mkdtempSync(resolve(tmpdir(), 'council-binding-'));
+    const agents = resolve(root, 'packages/nexus-agents');
+    const council = resolve(root, 'packages/nexus-council');
+    const lock = resolve(root, 'pnpm-lock.yaml');
+    try {
+      mkdirSync(agents, { recursive: true });
+      mkdirSync(council);
+      writeFileSync(
+        resolve(agents, 'package.json'),
+        JSON.stringify({
+          devDependencies: { 'nexus-council': 'workspace:*' },
+        })
+      );
+      writeFileSync(resolve(council, 'package.json'), JSON.stringify({ name: 'nexus-council' }));
+      expect(checkCouncilWorkspaceBinding(root)).toMatch(/lock/);
+      writeFileSync(lock, readFileSync(resolve(import.meta.dirname, '../pnpm-lock.yaml')));
+      expect(checkCouncilWorkspaceBinding(root)).toBeNull();
+      rmSync(resolve(council, 'package.json'));
+      expect(checkCouncilWorkspaceBinding(root)).toMatch(/nexus-council/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

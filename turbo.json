@@ -33,7 +33,7 @@
       "outputs": []
     },
     "nexus-agents#docs:api:md": {
-      "dependsOn": ["nexus-memory#build"],
+      "dependsOn": ["nexus-council#build", "nexus-memory#build"],
       "cache": false
     }
   }

@@ -1020,6 +1020,21 @@ describe('the ratification gate runs on EVERY pull request, so branch protection
   const triggers = parsed.true ?? parsed.on ?? {};
   const jobs = parsed.jobs;
 
+  it('builds council only when the trusted base contains it, never from PR head', () => {
+    const builds = Object.values(jobs).flatMap((job) =>
+      (job.steps ?? []).filter(
+        (step) =>
+          step['working-directory'] === 'gate' &&
+          step.run?.includes('--filter nexus-council') === true
+      )
+    );
+    expect(builds).toHaveLength(3);
+    for (const build of builds) {
+      expect(build.if).toBe("hashFiles('gate/packages/nexus-council/package.json') != ''");
+      expect(build.run).toBe('pnpm --filter nexus-council --fail-if-no-match build');
+    }
+  });
+
   it('neither trigger carries a paths filter', () => {
     expect(Object.keys(triggers)).toEqual(['pull_request', 'push']);
     for (const [event, config] of Object.entries(triggers)) {
@@ -1859,6 +1874,7 @@ describe('the governor section is bounded by dedicated directives, not the human
     '/.rules/',
     '/packages/nexus-agents/src/consensus/decision/',
     '/packages/nexus-agents/src/cli/voter-roles.ts',
+    '/packages/nexus-council/',
     '/.github/audit-exceptions.json',
     '/CLAUDE.md',
     '/AGENTS.md',
@@ -1884,7 +1900,7 @@ describe('the governor section is bounded by dedicated directives, not the human
     expect(governorPathsFromCodeowners(REAL_CODEOWNERS)).toEqual(PINNED_SET);
   });
 
-  it('the gate scripts, shadow locations, ledger producers and canary SCM ingress are governor-owned (57 entries)', () => {
+  it('the gate scripts, shadow locations, ledger producers and canary SCM ingress are governor-owned (58 entries)', () => {
     const set = governorPathsFromCodeowners(REAL_CODEOWNERS);
     expect(set).toContain('/scripts/check-codeowners-errors.ts');
     // #4802 part 1: the detector that decides whether the audit gate and the
@@ -1916,7 +1932,9 @@ describe('the governor section is bounded by dedicated directives, not the human
     expect(set).toContain('/scripts/aggregator-shape.ts');
     // #5125 owner decision: this bridge selects what enters the hash chain.
     expect(set).toContain('/packages/nexus-agents/src/security/audit-bridge.ts');
-    expect(set).toHaveLength(57);
+    expect(set).toContain('/packages/nexus-council/');
+    expect(isGovernorPath('packages/nexus-council/src/decision/verdict.ts', set)).toBe(true);
+    expect(set).toHaveLength(58);
   });
 
   it('a stray copy of the old heading text elsewhere does NOT open a section (#6032)', () => {

@@ -1,0 +1,171 @@
+{
+  "schema": "council-protocol/v1-golden-vectors",
+  "reviewedDiffHash": [
+    {
+      "name": "empty_diff",
+      "diff": "",
+      "truncated": false,
+      "expectedSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "small_utf8_with_multibyte",
+      "diff": "diff --git a/src/auth.py b/src/auth.py\n--- a/src/auth.py\n+++ b/src/auth.py\n@@ -1,2 +1,2 @@\n-token = 'old'\n+token = 'new—✓'\n",
+      "truncated": false,
+      "expectedSha256": "15c30107ccdf2564f3db9f964e5a547e38088466e6f2a6989c60dc894ce1525c"
+    },
+    {
+      "name": "exact_50000_byte_cap_boundary",
+      "repeatChar": "é",
+      "repeatCount": 26000,
+      "truncated": true,
+      "expectedSha256": "48cb6d99f7a0ddab050fee9089b9a13895acfd1d16a8bb6f246505a8cc11ea17"
+    }
+  ],
+  "securityFirstPack": [
+    {
+      "name": "prioritizes_sensitive_file_and_drops_oversized_non_sensitive",
+      "budget": 180,
+      "diff": "diff --git a/docs/readme.md b/docs/readme.md\n--- a/docs/readme.md\n+++ b/docs/readme.md\n@@ -1 +1 @@\n-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\ndiff --git a/src/auth.py b/src/auth.py\n--- a/src/auth.py\n+++ b/src/auth.py\n@@ -1 +1 @@\n-x=1\n+x=2\n",
+      "expectedReviewedFiles": ["src/auth.py"],
+      "expectedDroppedFiles": ["docs/readme.md"],
+      "expectedPartial": true
+    },
+    {
+      "name": "fits_all_files_untruncated",
+      "budget": 2000,
+      "diff": "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-1\n+2\ndiff --git a/security.py b/security.py\n--- a/security.py\n+++ b/security.py\n@@ -1 +1 @@\n-3\n+4\n",
+      "expectedReviewedFiles": ["security.py", "a.py"],
+      "expectedDroppedFiles": [],
+      "expectedPartial": false
+    },
+    {
+      "name": "oversized_sensitive_file_stops_greedily_instead_of_skipping_to_small_non_sensitive",
+      "budget": 200,
+      "diff": "diff --git a/src/auth.py b/src/auth.py\n--- a/src/auth.py\n+++ b/src/auth.py\n@@ -1 +1 @@\n-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\ndiff --git a/docs/readme.md b/docs/readme.md\n--- a/docs/readme.md\n+++ b/docs/readme.md\n@@ -1 +1 @@\n-1\n+2\n",
+      "expectedReviewedFiles": ["src/auth.py"],
+      "expectedDroppedFiles": ["src/auth.py", "docs/readme.md"],
+      "expectedPartial": true
+    }
+  ],
+  "optionTally": [
+    {
+      "name": "six_one_split_passes_supermajority_fails_unanimous",
+      "declaredOptions": ["Option A", "Option D"],
+      "votes": [
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "option d"},
+        {"decision": "approve", "selectedOption": "  Option D  "},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option A"}
+      ],
+      "expectedSupermajorityApproved": true,
+      "expectedUnanimousApproved": false,
+      "expectedMajorityApproved": true,
+      "expectedLeadingOption": "Option D",
+      "expectedLeadingCount": 6,
+      "expectedUnattributedApprovals": 0
+    },
+    {
+      "name": "four_three_split_fails_supermajority_passes_majority",
+      "declaredOptions": ["Option A", "Option D"],
+      "votes": [
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option A"},
+        {"decision": "approve", "selectedOption": "Option A"},
+        {"decision": "approve", "selectedOption": "Option A"}
+      ],
+      "expectedSupermajorityApproved": false,
+      "expectedUnanimousApproved": false,
+      "expectedMajorityApproved": true,
+      "expectedLeadingOption": "Option D",
+      "expectedLeadingCount": 4,
+      "expectedUnattributedApprovals": 0
+    },
+    {
+      "name": "unattributed_approvals_stay_in_denominator",
+      "declaredOptions": ["Option A", "Option D"],
+      "votes": [
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve"},
+        {"decision": "approve", "selectedOption": "Unrecognized"}
+      ],
+      "expectedSupermajorityApproved": false,
+      "expectedUnanimousApproved": false,
+      "expectedMajorityApproved": false,
+      "expectedLeadingOption": "Option D",
+      "expectedLeadingCount": 2,
+      "expectedUnattributedApprovals": 2
+    },
+    {
+      "name": "exact_two_thirds_clears_supermajority",
+      "declaredOptions": ["Option A", "Option D"],
+      "votes": [
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option D"},
+        {"decision": "approve", "selectedOption": "Option A"}
+      ],
+      "expectedSupermajorityApproved": true,
+      "expectedUnanimousApproved": false,
+      "expectedMajorityApproved": true,
+      "expectedLeadingOption": "Option D",
+      "expectedLeadingCount": 2,
+      "expectedUnattributedApprovals": 0
+    }
+  ],
+  "prReviewRecordHash": [
+    {
+      "name": "v1_4_record_with_provenance_sanitization_coverage_bindingBounds",
+      "expectedSha256": "062942b6d4829dd194b4e858d4f69e89b16ff749b5096d96671cf344524a9370",
+      "payload": {
+        "version": "1.4",
+        "sequence": 0,
+        "prNumber": 53,
+        "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "reviewedDiffHash": "1111111111111111111111111111111111111111111111111111111111111111",
+        "recordedAt": "2026-12-22T18:00:00.000Z",
+        "verdict": "approve",
+        "verified": true,
+        "voteCounts": {
+          "approve": 2,
+          "request_changes": 0,
+          "abstain": 0,
+          "error": 0,
+          "total": 2
+        },
+        "summary": "Multi-domain council approved — zero findings",
+        "reason": "2/2 independent trust domains approved",
+        "correlationId": "corr-openrig-001",
+        "diffProvenance": {
+          "source": "canonical-git",
+          "fileBoundaries": true
+        },
+        "sanitization": {
+          "sanitizedDiffHash": "1111111111111111111111111111111111111111111111111111111111111111",
+          "commentsRemoved": 0,
+          "fieldsModified": 0,
+          "tagsRemoved": 0
+        },
+        "coverage": {
+          "panelRead": "full",
+          "reviewedFiles": 2,
+          "totalFiles": 2,
+          "droppedFiles": [],
+          "reviewedBytes": 420,
+          "totalBytes": 420,
+          "budgetSource": "registry",
+          "budgetDetail": "min(codex,pi)"
+        },
+        "bindingBounds": {
+          "kind": "full",
+          "boundBytes": 420
+        }
+      }
+    }
+  ]
+}
