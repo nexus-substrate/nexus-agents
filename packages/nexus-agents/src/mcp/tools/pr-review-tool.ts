@@ -287,6 +287,17 @@ const SOFT_BLOCK_REQUEST_CHANGES_THRESHOLD = 3;
 export function aggregatePrDecisions(
   reviews: readonly PrReviewVote[],
   errorPolicy: 'standard' | 'absolute_quorum' = 'standard',
+  repoPath?: string
+): PrReviewAggregate {
+  return aggregateReviewedDiff(reviews, errorPolicy, repoPath);
+}
+
+/** Include actual file headers when the caller has the reviewed diff.
+ * @internal
+ */
+export function aggregateReviewedDiff(
+  reviews: readonly PrReviewVote[],
+  errorPolicy: 'standard' | 'absolute_quorum' = 'standard',
   repoPath?: string,
   prDiff?: string
 ): PrReviewAggregate {
@@ -365,7 +376,7 @@ function resolveAggregate(
   coverage: PrReviewCoverage | undefined,
   logger: ILogger
 ): PrReviewAggregate {
-  const preGate = aggregatePrDecisions(reviews, input.errorPolicy, input.repoPath, input.prDiff);
+  const preGate = aggregateReviewedDiff(reviews, input.errorPolicy, input.repoPath, input.prDiff);
   if (!preGate.verified && preGate.reason !== undefined) {
     // #6094: the degraded-panel warning counts every absent seat, and names
     // the two kinds separately so a reader can tell a dead adapter from a

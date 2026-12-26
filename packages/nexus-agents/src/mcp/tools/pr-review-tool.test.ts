@@ -31,6 +31,7 @@ import {
   PR_REVIEW_ROLES,
   PrReviewInputSchema,
   aggregatePrDecisions,
+  aggregateReviewedDiff,
   buildPrReviewProposal,
   mapVoteDecisionToPrDecision,
   registerPrReviewTool,
@@ -312,7 +313,7 @@ describe('pr_review tool', () => {
             findings: [{ ...VERIFIED_FINDING, location: right }],
           }),
         ];
-        const result = aggregatePrDecisions(
+        const result = aggregateReviewedDiff(
           reviews,
           'standard',
           undefined,
@@ -336,7 +337,7 @@ describe('pr_review tool', () => {
           findings: [{ ...VERIFIED_FINDING, location: 'src/a.ts:10' }],
         }),
       ];
-      expect(aggregatePrDecisions(reviews, 'standard', undefined, diff).verified).toBe(true);
+      expect(aggregateReviewedDiff(reviews, 'standard', undefined, diff).verified).toBe(true);
     });
 
     it('keeps a literal path distinct in mixed quoted and unquoted headers', () => {
@@ -349,7 +350,7 @@ describe('pr_review tool', () => {
           findings: [{ ...VERIFIED_FINDING, location: 'src/a.ts:10' }],
         }),
       ];
-      expect(aggregatePrDecisions(reviews, 'standard', undefined, diff).verified).toBe(false);
+      expect(aggregateReviewedDiff(reviews, 'standard', undefined, diff).verified).toBe(false);
     });
 
     it('verifies agreement between two roles within ±3 lines', () => {
