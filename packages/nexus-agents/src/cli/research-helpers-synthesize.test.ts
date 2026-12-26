@@ -222,6 +222,27 @@ describe('synthesizeResearch', () => {
     expect(llmTheme).toBeDefined();
   });
 
+  it('keeps case-sensitive units distinct and credits only matching papers', async () => {
+    mockLoadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: makeRegistry({
+        p1: makePaper('1', 'Paper A', ['memory'], ['llm'], { key_findings: ['5 Mb/s'] }),
+        p2: makePaper('2', 'Paper B', ['memory'], ['llm'], { key_findings: ['5 MB/s'] }),
+        p3: makePaper('3', 'Paper C', ['memory'], ['llm'], { key_findings: [' 5 Mb/s '] }),
+      }),
+    });
+    const result = await synthesizeResearch('memory');
+    if (!result.ok) throw new Error('Expected synthesis to succeed');
+    const insights = result.value.clusters[0]?.keyInsights;
+    expect(insights).toHaveLength(2);
+    expect(insights).toEqual(
+      expect.arrayContaining([
+        { insight: '5 Mb/s', sourcePaperIds: ['p1', 'p3'] },
+        { insight: '5 MB/s', sourcePaperIds: ['p2'] },
+      ])
+    );
+  });
+
   it('deduplicates key findings', async () => {
     mockLoadPapersRegistry.mockResolvedValue({
       ok: true,
