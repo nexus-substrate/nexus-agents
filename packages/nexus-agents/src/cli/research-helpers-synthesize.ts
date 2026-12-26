@@ -525,7 +525,8 @@ function attributeFindings(papers: readonly SynthesisPaper[]): AttributedInsight
   const byNormalized = new Map<string, { insight: string; sourcePaperIds: Set<string> }>();
   for (const paper of papers) {
     for (const finding of paper.keyFindings) {
-      const normalized = finding.toLowerCase().trim();
+      // Case carries meaning in units such as Mb/s and MB/s.
+      const normalized = finding.trim();
       if (normalized.length === 0) continue;
       const existing = byNormalized.get(normalized);
       if (existing !== undefined) {
