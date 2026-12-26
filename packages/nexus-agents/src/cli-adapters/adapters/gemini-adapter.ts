@@ -126,6 +126,20 @@ function selectNativeModel(
   );
 }
 
+function initialSelection(pin: string | undefined): {
+  model: string;
+  inventory: readonly string[] | undefined;
+  unpinned: boolean;
+} {
+  const configured = process.env['NEXUS_AGY_DEFAULT_MODEL'];
+  const inventory = configured === undefined ? undefined : discoverAgyModels();
+  return {
+    model: selectNativeModel(pin, configured, inventory),
+    inventory,
+    unpinned: configured === undefined && pin === undefined,
+  };
+}
+
 function resolveWorkDir(task: CliTask): string {
   const rawWorkDir = task.options?.['workDir'];
   return typeof rawWorkDir === 'string' && rawWorkDir !== '' ? rawWorkDir : process.cwd();
@@ -184,6 +198,7 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
   protected readonly parser: ICliResponseParser;
 
   private readonly model: string;
+  private readonly unpinned: boolean;
   private readonly inventory: readonly string[] | undefined;
   private readonly maxRetries: number;
   private readonly baseDelayMs: number;
@@ -197,9 +212,10 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     const mergedConfig = { ...DEFAULT_CONFIG, ...options };
     super(options?.logger);
 
-    const configured = process.env['NEXUS_AGY_DEFAULT_MODEL'];
-    this.inventory = configured === undefined ? undefined : discoverAgyModels();
-    this.model = selectNativeModel(options?.model, configured, this.inventory);
+    const selection = initialSelection(options?.model);
+    this.unpinned = selection.unpinned;
+    this.inventory = selection.inventory;
+    this.model = selection.model;
     this.maxRetries = mergedConfig.maxRetries;
     this.baseDelayMs = mergedConfig.baseDelayMs;
     this.maxDelayMs = mergedConfig.maxDelayMs;
@@ -235,6 +251,16 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
   discoveredModel(requested?: string): string | undefined {
     if (this.inventory === undefined) return undefined;
     return this.resolveNativeModel(requested ?? this.model);
+  }
+
+  /** A review must use an advertised native model, even when the static catalog has aged. */
+  private resolveTaskModel(task: CliTask): string {
+    if (this.unpinned && task.model === undefined && isReadOnlyAnalysis(task)) {
+      const selected = selectNativeModel(undefined, 'auto', discoverAgyModels());
+      if (selected === 'unavailable') throw new Error('AGY model unavailable: empty inventory');
+      return selected;
+    }
+    return this.resolveNativeModel(task.model ?? this.model);
   }
 
   resolveNativeModel(requested: string): string {
@@ -323,7 +349,7 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     const refusal = await this.accessModeRefusal(task);
     if (refusal !== undefined) return err(refusal);
     try {
-      this.resolveNativeModel(task.model ?? this.model);
+      this.resolveTaskModel(task);
     } catch (error: unknown) {
       return err(
         createCallerInputCliError(
@@ -386,7 +412,7 @@ export class GeminiCliAdapter extends SubprocessCliAdapter {
     const args: string[] = ['--output-format', 'json'];
 
     const requested = task.model ?? this.model;
-    const model = this.resolveNativeModel(requested);
+    const model = this.resolveTaskModel(task);
     if (model !== requested) {
       this.adapterLogger.debug('Substituted an agy model slug', { requested, model });
     }

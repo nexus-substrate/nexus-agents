@@ -1,4 +1,4 @@
-/** One bounded inventory per process. Explicitly enabled by the operator. */
+/** One bounded inventory per process, shared by explicit discovery and unpinned read-only analysis. */
 import { execFileSync } from 'node:child_process';
 import { GEMINI_CLI_COMMAND } from '../cli-error-envelope.js';
 import { buildChildEnv } from '../subprocess-env.js';
