@@ -24,3 +24,5 @@ scripts/fixtures/mcp-registry-server.schema-2025-12-11.json
 
 # Keep sync-models-dev.ts output byte-identical for snapshot drift checks.
 packages/nexus-agents/src/config/models-dev-snapshot.json
+# Keep shared protocol vectors byte-identical to the OpenRig Python fixture.
+packages/nexus-council/src/fixtures/council_protocol_v1.json

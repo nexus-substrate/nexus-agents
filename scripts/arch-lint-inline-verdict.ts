@@ -31,9 +31,11 @@
  * (Source: Issue #6000, step 2)
  */
 
-import { relative } from 'node:path';
+import { join, relative } from 'node:path';
 import type { Violation } from './arch-lint.js';
-import { SRC_ROOT } from './script-paths.js';
+import { ROOT, SRC_ROOT } from './script-paths.js';
+
+const COUNCIL_SRC_ROOT = join(ROOT, 'packages/nexus-council/src');
 
 /**
  * The values `VOTING_THRESHOLDS` / `ERROR_FLOOR_FRACTION` take, in every
@@ -80,7 +82,18 @@ function isCommentLine(line: string): boolean {
 /** True when the file is one this rule measures at all. */
 function isInScope(relPath: string): boolean {
   if (relPath.includes('.test.') || relPath.startsWith(GOVERNED_PREFIX)) return false;
+  if (relPath.startsWith('nexus-council/')) {
+    return !relPath.startsWith('nexus-council/decision/');
+  }
   return IN_SCOPE_PREFIXES.some((prefix) => relPath.startsWith(prefix));
+}
+
+function normalizedRelPath(filePath: string): string {
+  const councilRel = relative(COUNCIL_SRC_ROOT, filePath);
+  if (!councilRel.startsWith('..') && !councilRel.startsWith('/')) {
+    return `nexus-council/${councilRel}`;
+  }
+  return relative(SRC_ROOT, filePath);
 }
 
 /** 1-based line numbers of every inline threshold comparison in the file. */
@@ -96,7 +109,7 @@ function inlineVerdictLines(content: string): number[] {
  * not a number that happens to be large enough.
  */
 export function countInlineVerdictHits(filePath: string, content: string): number {
-  const relPath = relative(SRC_ROOT, filePath);
+  const relPath = normalizedRelPath(filePath);
   return isInScope(relPath) ? inlineVerdictLines(content).length : 0;
 }
 
@@ -105,7 +118,7 @@ export function countInlineVerdictHits(filePath: string, content: string): numbe
  * baseline (#6000 step 2). A file with no baseline entry has a baseline of 0.
  */
 export function checkInlineVerdict(filePath: string, content: string): Violation[] {
-  const file = relative(SRC_ROOT, filePath);
+  const file = normalizedRelPath(filePath);
   if (!isInScope(file)) return [];
 
   const hits = inlineVerdictLines(content);

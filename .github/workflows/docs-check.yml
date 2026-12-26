@@ -64,9 +64,9 @@ jobs:
 
       - name: Generate TypeDoc (must succeed)
         run: |
-          # nexus-memory must be built first so TypeDoc can resolve its types
-          # (#2766 Phase 5+ adds nexus-memory as a workspace dep of nexus-agents).
+          # nexus-memory and nexus-council must be built first so TypeDoc can resolve their types
           pnpm --filter nexus-memory --fail-if-no-match build
+          pnpm --filter nexus-council --fail-if-no-match build
           # The markdown output is what the website renders, so that is the one
           # whose generation must be green. A failure here means the published
           # API reference would be missing, not merely stale.
@@ -367,12 +367,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-node
 
-      - name: Build nexus-memory (workspace dep)
+      - name: Build workspace deps (nexus-memory, nexus-council)
         working-directory: packages/nexus-agents
-        # The generator now imports the real tool modules to introspect their Zod
-        # input schemas (#3688); tool-memory.ts transitively imports `nexus-memory`,
-        # so its dist must be built before the generator runs (mirrors the TypeDoc job).
-        run: pnpm --filter nexus-memory --fail-if-no-match build
+        # The generator imports real tool modules that transitively reach
+        # `nexus-memory` and `nexus-council`; build both dists first.
+        run: |
+          pnpm --filter nexus-memory --fail-if-no-match build
+          pnpm --filter nexus-council --fail-if-no-match build
 
       - name: Check generated tool reference
         if: ${{ !cancelled() }}

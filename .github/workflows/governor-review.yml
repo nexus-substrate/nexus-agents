@@ -121,6 +121,10 @@ jobs:
         run: pnpm install --frozen-lockfile
         working-directory: gate
 
+      - name: Build nexus-council (workspace dep)
+        run: pnpm --filter nexus-council --fail-if-no-match build
+        working-directory: gate
+
       - name: Compute changed files (base..head)
         id: changed
         env:
@@ -247,6 +251,10 @@ jobs:
 
       - name: Install gate dependencies
         run: pnpm install --frozen-lockfile
+        working-directory: gate
+
+      - name: Build nexus-council (workspace dep)
+        run: pnpm --filter nexus-council --fail-if-no-match build
         working-directory: gate
 
       - name: Compute changed files (base..head)
@@ -546,6 +554,9 @@ jobs:
 
       - uses: ./.github/actions/setup-node
 
+      - name: Build nexus-council (workspace dep)
+        run: pnpm --filter nexus-council --fail-if-no-match build
+
       - name: Collect ratification evidence for the merged PR
         id: evidence
         env:
@@ -828,6 +839,10 @@ jobs:
 
       - name: Install gate dependencies
         run: pnpm install --frozen-lockfile
+        working-directory: gate
+
+      - name: Build nexus-council (workspace dep)
+        run: pnpm --filter nexus-council --fail-if-no-match build
         working-directory: gate
 
       - name: Ask GitHub to parse CODEOWNERS at the sha under review
