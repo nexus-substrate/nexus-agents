@@ -167,7 +167,7 @@ papers:
     reviewed_date: '2026-01-01'
     reviewed_in: 'test.md'
     summary: 'Test summary'
-    key_findings: []
+    key_findings: ["Test finding"]
     relevance: high
     techniques_extracted: []
     related_issues: []
@@ -566,6 +566,13 @@ describe('researchCommand', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('maps each synthesis citation to its paper title', async () => {
+    const result = await researchCommand('synthesize', ['consensus'], {});
+    expect(result.exitCode).toBe(0);
+    expect(result.text).toContain('Test finding [arxiv-1234.56789]');
+    expect(result.text).toContain('[arxiv-1234.56789] Test Paper');
   });
 
   it('should handle status subcommand', async () => {

@@ -396,7 +396,7 @@ function formatSynthesisResult(synthesis: SynthesisResult): string {
 /** Format a single cluster section. */
 function formatCluster(cluster: SynthesisResult['clusters'][number], lines: string[]): void {
   lines.push(`## ${cluster.topic} (${String(cluster.paperCount)} papers)`);
-  lines.push(`Papers: ${cluster.papers.map((p) => p.title).join(', ')}`);
+  lines.push(`Papers: ${cluster.papers.map((p) => `[${p.id}] ${p.title}`).join(', ')}`);
   if (cluster.commonThemes.length > 0) lines.push(`Themes: ${cluster.commonThemes.join(', ')}`);
   if (cluster.keyInsights.length > 0) {
     // #5001: say what portion this is. The renderer shows 5 of a list already
