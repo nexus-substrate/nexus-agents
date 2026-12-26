@@ -122,6 +122,8 @@ jobs:
         working-directory: gate
 
       - name: Build nexus-council (workspace dep)
+        # The trusted base predates this package on the extraction PR.
+        if: hashFiles('gate/packages/nexus-council/package.json') != ''
         run: pnpm --filter nexus-council --fail-if-no-match build
         working-directory: gate
 
@@ -254,6 +256,8 @@ jobs:
         working-directory: gate
 
       - name: Build nexus-council (workspace dep)
+        # The trusted base predates this package on the extraction PR.
+        if: hashFiles('gate/packages/nexus-council/package.json') != ''
         run: pnpm --filter nexus-council --fail-if-no-match build
         working-directory: gate
 
@@ -842,6 +846,8 @@ jobs:
         working-directory: gate
 
       - name: Build nexus-council (workspace dep)
+        # The trusted base predates this package on the extraction PR.
+        if: hashFiles('gate/packages/nexus-council/package.json') != ''
         run: pnpm --filter nexus-council --fail-if-no-match build
         working-directory: gate
 

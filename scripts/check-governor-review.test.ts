@@ -1020,6 +1020,21 @@ describe('the ratification gate runs on EVERY pull request, so branch protection
   const triggers = parsed.true ?? parsed.on ?? {};
   const jobs = parsed.jobs;
 
+  it('builds council only when the trusted base contains it, never from PR head', () => {
+    const builds = Object.values(jobs).flatMap((job) =>
+      (job.steps ?? []).filter(
+        (step) =>
+          step['working-directory'] === 'gate' &&
+          step.run?.includes('--filter nexus-council') === true
+      )
+    );
+    expect(builds).toHaveLength(3);
+    for (const build of builds) {
+      expect(build.if).toBe("hashFiles('gate/packages/nexus-council/package.json') != ''");
+      expect(build.run).toBe('pnpm --filter nexus-council --fail-if-no-match build');
+    }
+  });
+
   it('neither trigger carries a paths filter', () => {
     expect(Object.keys(triggers)).toEqual(['pull_request', 'push']);
     for (const [event, config] of Object.entries(triggers)) {
