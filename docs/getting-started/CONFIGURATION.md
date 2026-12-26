@@ -242,7 +242,8 @@ two lists so they cannot drift apart again.
 
 ### Native Gemini model discovery
 
-Leave `NEXUS_AGY_DEFAULT_MODEL` unset to keep the built-in model catalog.
+With `NEXUS_AGY_DEFAULT_MODEL` unset, unpinned read-only analysis discovers
+the native inventory on first use. Other tasks keep the built-in model catalog.
 Set it to `auto` to run `agy models` once per process and prefer the first
 advertised Gemini model ending in `-high`. If none is available, automatic
 selection uses the first supported entry other than `-xhigh`. To pin a model,

@@ -104,3 +104,31 @@ describe('AGY adapter native-model fidelity (#7423)', () => {
     if (result.ok) expect(result.value.model).toBeUndefined();
   });
 });
+
+describe('unpinned read-only AGY analysis (#7861)', () => {
+  const task: CliTask = { content: 'review', accessMode: 'read-only-analysis' };
+  it('chooses a live model instead of the retired default', () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', undefined);
+    const probe = vi
+      .spyOn(discovery, 'discoverAgyModels')
+      .mockReturnValue(['gemini-4-neon-low', 'gemini-4-neon-high', 'gemini-4-carbon-high']);
+    const adapter = new GeminiCliAdapter();
+    expect(probe).not.toHaveBeenCalled();
+    expect(command(adapter, task).args).toContain('gemini-4-neon-high');
+    expect(command(adapter, { content: 'ordinary' }).args).toContain('gemini-3.8-flash-high');
+  });
+
+  it('refuses empty inventory before trying a retired model', () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', undefined);
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue([]);
+    expect(() => command(new GeminiCliAdapter(), task)).toThrow(/unavailable/i);
+  });
+
+  it('preserves explicit pins', () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', undefined);
+    const probe = vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue(['gemini-4-neon-high']);
+    const adapter = new GeminiCliAdapter({ model: 'gemini-4-argon' });
+    expect(command(adapter, task).args).toContain('gemini-4-argon-high');
+    expect(probe).not.toHaveBeenCalled();
+  });
+});
