@@ -802,10 +802,19 @@ describe('voter-execution', () => {
       expect(mockAdapter.complete).toHaveBeenCalledTimes(1);
     });
 
-    // #6957: a rejected answer was unobservable — the log said only "confidence
-    // Required", never what the voter wrote, so the cause could not be proven.
-    it('logs a bounded excerpt of the raw output on a parse failure', async () => {
-      const raw = `{"decision":"approve","reasoning":"${'r'.repeat(3000)}"}`;
+    it.each([
+      ['  ', 'empty'],
+      ['PRIVATE-REPLY', 'non_json'],
+      ['[]', 'invalid_vote'],
+      [']', 'invalid_json'],
+      ['}', 'invalid_json'],
+      ['null', 'invalid_vote'],
+      ['"approve"', 'invalid_vote'],
+      ['{"decision":]', 'invalid_json'],
+      ['{"decision":"approve","reasoning":"PRIVATE-REPLY', 'incomplete_json'],
+      ['{"decision":INVALID-PRIVATE-REPLY}', 'invalid_json'],
+      ['{"decision":"approve","reasoning":"PRIVATE-REPLY"}', 'invalid_vote'],
+    ])('classifies failed replies without logging their content (%s)', async (raw, category) => {
       vi.mocked(mockAdapter.complete).mockResolvedValue({
         ok: true,
         value: {
@@ -829,9 +838,13 @@ describe('voter-execution', () => {
       const failed = vi
         .mocked(mockLogger.warn)
         .mock.calls.find(([msg]) => msg === 'Vote attempt failed');
-      const excerpt = (failed?.[1] as { rawOutputExcerpt?: string } | undefined)?.rawOutputExcerpt;
-      expect(excerpt).toHaveLength(2000);
-      expect(excerpt).toBe(raw.slice(0, 2000));
+      expect(failed?.[1]).toMatchObject({
+        parseFailure: category,
+        responseBytes: Buffer.byteLength(raw),
+      });
+      expect(JSON.stringify(failed?.[1])).not.toContain('PRIVATE-REPLY');
+      expect(failed?.[1]).not.toHaveProperty('rawOutputExcerpt');
+      expect(JSON.stringify(result)).not.toContain('PRIVATE-REPLY');
     });
 
     it('logs no raw-output excerpt when the adapter itself failed', async () => {
