@@ -65,13 +65,11 @@ const INITIAL_RETRY_DELAY_MS = 1_000;
  */
 export const RATE_LIMIT_RETRY_DELAY_MS = 5_000;
 
-// Rate-limit detection and failed-attempt logging live in a sibling (#6821
-// made room here); `isRateLimitError` stays exported from this module.
-import { isRateLimitError, logAbandonedRetries, logFailedAttempt } from './voter-attempt-log.js';
+import * as attemptLog from './voter-attempt-log.js';
 import { readVoteUsage, foldAttempt, toVoteOutcome } from './voter-attempt-usage.js';
 import { VOTER_ACCESS_MODE } from './voter-cli-access.js';
 import { validatedModelIdentity } from '../cli-adapters/model-identity.js';
-export { isRateLimitError };
+export { isRateLimitError } from './voter-attempt-log.js';
 
 /**
  * Validates and clamps timeout to `[VOTE_TIMEOUTS.minMs, VOTE_TIMEOUTS.maxMs]`.
@@ -386,8 +384,7 @@ interface VoteAttemptFailure {
    * its reported usage rides on the failure instead of being discarded.
    */
   readonly usage?: VoteUsage | undefined;
-  /** Parse-failure branch only (#6957): the answer that was not a vote, for the failure log. */
-  readonly rawOutput?: string | undefined;
+  readonly diagnostic?: ReturnType<typeof attemptLog.diagnoseVoteFailure> | undefined;
   /**
    * Set by {@link executeWithRetries} (#6821): usage summed over every attempt
    * that settled with a response. Absent when none did.
@@ -460,13 +457,14 @@ function parseVoteCompletion(
     };
   } catch (error) {
     if (error instanceof SyntheticVoteError) {
+      const diagnostic = attemptLog.diagnoseVoteFailure(error.rawOutput);
       context.attemptCollector?.classified(completion.attemptEventId, 'parse_failed');
       return {
         ok: false,
-        error: `Vote parsing failed: ${error.message}`,
+        error: `Vote parsing failed: Vote response parsing failed: ${diagnostic.parseFailure}`,
         cliStderr: completion.cliStderr,
         usage: completion.usage,
-        rawOutput: error.rawOutput,
+        diagnostic,
       };
     }
     throw error; // Re-throw unexpected errors
@@ -527,7 +525,7 @@ function withAttemptUsage(
   failure: VoteAttemptFailure,
   attemptUsage: AttemptUsage | undefined
 ): VoteAttemptFailure {
-  const { usage: _single, rawOutput: _raw, ...rest } = failure;
+  const { usage: _single, diagnostic: _diagnostic, ...rest } = failure;
   return attemptUsage === undefined ? rest : { ...rest, attemptUsage };
 }
 
@@ -549,7 +547,7 @@ async function waitForNextAttempt(
   lastError: string
 ): Promise<boolean> {
   if (attempt === 0) return true;
-  const isRateLimit = isRateLimitError(lastError);
+  const isRateLimit = attemptLog.isRateLimitError(lastError);
   const baseDelay = isRateLimit ? RATE_LIMIT_RETRY_DELAY_MS : INITIAL_RETRY_DELAY_MS;
   const delayMs = baseDelay * Math.pow(2, attempt - 1);
   opts.logger.debug('Retrying vote execution', { role: opts.role, attempt, delayMs, isRateLimit });
@@ -591,9 +589,8 @@ async function runVoteRetries(
 
     attemptUsage = foldAttempt(attemptUsage, result.usage);
     lastError = result.error;
-    // Only parse failures carry rawOutput, including an empty response.
-    parseFailed = result.rawOutput !== undefined;
-    const terminal = logFailedAttempt(logger, {
+    parseFailed = result.diagnostic !== undefined;
+    const terminal = attemptLog.logFailedAttempt(logger, {
       role,
       attempt,
       maxRetries,
@@ -601,10 +598,10 @@ async function runVoteRetries(
       error: lastError,
       retryable: result.retryable,
       cliStderr: result.cliStderr,
-      rawOutput: result.rawOutput,
+      diagnostic: result.diagnostic,
     });
     if (terminal !== null) {
-      logAbandonedRetries(logger, role, attempt, maxRetries, terminal);
+      attemptLog.logAbandonedRetries(logger, role, attempt, maxRetries, terminal);
       if (result.retryable === false) return withAttemptUsage(result, attemptUsage);
       break;
     }

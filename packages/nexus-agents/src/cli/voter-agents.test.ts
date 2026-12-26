@@ -556,12 +556,8 @@ That's my vote.`;
       // `error` names the parse cause, it spends the retry budget (the
       // failure is transient), and it is never re-recorded as unverifiable.
       it.each([
-        ['an empty completion', '', /Unexpected end of JSON input$/],
-        [
-          'prose instead of JSON',
-          'I cannot access the repository from here.',
-          /Unexpected token 'I', "I cannot a"\.\.\. is not valid JSON$/,
-        ],
+        ['an empty completion', '', /empty$/],
+        ['prose instead of JSON', 'I cannot access the repository from here.', /non_json$/],
       ])(
         'a response-parse failure (%s) is an errored seat with the parse cause, not unverifiable',
         async (_label, nonJson, cause) => {
@@ -583,6 +579,7 @@ That's my vote.`;
           expect(result.source).toBe('error');
           expect(result.error).toMatch(/^Vote parsing failed: Vote response parsing failed: /);
           expect(result.error).toMatch(cause);
+          expect(result.error).not.toContain('I cannot a');
           expect(result.unverifiableSignal).toBeUndefined();
           expect(result.vote.decision).toBe('abstain');
         }
