@@ -843,6 +843,9 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-node
 
+      - name: Build council for governance registry imports
+        run: pnpm --filter nexus-council --fail-if-no-match build
+
       - name: Check governance registries
         run: |
           if pnpm exec tsx scripts/inject-governance.ts check; then
