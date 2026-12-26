@@ -31,7 +31,6 @@ import {
   PR_REVIEW_ROLES,
   PrReviewInputSchema,
   aggregatePrDecisions,
-  aggregateReviewedDiff,
   buildPrReviewProposal,
   mapVoteDecisionToPrDecision,
   registerPrReviewTool,
@@ -39,7 +38,7 @@ import {
   type PrReviewVote,
 } from './pr-review-tool.js';
 import { applyPartialCoverageGate, type PrReviewCoverage } from './pr-review-diff-budget.js';
-import { summarizeReviews, toPrReviewVote } from './pr-review-result-mapping.js';
+import { aggregateBlockingFindings, summarizeReviews, toPrReviewVote } from './pr-review-result-mapping.js';
 import { ERROR_ENVELOPE_META_KEY } from '../error-envelope.js';
 import { persistReviewRecord } from './pr-review-record-producer.js';
 import { DecisionCostStore } from '../../observability/decision-cost-store.js';
@@ -313,14 +312,13 @@ describe('pr_review tool', () => {
             findings: [{ ...VERIFIED_FINDING, location: right }],
           }),
         ];
-        const result = aggregateReviewedDiff(
+        const result = aggregateBlockingFindings(
           reviews,
-          'standard',
           undefined,
           paths.map((path) => 'diff --git a/' + path + ' b/' + path).join('\n')
         );
-        expect(result.decision).toBe('request_changes');
-        expect(result.verified).toBe(expected);
+        expect(result?.decision).toBe('request_changes');
+        expect(result?.verified).toBe(expected);
       }
     );
 
@@ -337,7 +335,7 @@ describe('pr_review tool', () => {
           findings: [{ ...VERIFIED_FINDING, location: 'src/a.ts:10' }],
         }),
       ];
-      expect(aggregateReviewedDiff(reviews, 'standard', undefined, diff).verified).toBe(true);
+      expect(aggregateBlockingFindings(reviews, undefined, diff)?.verified).toBe(true);
     });
 
     it('keeps a literal path distinct in mixed quoted and unquoted headers', () => {
@@ -350,7 +348,7 @@ describe('pr_review tool', () => {
           findings: [{ ...VERIFIED_FINDING, location: 'src/a.ts:10' }],
         }),
       ];
-      expect(aggregateReviewedDiff(reviews, 'standard', undefined, diff).verified).toBe(false);
+      expect(aggregateBlockingFindings(reviews, undefined, diff)?.verified).toBe(false);
     });
 
     it('verifies agreement between two roles within ±3 lines', () => {

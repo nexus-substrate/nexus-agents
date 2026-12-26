@@ -295,7 +295,7 @@ export function aggregatePrDecisions(
 /** Include actual file headers when the caller has the reviewed diff.
  * @internal
  */
-export function aggregateReviewedDiff(
+function aggregateReviewedDiff(
   reviews: readonly PrReviewVote[],
   errorPolicy: 'standard' | 'absolute_quorum' = 'standard',
   repoPath?: string,
