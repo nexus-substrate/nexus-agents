@@ -47,7 +47,8 @@ import {
   contrarianCheckLine,
   contrarianCheckSummaryLine,
   modelsLine,
-  optionSummaryLines,
+  advisoryLines,
+  advisoryComment,
   panelShapeLines,
   projectLine,
   retriedFromLabel,
@@ -195,7 +196,9 @@ function printSummary(ctx: SummaryContext): void {
   writeLine(`  Threshold: ${threshold}`);
   // Project, #6115 models (zeros included), #6103 seat timing, #6258 workspace: always printed.
   for (const l of panelShapeLines(ctx.project, votes, ctx.workspace)) writeLine(`  ${l}`);
-  for (const l of optionSummaryLines(ctx.declaredOptions, ctx.optionGate)) writeLine(`  ${l}`);
+  for (const line of advisoryLines(decision, votes, ctx.declaredOptions, ctx.optionGate)) {
+    writeLine(`  ${line}`);
+  }
 
   // Yellow for a void: it is neither an approval nor the panel rejecting, and
   // the colour is the first thing a human reads.
@@ -382,10 +385,6 @@ export function formatVoteComment(
   const effectiveDecision = decision ?? mapOutcomeToDecision(result.result.outcome);
   const { emoji: outcomeEmoji, text: outcomeText } = decisionResultLabel(effectiveDecision);
   const voteRows = result.votes.map(commentVoteRow).join('\n');
-  const options = declaredOptions ?? result.declaredOptions;
-  const optLines = optionSummaryLines(options, result.optionGate);
-  const optionsBlock = optLines.length > 0 ? `\n\n${optLines.join('\n')}` : '';
-
   return `## Consensus Vote Result
 
 **Date:** ${now} (ET)
@@ -401,7 +400,7 @@ ${voteRows}
 
 **Summary:** ${tallySummaryLine(result)}
 **${contrarianCheckLine(contrarianCheck)}**
-**${modelsLine(result.votes)}**${optionsBlock}
+**${modelsLine(result.votes)}**${advisoryComment(effectiveDecision, result, declaredOptions)}
 
 ---
 *Vote conducted per CLAUDE.md Consensus Voting Protocol*`;
