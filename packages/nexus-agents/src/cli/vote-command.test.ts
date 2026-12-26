@@ -1426,6 +1426,37 @@ describe('voteCommand — panel model diversity line (#6115)', () => {
     vi.restoreAllMocks();
   });
 
+  it('surfaces a sole objection without publishing its reasoning', async () => {
+    const votes = panelWithFallover();
+    votes[0] = {
+      ...votes[0]!,
+      vote: { decision: 'reject', reasoning: 'private', confidence: 0.8 },
+    };
+    const result = createMockVotingResult({
+      votes,
+      result: createMockConsensusResult({
+        voteCounts: { approve: 2, reject: 1, abstain: 0, total: 3 },
+        approvalPercentage: 66.67,
+      }),
+    });
+    executeVotingMock.mockResolvedValue({
+      ...result,
+      strategy: 'simple_majority',
+      decision: 'approved',
+    });
+    await voteCommand({ proposal: 'p', quick: true });
+    const prompt = 'Evidence review: verify the architect objection against the reviewed artifact.';
+    expect(stdout.join('')).toContain(prompt);
+    expect(formatVoteComment(result, 'approved')).toContain(prompt);
+    expect(formatVoteComment(result, 'approved')).not.toContain('private');
+    expect(formatVoteComment(result, 'no_quorum')).not.toContain(prompt);
+    expect(formatVoteComment(result, 'rejected')).not.toContain(prompt);
+    for (const source of ['simulation', 'error', 'unverifiable'] as const) {
+      const incomplete = [votes[0], { ...votes[1]!, source }, votes[2]!];
+      expect(formatVoteComment({ ...result, votes: incomplete }, 'approved')).not.toContain(prompt);
+    }
+  });
+
   it('prints one summary line naming the distinct models and each fallback', async () => {
     executeVotingMock.mockResolvedValue({
       ...createMockVotingResult({ votes: panelWithFallover() }),

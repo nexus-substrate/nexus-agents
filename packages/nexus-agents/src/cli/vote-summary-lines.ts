@@ -21,6 +21,7 @@ import type { ResolvedVoterProject } from './voter-project.js';
 import type {
   ContrarianCheckStatus,
   ExtendedVotingResult,
+  VoteDecisionStatus,
 } from '../mcp/tools/consensus-vote-types.js';
 
 /** The option gate's verdict as `executeVoting` stamps it: the engine's own tally. */
@@ -34,6 +35,45 @@ export type VotingResultWithProject = VotingResult & {
   /** #6587: declared options for the proposal, when any were declared. */
   readonly declaredOptions?: readonly string[] | undefined;
 };
+
+/** Keep terminal and issue guidance aligned without exposing ballot reasoning. */
+export function advisoryLines(
+  decision: VoteDecisionStatus,
+  votes: readonly AgentVoteResult[],
+  options: readonly string[] | undefined,
+  gate: ExtendedVotingResult['optionGate']
+): readonly string[] {
+  const lines = optionSummaryLines(options, gate);
+  const prompt = soleDissentPrompt(decision, votes);
+  return prompt === undefined ? lines : [prompt, ...lines];
+}
+
+export function advisoryComment(
+  decision: VoteDecisionStatus,
+  result: VotingResultWithProject,
+  options: readonly string[] | undefined
+): string {
+  const lines = advisoryLines(
+    decision,
+    result.votes,
+    options ?? result.declaredOptions,
+    result.optionGate
+  );
+  return lines.length > 0 ? `\n\n${lines.join('\n')}` : '';
+}
+
+/** A complete, approved panel can still contain a claim worth checking independently. */
+function soleDissentPrompt(
+  decision: VoteDecisionStatus,
+  votes: readonly AgentVoteResult[]
+): string | undefined {
+  if (decision !== 'approved' || votes.length < 2) return undefined;
+  if (votes.some((v) => v.source !== 'llm' || v.vote.decision === 'abstain')) return undefined;
+  const objections = votes.filter((v) => v.vote.decision === 'reject');
+  const reviewer = objections[0];
+  if (objections.length !== 1 || reviewer === undefined) return undefined;
+  return `Evidence review: verify the ${reviewer.role} objection against the reviewed artifact.`;
+}
 
 /**
  * The one-line rendering of the project the panel judged and how the name was
