@@ -175,6 +175,8 @@ export const ResearchPaperSchema = z.object({
   reviewed_in: z.string().optional(),
   /** Summary of the paper */
   summary: z.string().optional(),
+  abstract: z.string().optional(),
+  priority: z.enum(['P1', 'P2', 'P3', 'P4']).optional(),
 
   /** Key findings from the paper */
   key_findings: z.array(z.string()).optional().default([]),

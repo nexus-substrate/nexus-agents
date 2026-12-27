@@ -116,10 +116,11 @@ export async function ensureRegistryFile(
   try {
     await fs.mkdir(dirname(filePath), { recursive: true });
     const content = filename === PAPERS_FILE ? emptyPapersYaml() : emptyTechniquesYaml();
-    await fs.writeFile(filePath, content, 'utf-8');
+    await fs.writeFile(filePath, content, { encoding: 'utf-8', flag: 'wx' });
     announceOnce(filePath, filename);
     return ok(filePath);
   } catch (e: unknown) {
+    if (e instanceof Error && 'code' in e && e.code === 'EEXIST') return ok(filePath);
     return err(
       new ParseError(
         `Failed to scaffold ${filename} at ${filePath}: ${getErrorMessage(e)}. Set NEXUS_NO_SCAFFOLD=1 and create manually if scaffolding is unwanted.`

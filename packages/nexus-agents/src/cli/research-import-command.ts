@@ -12,8 +12,13 @@
 
 import * as fs from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { withRegistryWrite } from './research-registry-write.js';
 import type { Result } from '../core/result.js';
-import { loadPapersRegistry, savePapersRegistry } from './research-helpers-io.js';
+import {
+  loadPapersRegistry,
+  readPapersRegistry,
+  savePapersRegistry,
+} from './research-helpers-io.js';
 import type { PaperEntry } from './research-types.js';
 import {
   loadSourcesRegistry,
@@ -32,6 +37,7 @@ const VALID_TYPES: readonly CsvEntryType[] = ['paper', 'repo', 'tool', 'blog'];
 
 /** A single parsed CSV row. */
 export interface CsvRow {
+  readonly row?: number;
   readonly title: string;
   readonly url: string;
   readonly type: CsvEntryType;
@@ -105,7 +111,7 @@ export function parseCsvLine(line: string): string[] {
 
 /** Validate a URL string (basic check). */
 function isValidUrl(value: string): boolean {
-  return /^https?:\/\/.+/.test(value);
+  return /^https?:\/\//.test(value) && URL.canParse(value);
 }
 
 /** Validate entry type. */
@@ -137,6 +143,8 @@ function validateRow(
 /** Parse and validate CSV header. Returns column index map or error. */
 function parseHeader(headerLine: string): Result<Record<string, number>, { message: string }> {
   const header = parseCsvLine(headerLine).map((h) => h.toLowerCase());
+  if (new Set(header).size !== header.length)
+    return { ok: false, error: { message: 'Duplicate CSV columns' } };
   const required = ['title', 'url', 'type', 'topic', 'description'];
   const missing = required.filter((col) => !header.includes(col));
   if (missing.length > 0) {
@@ -151,7 +159,46 @@ function parseHeader(headerLine: string): Result<Record<string, number>, { messa
  * First line must be header: title,url,type,topic,description
  */
 export function parseCsvContent(content: string): Result<CsvRow[], { message: string }> {
-  const lines = content.split(/\r?\n/).filter((l) => l.trim() !== '');
+  const parsed = parseBatch(content);
+  if (!parsed.ok) return parsed;
+  return { ok: true, value: parsed.value.rows.map(({ row: _row, ...entry }) => entry) };
+}
+
+/** Assemble logical records before parsing fields. Escaped quote pairs preserve parity. */
+function csvRecords(content: string): { text: string; number: number; closed: boolean }[] {
+  const records: { text: string; number: number; closed: boolean }[] = [];
+  let start = 1;
+  let quoted = false;
+  const pending: string[] = [];
+  for (const [index, text] of content.split(/\r?\n/).entries()) {
+    pending.push(text);
+    for (const ch of text) if (ch === '"') quoted = !quoted;
+    if (quoted) continue;
+    const record = pending.join('\n');
+    if (record.trim() !== '') records.push({ text: record, number: start, closed: true });
+    start = index + 2;
+    pending.length = 0;
+  }
+  if (quoted) records.push({ text: pending.join('\n'), number: start, closed: false });
+  return records;
+}
+
+function validateRecord(
+  line: { closed: boolean; number: number },
+  fields: string[],
+  width: number,
+  columns: Record<string, number>
+): CsvRow | string {
+  if (!line.closed || fields.length !== width) {
+    return `Row ${String(line.number)}: unclosed quote or wrong column count`;
+  }
+  return validateRow(fields, columns, line.number);
+}
+
+function parseBatch(
+  content: string
+): Result<{ rows: CsvRow[]; errors: RowOutcome[] }, { message: string }> {
+  const lines = csvRecords(content);
   if (lines.length < 2) {
     return {
       ok: false,
@@ -159,27 +206,35 @@ export function parseCsvContent(content: string): Result<CsvRow[], { message: st
     };
   }
 
-  const headerResult = parseHeader(lines[0] as string);
+  const header = lines[0];
+  if (header?.closed !== true) return { ok: false, error: { message: 'Missing header' } };
+  const headerResult = parseHeader(header.text);
   if (!headerResult.ok) return headerResult;
 
+  const width = parseCsvLine(header.text).length;
   const rows: CsvRow[] = [];
-  const errors: string[] = [];
+  const errors: RowOutcome[] = [];
 
-  for (let i = 1; i < lines.length; i++) {
-    const fields = parseCsvLine(lines[i] as string);
-    const result = validateRow(fields, headerResult.value, i + 1);
+  for (const line of lines.slice(1)) {
+    const fields = parseCsvLine(line.text);
+    const result = validateRecord(line, fields, width, headerResult.value);
     if (typeof result === 'string') {
-      errors.push(result);
+      errors.push({
+        row: line.number,
+        title: fields[headerResult.value['title'] as number] ?? '',
+        status: 'error',
+        reason: result,
+      });
     } else {
-      rows.push(result);
+      rows.push({ ...result, row: line.number });
     }
   }
 
-  if (errors.length > 0 && rows.length === 0) {
-    return { ok: false, error: { message: errors.join('\n') } };
+  if (rows.length === 0) {
+    return { ok: false, error: { message: errors.map((error) => error.reason).join('\n') } };
   }
 
-  return { ok: true, value: rows };
+  return { ok: true, value: { rows, errors } };
 }
 
 // =============================================================================
@@ -225,7 +280,7 @@ export async function executeImport(options: ResearchImportOptions): Promise<Imp
     );
   }
 
-  const parseResult = parseCsvContent(content);
+  const parseResult = parseBatch(content);
   if (!parseResult.ok) {
     return buildResult(
       [],
@@ -233,22 +288,32 @@ export async function executeImport(options: ResearchImportOptions): Promise<Imp
     );
   }
 
-  const rows = parseResult.value;
-  const outcomes: RowOutcome[] = [];
+  const { rows, errors: outcomes } = parseResult.value;
   const rootDir = options.rootDir;
 
   // Separate papers from sources
   const paperRows = rows.filter((r) => r.type === 'paper');
   const sourceRows = rows.filter((r) => r.type !== 'paper');
 
-  // Process papers
-  if (paperRows.length > 0) {
-    await processPaperRows(paperRows, outcomes, options.dryRun === true, rootDir);
-  }
-
-  // Process sources
-  if (sourceRows.length > 0) {
-    await processSourceRows(sourceRows, outcomes, options.dryRun === true, rootDir);
+  const dryRun = options.dryRun === true;
+  const processRows = async (): Promise<void> => {
+    if (paperRows.length > 0) await processPaperRows(paperRows, outcomes, dryRun, rootDir);
+    if (sourceRows.length > 0) await processSourceRows(sourceRows, outcomes, dryRun, rootDir);
+  };
+  try {
+    if (dryRun) await processRows();
+    else await withRegistryWrite(rootDir, processRows);
+  } catch {
+    for (const row of rows) {
+      if (!outcomes.some((outcome) => outcome.row === row.row)) {
+        outcomes.push({
+          row: row.row ?? 0,
+          title: row.title,
+          status: 'error',
+          reason: 'Registry write failed',
+        });
+      }
+    }
   }
 
   return buildResult(rows, outcomes);
@@ -277,115 +342,117 @@ function buildPaperEntry(row: CsvRow): PaperEntry {
   };
 }
 
-/** Collect new paper entries, skipping duplicates. */
-function collectNewPapers(
+/** Stage each registry independently and count additions only after a successful save. */
+async function stageRows<T>(
   rows: readonly CsvRow[],
-  existingUrls: Set<string>,
-  existingTitles: Set<string>,
-  outcomes: RowOutcome[]
-): Record<string, PaperEntry> {
-  const newPapers: Record<string, PaperEntry> = {};
-  for (const row of rows) {
-    if (existingUrls.has(row.url) || existingTitles.has(row.title.toLowerCase())) {
-      outcomes.push({ row: 0, title: row.title, status: 'skipped', reason: 'Already exists' });
-      continue;
-    }
-    newPapers[generateIdFromTitle(row.title)] = buildPaperEntry(row);
-    existingTitles.add(row.title.toLowerCase());
-    outcomes.push({ row: 0, title: row.title, status: 'added' });
+  outcomes: RowOutcome[],
+  registry: {
+    existing: Record<string, T>;
+    urls: Set<string>;
+    titles: Set<string>;
+    build: (row: CsvRow) => T;
+    save: (entries: Record<string, T>) => Promise<Result<void, { message: string }>>;
+    dryRun: boolean;
   }
-  return newPapers;
+): Promise<void> {
+  const { existing, urls, titles, build, save, dryRun } = registry;
+  const entries = { ...existing };
+  const pending: CsvRow[] = [];
+  for (const row of rows) {
+    const id = generateIdFromTitle(row.title);
+    const title = row.title.toLowerCase();
+    const base = { row: row.row ?? 0, title: row.title };
+    if (urls.has(row.url) || titles.has(title)) {
+      outcomes.push({ ...base, status: 'skipped', reason: 'Already exists' });
+    } else if (id === '' || Object.hasOwn(entries, id)) {
+      outcomes.push({ ...base, status: 'error', reason: 'Empty or conflicting registry ID' });
+    } else {
+      entries[id] = build(row);
+      urls.add(row.url);
+      if (row.type === 'paper') titles.add(title);
+      pending.push(row);
+    }
+  }
+  await commitRows(pending, outcomes, () => save(entries), dryRun);
 }
 
-/** Process paper-type rows into papers.yaml. */
+async function commitRows(
+  pending: readonly CsvRow[],
+  outcomes: RowOutcome[],
+  save: () => Promise<Result<void, { message: string }>>,
+  dryRun: boolean
+): Promise<void> {
+  if (pending.length === 0) return;
+  const saved = dryRun ? undefined : await save();
+  for (const row of pending) {
+    const base = { row: row.row ?? 0, title: row.title };
+    outcomes.push(
+      saved?.ok === false
+        ? { ...base, status: 'error', reason: saved.error.message }
+        : { ...base, status: 'added' }
+    );
+  }
+}
+
 async function processPaperRows(
   rows: readonly CsvRow[],
   outcomes: RowOutcome[],
   dryRun: boolean,
   rootDir?: string
 ): Promise<void> {
-  const loadResult = await loadPapersRegistry(rootDir);
-  if (!loadResult.ok) {
-    for (const row of rows) {
-      outcomes.push({
-        row: 0,
-        title: row.title,
-        status: 'error',
-        reason: 'Failed to load papers registry',
-      });
-    }
+  const result = await (dryRun ? readPapersRegistry(rootDir) : loadPapersRegistry(rootDir));
+  if (!result.ok) {
+    reportLoadFailure(rows, outcomes, result.error.message);
     return;
   }
-
-  const registry = loadResult.value;
-  const existingUrls = new Set(
-    Object.values(registry.papers)
-      .map((p) => p.url)
-      .filter(Boolean)
-  );
-  const existingTitles = new Set(Object.values(registry.papers).map((p) => p.title.toLowerCase()));
-  const newPapers = collectNewPapers(rows, existingUrls, existingTitles, outcomes);
-
-  if (!dryRun && Object.keys(newPapers).length > 0) {
-    const updated = { ...registry, papers: { ...registry.papers, ...newPapers } };
-    await savePapersRegistry(updated, rootDir);
-  }
+  const registry = result.value;
+  const papers = Object.values(registry.papers);
+  await stageRows(rows, outcomes, {
+    existing: registry.papers,
+    urls: new Set(papers.map((p) => p.url)),
+    titles: new Set(papers.map((p) => p.title.toLowerCase())),
+    build: buildPaperEntry,
+    save: (entries) => savePapersRegistry({ ...registry, papers: entries }, rootDir),
+    dryRun,
+  });
 }
 
-/** Process source-type rows into sources.yaml. */
+function reportLoadFailure(rows: readonly CsvRow[], outcomes: RowOutcome[], reason: string): void {
+  for (const row of rows)
+    outcomes.push({ row: row.row ?? 0, title: row.title, status: 'error', reason });
+}
+
 async function processSourceRows(
   rows: readonly CsvRow[],
   outcomes: RowOutcome[],
   dryRun: boolean,
   rootDir?: string
 ): Promise<void> {
-  const loadResult = await loadSourcesRegistry(rootDir);
-  if (!loadResult.ok) {
-    for (const row of rows) {
-      outcomes.push({
-        row: 0,
-        title: row.title,
-        status: 'error',
-        reason: 'Failed to load sources registry',
-      });
-    }
+  const result = await loadSourcesRegistry(rootDir);
+  if (!result.ok) {
+    reportLoadFailure(rows, outcomes, result.error.message);
     return;
   }
-
-  const registry = loadResult.value;
-  const existingUrls = new Set(Object.values(registry.sources).map((s) => s.url));
-  const newSources: Record<string, SourceEntry> = {};
-
-  for (const row of rows) {
-    if (existingUrls.has(row.url)) {
-      outcomes.push({ row: 0, title: row.title, status: 'skipped', reason: 'Already exists' });
-      continue;
-    }
-
-    const sourceId = generateIdFromTitle(row.title);
-    const today = new Date().toISOString().slice(0, 10);
-    newSources[sourceId] = {
+  const registry = result.value;
+  const urls = new Set(Object.values(registry.sources).map((s) => s.url));
+  await stageRows<SourceEntry>(rows, outcomes, {
+    existing: registry.sources,
+    urls,
+    titles: new Set(),
+    build: (row) => ({
       name: row.title,
       type: mapToSourceType(row.type),
       url: row.url,
       topics: [row.topic],
-      reviewed_date: today,
-    };
-    existingUrls.add(row.url);
-    outcomes.push({ row: 0, title: row.title, status: 'added' });
-  }
-
-  if (!dryRun && Object.keys(newSources).length > 0) {
-    const updated = {
-      ...registry,
-      sources: { ...registry.sources, ...newSources },
-    };
-    await saveSourcesRegistry(updated, rootDir);
-  }
+    }),
+    save: (entries) => saveSourcesRegistry({ ...registry, sources: entries }, rootDir),
+    dryRun,
+  });
 }
 
 /** Build final import result from outcomes. */
 function buildResult(_rows: readonly CsvRow[], outcomes: readonly RowOutcome[]): ImportResult {
+  const ordered = [...outcomes].sort((a, b) => a.row - b.row);
   const added = outcomes.filter((o) => o.status === 'added').length;
   const skipped = outcomes.filter((o) => o.status === 'skipped').length;
   const errors = outcomes.filter((o) => o.status === 'error').length;
@@ -393,12 +460,12 @@ function buildResult(_rows: readonly CsvRow[], outcomes: readonly RowOutcome[]):
   const lines: string[] = [
     `Import complete: ${String(added)} added, ${String(skipped)} skipped, ${String(errors)} errors`,
   ];
-  for (const o of outcomes) {
+  for (const o of ordered) {
     const suffix = o.reason !== undefined ? ` (${o.reason})` : '';
     lines.push(`  [${o.status}] ${o.title}${suffix}`);
   }
 
-  return { added, skipped, errors, outcomes, message: lines.join('\n') };
+  return { added, skipped, errors, outcomes: ordered, message: lines.join('\n') };
 }
 
 // =============================================================================
@@ -420,8 +487,6 @@ export async function handleImportCommand(
   const dryRun = options['dryRun'] === true;
   const result = await executeImport({ csvPath, dryRun });
 
-  if (dryRun) {
-    return `[DRY RUN] ${result.message}`;
-  }
-  return result.message;
+  const message = dryRun ? `[DRY RUN] ${result.message}` : result.message;
+  return result.errors > 0 ? `Error: ${message}` : message;
 }

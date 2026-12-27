@@ -21,6 +21,7 @@ import { getActiveWorkspaceRoot } from '../config/nexus-data-dir.js';
 import { findRepoRoot, isRepoRoot } from '../config/repo-root-detection.js';
 import { ParseError } from '../core/types/workflow.js';
 import type { TechniquesRegistry, PapersRegistry } from './research-types.js';
+import { replaceRegistry } from './research-registry-write.js';
 import { ensureRegistryFile } from './research-scaffold.js';
 import { backfillPaperQualities } from '../research/quality-assessor.js';
 
@@ -239,6 +240,18 @@ export async function loadTechniquesRegistry(
 export async function loadPapersRegistry(
   rootDir?: string
 ): Promise<Result<PapersRegistry, SecurityError | ParseError>> {
+  return readPapersRegistry(rootDir, true);
+}
+
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+/** A preview must not create registry files. */
+export async function readPapersRegistry(
+  rootDir?: string,
+  scaffold = false
+): Promise<Result<PapersRegistry, SecurityError | ParseError>> {
   const root = resolveRegistryRoot(rootDir);
   const filePath = join(root, REGISTRY_PATH, PAPERS_FILE);
 
@@ -250,7 +263,7 @@ export async function loadPapersRegistry(
   // #2470: try to scaffold an empty papers.yaml on first run so research_*
   // workflows don't error on a fresh install. No-op when file exists; falls
   // through silently when scaffold refuses (no docs/ root, or NEXUS_NO_SCAFFOLD).
-  await ensureRegistryFile(root, PAPERS_FILE);
+  if (scaffold) await ensureRegistryFile(root, PAPERS_FILE);
 
   try {
     const content = await fs.readFile(pathValidation.value, 'utf-8');
@@ -261,6 +274,9 @@ export async function loadPapersRegistry(
     const registry = shouldBackfill ? backfillPaperQualities(parsed).registry : parsed;
     return { ok: true, value: registry };
   } catch (error) {
+    if (!scaffold && isMissingFile(error)) {
+      return { ok: true, value: { schema_version: '1.0', papers: {} } };
+    }
     const message = getErrorMessage(error);
     return { ok: false, error: new ParseError(`Failed to load papers registry: ${message}`) };
   }
@@ -292,7 +308,7 @@ export async function saveTechniquesRegistry(
 
   try {
     const content = stringifyYaml(registry, { lineWidth: 100 });
-    await fs.writeFile(pathValidation.value, content, 'utf-8');
+    await replaceRegistry(pathValidation.value, content);
     return { ok: true, value: undefined };
   } catch (error) {
     const message = getErrorMessage(error);
@@ -322,7 +338,7 @@ export async function savePapersRegistry(
 
   try {
     const content = stringifyYaml(registry, { lineWidth: 100 });
-    await fs.writeFile(pathValidation.value, content, 'utf-8');
+    await replaceRegistry(pathValidation.value, content);
     return { ok: true, value: undefined };
   } catch (error) {
     const message = getErrorMessage(error);

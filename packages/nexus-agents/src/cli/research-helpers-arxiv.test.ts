@@ -13,7 +13,7 @@ import {
 
 // Mock dependencies
 vi.mock('./research-helpers-io.js', () => ({
-  loadPapersRegistry: vi.fn(),
+  readPapersRegistry: vi.fn(),
 }));
 
 vi.mock('./research-helpers-registry.js', () => ({
@@ -21,7 +21,7 @@ vi.mock('./research-helpers-registry.js', () => ({
 }));
 
 // Import mocked modules
-import { loadPapersRegistry } from './research-helpers-io.js';
+import { readPapersRegistry } from './research-helpers-io.js';
 import { addPaperToRegistry } from './research-helpers-registry.js';
 
 describe('research-helpers-arxiv', () => {
@@ -37,12 +37,22 @@ describe('research-helpers-arxiv', () => {
   describe('fetchArxivMetadataResult', () => {
     const validXml = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
-  <entry>
+  <entry><id>http://arxiv.org/abs/2401.12345v2</id>
     <title>Test Paper Title</title>
+    <author><name>Test Author</name></author>
+    <category term="cs.AI"/>
     <summary>This is a test paper about AI agents and orchestration.</summary>
     <published>2024-01-15T12:00:00Z</published>
   </entry>
 </feed>`;
+
+    it('rejects a feed for a different paper', async () => {
+      vi.mocked(global.fetch).mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(validXml),
+      } as Response);
+      expect((await fetchArxivMetadataResult('2401.54321')).ok).toBe(false);
+    });
 
     it('should fetch and parse valid arXiv metadata', async () => {
       vi.mocked(global.fetch).mockResolvedValue({
@@ -58,6 +68,8 @@ describe('research-helpers-arxiv', () => {
       if (result.ok) {
         expect(result.value.id).toBe('2401.12345');
         expect(result.value.title).toBe('Test Paper Title');
+        expect(result.value.authors).toEqual(['Test Author']);
+        expect(result.value.categories).toEqual(['cs.AI']);
         expect(result.value.summary).toBe(
           'This is a test paper about AI agents and orchestration.'
         );
@@ -72,7 +84,7 @@ describe('research-helpers-arxiv', () => {
     // `&lt;`. Single-pass decoder fixes the order-sensitivity.
     it('does not double-unescape XML entities in title (#217)', async () => {
       const doubleEncoded = `<?xml version="1.0" encoding="UTF-8"?>
-<feed><entry><title>Paper &amp;lt;tag&amp;gt; Title</title>
+<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Paper &amp;lt;tag&amp;gt; Title</title>
 <published>2024-01-15T12:00:00Z</published></entry></feed>`;
 
       vi.mocked(global.fetch).mockResolvedValue({
@@ -92,7 +104,7 @@ describe('research-helpers-arxiv', () => {
 
     it('decodes single-encoded XML entities in title', async () => {
       const singleEncoded = `<?xml version="1.0" encoding="UTF-8"?>
-<feed><entry><title>Paper &amp; Co. on &quot;quoted&quot; topics</title>
+<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Paper &amp; Co. on &quot;quoted&quot; topics</title>
 <published>2024-01-15T12:00:00Z</published></entry></feed>`;
 
       vi.mocked(global.fetch).mockResolvedValue({
@@ -111,7 +123,7 @@ describe('research-helpers-arxiv', () => {
     it('should normalize whitespace in title and summary', async () => {
       const xmlWithWhitespace = `<?xml version="1.0" encoding="UTF-8"?>
 <feed>
-  <entry>
+  <entry><id>http://arxiv.org/abs/2401.12345v2</id>
     <title>Test   Paper
     Title   With   Whitespace</title>
     <summary>Summary   with
@@ -136,7 +148,7 @@ describe('research-helpers-arxiv', () => {
 
     it('should return PARSE_ERROR for empty title', async () => {
       const xmlEmptyTitle = `<?xml version="1.0" encoding="UTF-8"?>
-<feed><entry><title></title></entry></feed>`;
+<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title></title></entry></feed>`;
 
       vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
@@ -155,7 +167,7 @@ describe('research-helpers-arxiv', () => {
 
     it('should return PARSE_ERROR for missing title tag', async () => {
       const xmlNoTitle = `<?xml version="1.0" encoding="UTF-8"?>
-<feed><entry><summary>No title</summary></entry></feed>`;
+<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><summary>No title</summary></entry></feed>`;
 
       vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
@@ -172,7 +184,7 @@ describe('research-helpers-arxiv', () => {
 
     it('should handle missing optional fields gracefully', async () => {
       const minimalXml = `<?xml version="1.0" encoding="UTF-8"?>
-<feed><entry><title>Minimal Paper</title></entry></feed>`;
+<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Minimal Paper</title></entry></feed>`;
 
       vi.mocked(global.fetch).mockResolvedValue({
         ok: true,
@@ -262,7 +274,7 @@ describe('research-helpers-arxiv', () => {
 
   describe('paperExists', () => {
     it('should return true when paper exists in registry', async () => {
-      vi.mocked(loadPapersRegistry).mockResolvedValue({
+      vi.mocked(readPapersRegistry).mockResolvedValue({
         ok: true,
         value: {
           schema_version: '1.0',
@@ -285,11 +297,11 @@ describe('research-helpers-arxiv', () => {
       const exists = await paperExists('2401.12345');
 
       expect(exists).toBe(true);
-      expect(loadPapersRegistry).toHaveBeenCalled();
+      expect(readPapersRegistry).toHaveBeenCalled();
     });
 
     it('should return false when paper does not exist in registry', async () => {
-      vi.mocked(loadPapersRegistry).mockResolvedValue({
+      vi.mocked(readPapersRegistry).mockResolvedValue({
         ok: true,
         value: {
           schema_version: '1.0',
@@ -303,7 +315,7 @@ describe('research-helpers-arxiv', () => {
     });
 
     it('should return false when registry cannot be loaded', async () => {
-      vi.mocked(loadPapersRegistry).mockResolvedValue({
+      vi.mocked(readPapersRegistry).mockResolvedValue({
         ok: false,
         error: new Error(
           'Registry not found'
@@ -322,7 +334,7 @@ describe('research-helpers-arxiv', () => {
         ok: true,
         text: () =>
           Promise.resolve(
-            '<feed><entry><title>Test Paper</title><summary>Test summary</summary><published>2024-01-15T12:00:00Z</published></entry></feed>'
+            '<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Test Paper</title><summary>Test summary</summary><published>2024-01-15T12:00:00Z</published></entry></feed>'
           ),
       } as Response);
 
@@ -352,7 +364,7 @@ describe('research-helpers-arxiv', () => {
         ok: true,
         text: () =>
           Promise.resolve(
-            '<feed><entry><title>Test</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
+            '<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Test</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
           ),
       } as Response);
 
@@ -380,7 +392,7 @@ describe('research-helpers-arxiv', () => {
         ok: true,
         text: () =>
           Promise.resolve(
-            '<feed><entry><title>Test</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
+            '<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Test</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
           ),
       } as Response);
 
@@ -398,10 +410,11 @@ describe('research-helpers-arxiv', () => {
         arxivId: '2401.12345',
         dryRun: false,
         topic: 'multi-agent',
+        priority: 'P1',
       });
 
       expect(addPaperToRegistry).toHaveBeenCalledWith(
-        expect.objectContaining({ topic: 'multi-agent' })
+        expect.objectContaining({ topic: 'multi-agent', priority: 'P1' })
       );
     });
 
@@ -422,7 +435,7 @@ describe('research-helpers-arxiv', () => {
         ok: true,
         text: () =>
           Promise.resolve(
-            '<feed><entry><title>Test</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
+            '<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Test</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
           ),
       } as Response);
 
@@ -443,7 +456,7 @@ describe('research-helpers-arxiv', () => {
         ok: true,
         text: () =>
           Promise.resolve(
-            '<feed><entry><title>Important Paper Title</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
+            '<feed><entry><id>http://arxiv.org/abs/2401.12345v2</id><title>Important Paper Title</title><published>2024-01-01T00:00:00Z</published></entry></feed>'
           ),
       } as Response);
 

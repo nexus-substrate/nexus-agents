@@ -11,11 +11,7 @@
  */
 
 import type { Result } from '../core/result.js';
-import type {
-  ResearchStatusOptions,
-  ResearchOverlapOptions,
-  ResearchAddOptions,
-} from './research-types.js';
+import type { ResearchStatusOptions, ResearchOverlapOptions } from './research-types.js';
 import {
   getResearchStatus,
   formatStatusResult,
@@ -59,7 +55,7 @@ import {
   checkForResearchTriggers,
   checkForCapabilityGapTriggers,
 } from '../pipeline/research-trigger.js';
-import { executeResearchAdd } from '../mcp/tools/research-add.js';
+import { executeResearchAdd, ResearchAddInputSchema } from '../mcp/tools/research-add.js';
 import {
   executeDiscovery,
   ResearchDiscoverInputSchema,
@@ -194,16 +190,17 @@ async function handleAddCommand(
   // previously bypassed all three by calling addResearchPaper
   // directly.
   const topic = optString(options, 'topic');
-  const priority = optString(options, 'priority') as ResearchAddOptions['priority'];
-  const input = {
+  const priority = optString(options, 'priority');
+  const input = ResearchAddInputSchema.safeParse({
     arxivId,
     dryRun: optBoolean(options, 'dryRun'),
     ...(topic !== undefined && { topic }),
     ...(priority !== undefined && { priority }),
-  };
+  });
+  if (!input.success) return failure('Error: invalid arXiv ID or priority');
   const logger = createLogger({ component: 'cli-research-add' });
-  const result = await executeResearchAdd(input, logger);
-  return result.message;
+  const result = await executeResearchAdd(input.data, logger);
+  return result.success ? result.message : failure(result.message);
 }
 
 // =============================================================================

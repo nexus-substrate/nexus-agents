@@ -5,6 +5,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+vi.mock('./research-registry-write.js', () => ({
+  withRegistryWrite: (_root: string, run: () => Promise<unknown>) => run(),
+  replaceRegistry: vi.fn(),
+}));
 import {
   parseCsvLine,
   parseCsvContent,
@@ -23,6 +27,7 @@ vi.mock('node:fs/promises', () => ({
 
 vi.mock('./research-helpers-io.js', () => ({
   loadPapersRegistry: vi.fn(),
+  readPapersRegistry: vi.fn(),
   savePapersRegistry: vi.fn(),
   REGISTRY_PATH: 'docs/research/registry',
   getProjectRoot: vi.fn(() => '/fake/root'),
@@ -35,6 +40,7 @@ vi.mock('./research-helpers-sources-io.js', () => ({
 
 async function getMocks(): Promise<{
   readFile: ReturnType<typeof vi.fn>;
+  readPapersRegistry: ReturnType<typeof vi.fn>;
   loadPapersRegistry: ReturnType<typeof vi.fn>;
   savePapersRegistry: ReturnType<typeof vi.fn>;
   loadSourcesRegistry: ReturnType<typeof vi.fn>;
@@ -45,6 +51,7 @@ async function getMocks(): Promise<{
   const srcMod = await import('./research-helpers-sources-io.js');
   return {
     readFile: fsMod.readFile as ReturnType<typeof vi.fn>,
+    readPapersRegistry: ioMod.readPapersRegistry as ReturnType<typeof vi.fn>,
     loadPapersRegistry: ioMod.loadPapersRegistry as ReturnType<typeof vi.fn>,
     savePapersRegistry: ioMod.savePapersRegistry as ReturnType<typeof vi.fn>,
     loadSourcesRegistry: srcMod.loadSourcesRegistry as ReturnType<typeof vi.fn>,
@@ -139,6 +146,14 @@ describe('parseCsvContent', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('preserves quoted multiline descriptions and rejects malformed records', () => {
+    const csv = 'title,url,type,topic,description\nA,https://example.org,paper,memory,';
+    const parsed = parseCsvContent(csv + '"first\nsecond"');
+    expect(parsed).toMatchObject({ ok: true, value: [{ description: 'first\nsecond' }] });
+    expect(parseCsvContent(csv + '"first').ok).toBe(false);
+    expect(parseCsvContent(csv + 'first,second').ok).toBe(false);
+  });
+
   it('handles columns in any order', () => {
     const csv = [
       'type,description,title,topic,url',
@@ -206,6 +221,42 @@ describe('executeImport', () => {
     expect(result.errors).toBe(1);
     expect(result.added).toBe(0);
     expect(result.outcomes[0]?.status).toBe('error');
+  });
+
+  it('reports invalid rows, duplicate URLs and colliding titles without losing valid rows', async () => {
+    const mocks = await getMocks();
+    mocks.readFile.mockResolvedValue(
+      [
+        'title,url,type,topic,description',
+        'One!,https://example.org/1,paper,routing,desc',
+        'Two,https://example.org/1,paper,routing,desc',
+        'One?,https://example.org/2,paper,routing,desc',
+        'Bad,invalid,paper,routing,desc',
+      ].join('\n')
+    );
+    mocks.loadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: { schema_version: '1.0', papers: {} },
+    });
+    mocks.savePapersRegistry.mockResolvedValue({ ok: true, value: undefined });
+    const result = await executeImport({ csvPath: '/test.csv' });
+    expect(result).toMatchObject({ added: 1, skipped: 1, errors: 2 });
+    expect(result.outcomes.map((o) => o.row)).toEqual([2, 3, 4, 5]);
+  });
+
+  it('does not report failed writes as additions or successful commands', async () => {
+    const mocks = await getMocks();
+    mocks.readFile.mockResolvedValue(
+      'title,url,type,topic,description\nA,https://example.org/a,repo,routing,desc'
+    );
+    mocks.loadSourcesRegistry.mockResolvedValue({
+      ok: true,
+      value: { schema_version: '1.0', sources: {} },
+    });
+    mocks.saveSourcesRegistry.mockResolvedValue({ ok: false, error: { message: 'Disk full' } });
+    const result = await executeImport({ csvPath: '/test.csv' });
+    expect(result).toMatchObject({ added: 0, errors: 1 });
+    expect(await handleImportCommand(['/test.csv'], {})).toMatch(/^Error:.*Disk full/s);
   });
 
   it('adds papers to papers registry', async () => {
@@ -310,7 +361,7 @@ describe('executeImport', () => {
     ].join('\n');
 
     mocks.readFile.mockResolvedValue(csv);
-    mocks.loadPapersRegistry.mockResolvedValue({
+    mocks.readPapersRegistry.mockResolvedValue({
       ok: true,
       value: { schema_version: '1.1', papers: {} },
     });
@@ -366,7 +417,7 @@ describe('handleImportCommand', () => {
     ].join('\n');
 
     mocks.readFile.mockResolvedValue(csv);
-    mocks.loadPapersRegistry.mockResolvedValue({
+    mocks.readPapersRegistry.mockResolvedValue({
       ok: true,
       value: { schema_version: '1.1', papers: {} },
     });

@@ -12,7 +12,12 @@
 import type { Result } from '../core/result.js';
 import { getTimeProvider } from '../core/index.js';
 import type { ArxivMetadata, PaperEntry, PapersRegistry } from './research-types.js';
-import { loadPapersRegistry, savePapersRegistry } from './research-helpers-io.js';
+import { withRegistryWrite } from './research-registry-write.js';
+import {
+  loadPapersRegistry,
+  readPapersRegistry,
+  savePapersRegistry,
+} from './research-helpers-io.js';
 import { computeQualityScore, computeEvidenceTier } from '../research/research-quality.js';
 import type { ResearchPaper } from '../research/research-schemas.js';
 
@@ -24,11 +29,7 @@ import type { ResearchPaper } from '../research/research-schemas.js';
  * Error codes for registry operations.
  */
 export type RegistryErrorCode =
-  | 'LOAD_ERROR'
-  | 'SAVE_ERROR'
-  | 'DUPLICATE'
-  | 'INVALID_METADATA'
-  | 'VALIDATION_ERROR';
+  'LOAD_ERROR' | 'SAVE_ERROR' | 'DUPLICATE' | 'INVALID_METADATA' | 'VALIDATION_ERROR';
 
 /**
  * Structured error for registry operations.
@@ -48,6 +49,7 @@ export interface AddPaperOptions {
   readonly metadata: ArxivMetadata;
   /** Optional topic override (defaults to detecting from metadata) */
   readonly topic?: string;
+  readonly priority?: NonNullable<PaperEntry['priority']>;
   /** Whether this is a dry run (no actual changes) */
   readonly dryRun?: boolean;
   /** Project root directory (defaults to cwd) */
@@ -175,6 +177,13 @@ function createRegistryError(
   return error;
 }
 
+function intakeMetadata(entry: PaperEntry): Pick<ResearchPaper, 'abstract' | 'priority'> {
+  return {
+    ...(entry.abstract !== undefined ? { abstract: entry.abstract } : {}),
+    ...(entry.priority !== undefined ? { priority: entry.priority } : {}),
+  };
+}
+
 /**
  * Convert a `PaperEntry` into the Zod-derived `ResearchPaper` shape expected
  * by the quality helpers (#2943). PaperEntry now mirrors all of ResearchPaper's
@@ -196,6 +205,7 @@ export function paperEntryToResearchPaper(entry: PaperEntry): ResearchPaper {
     reviewed_date: entry.reviewed_date,
     reviewed_in: entry.reviewed_in,
     summary: entry.summary,
+    ...intakeMetadata(entry),
     key_findings: [...entry.key_findings],
     relevance: entry.relevance,
     techniques_extracted: [...entry.techniques_extracted],
@@ -253,7 +263,8 @@ export function generateRegistryEntry(
     venue: null,
     topics,
     tags,
-    reviewed_date: getCurrentDate(),
+    reviewed_date: '',
+    abstract: metadata.summary,
     reviewed_in: '',
     summary: '',
     key_findings: [],
@@ -347,14 +358,29 @@ async function persistPaperEntry(
 export async function addPaperToRegistry(
   options: AddPaperOptions
 ): Promise<Result<AddPaperResult, RegistryError>> {
+  if (options.dryRun === true) return addPaper(options);
+  try {
+    return await withRegistryWrite(options.rootDir, () => addPaper(options));
+  } catch (error) {
+    return {
+      ok: false,
+      error: createRegistryError('SAVE_ERROR', 'Registry write failed', undefined, error),
+    };
+  }
+}
+
+async function addPaper(options: AddPaperOptions): Promise<Result<AddPaperResult, RegistryError>> {
   const { metadata, topic, dryRun = false, rootDir } = options;
   const paperId = `arxiv-${metadata.id}`;
 
   const entryResult = generateRegistryEntry(metadata, topic);
   if (!entryResult.ok) return entryResult;
-  const entry = entryResult.value;
+  const entry =
+    options.priority === undefined
+      ? entryResult.value
+      : { ...entryResult.value, priority: options.priority };
 
-  const loadResult = await loadPapersRegistry(rootDir);
+  const loadResult = await (dryRun ? readPapersRegistry(rootDir) : loadPapersRegistry(rootDir));
   if (!loadResult.ok) {
     return {
       ok: false,

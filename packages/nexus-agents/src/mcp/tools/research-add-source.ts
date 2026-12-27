@@ -19,7 +19,7 @@ import { wrapToolWithTimeout, toSdkCallback, getToolTimeout } from '../middlewar
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
 import { withToolError } from '../middleware/tool-error-handler.js';
 import {
-  addSourceToRegistry,
+  insertSourceToRegistry,
   sourceExistsInRegistry,
   type SourceEntry,
 } from '../../cli/research-helpers-sources-io.js';
@@ -123,14 +123,11 @@ function generateSourceId(url: string): string {
 
 /** Build the source entry from validated input. */
 function buildSourceEntry(input: ResearchAddSourceInput): SourceEntry {
-  const today = new Date().toISOString().slice(0, 10);
   // Build entry object, only including defined fields (exactOptionalPropertyTypes)
   const entry: Record<string, unknown> = {
     name: input.name,
     type: input.type,
     url: input.url,
-    reviewed_date: today,
-    reviewed_in: 'N/A (added via research_add_source tool)',
   };
   if (input.vendor !== undefined) entry['vendor'] = input.vendor;
   if (input.topics !== undefined) entry['topics'] = input.topics;
@@ -234,7 +231,7 @@ async function executeResearchAddSource(
     });
   }
 
-  const writeResult = await addSourceToRegistry(sourceId, entry);
+  const writeResult = await insertSourceToRegistry(sourceId, entry);
   if (!writeResult.ok) {
     return buildResponse({
       success: false,
@@ -243,7 +240,7 @@ async function executeResearchAddSource(
       qualityScore: score,
       message: writeResult.error.message,
       dryRun: false,
-      errorCategory: 'internal',
+      errorCategory: writeResult.error.code === 'CONFLICT' ? 'business' : 'internal',
     });
   }
 
