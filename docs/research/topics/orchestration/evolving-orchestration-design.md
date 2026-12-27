@@ -19,7 +19,7 @@ This document describes the design for implementing Puppeteer-style learned orch
 
 **Key Benefits:**
 
-- 15-30% improvement in multi-agent task completion
+- [Table 1](https://arxiv.org/html/2505.19591v2) reports average scores before and after training. Titan rose from 0.6893 to 0.7731 and Mimas from 0.6273 to 0.6324.
 - Emergent compaction (hub agents) for efficiency
 - Emergent cyclicality (recursive critique) for quality
 - Reduced coordination overhead compared to static approaches

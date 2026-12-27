@@ -23,7 +23,7 @@ papers:
       and coordination strategies for LLM multi-agent systems.
     key_findings:
       - 'Three coordination strategies: rule-based, role-based, model-based'
-      - Recommend hybrid rule+model coordination
+      - The survey distinguishes cooperation, competition and coopetition as collaboration types
     relevance: high
     techniques_extracted:
       - rule-based-coordination
@@ -59,7 +59,7 @@ papers:
     key_findings:
       - 'Dynamic agent selection via policy: a_t ~ pi(S_t, tau)'
       - 'Emergent behaviors: compaction (hub agents) and cyclicality (recursive critique)'
-      - 15-30% improvement in multi-agent task completion
+      - 'Table 1: average Puppeteer scores rose from 0.6893 to 0.7731 on Titan and from 0.6273 to 0.6324 on Mimas after training'
     relevance: high
     techniques_extracted:
       - rl-orchestrator
@@ -90,9 +90,9 @@ papers:
     summary: |
       Empirical comparison of 7 decision protocols for multi-agent systems.
     key_findings:
-      - 'Voting protocols: +13.2% on reasoning tasks'
-      - 'Consensus protocols: +2.8% on knowledge tasks'
-      - More discussion rounds before voting reduces performance
+      - 'Voting outperformed consensus by up to 13.2% on reasoning tasks in the study'
+      - 'Consensus outperformed voting by up to 2.8% on knowledge tasks in the study'
+      - More discussion rounds before voting reduced performance in the reported experiments
       - 'All-Agents Drafting (AAD): up to 3.3% gains'
       - 'Collective Improvement (CI): up to 7.4% gains'
     relevance: high

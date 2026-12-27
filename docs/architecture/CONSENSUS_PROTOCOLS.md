@@ -312,8 +312,8 @@ import { CollaborationSession, AdaptiveProtocolSelector } from 'nexus-agents';
 // Adaptive selection (automatic)
 const selector = new AdaptiveProtocolSelector();
 const protocol = selector.selectProtocol(taskConfig);
-// → reasoning tasks: parallel/voting (+13.2%)
-// → knowledge tasks: consensus (+2.8%)
+// → reasoning tasks: voting over consensus (up to 13.2% in the study)
+// → knowledge tasks: consensus over voting (up to 2.8% in the study)
 
 // Explicit protocol selection
 const session = new CollaborationSession({
@@ -360,7 +360,7 @@ const weighted = new WeightedVoting({
 | Free-MAD              | arXiv:2509.11035 | Anti-groupthink robustness    |
 | Self-Refine           | arXiv:2303.17651 | 20% average improvement       |
 | Reflexion             | arXiv:2303.11366 | 91% HumanEval                 |
-| Task-Aware Selection  | arXiv:2502.19130 | +13.2% reasoning              |
+| Task-Aware Selection  | arXiv:2502.19130 | Up to 13.2% vs consensus on reasoning |
 | Constitutional AI     | arXiv:2212.08073 | Scales without human labelers |
 
 ---

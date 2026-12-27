@@ -20,7 +20,7 @@ Research on coordinating multiple AI agents for complex task completion, includi
 | ---------------------------------------------------------- | -------------------------------------------------- | -------- | ----------- |
 | [TRINITY](https://arxiv.org/abs/2512.04695)                | Thinker/Worker/Verifier roles, 86.2% LiveCodeBench | P1       | implemented |
 | [Multi-Agent Survey](https://arxiv.org/abs/2501.06322)     | Coordination taxonomy (rule/role/model-based)      | -        | implemented |
-| [Evolving Orchestration](https://arxiv.org/abs/2505.19591) | RL-trained orchestrator, 15-30% improvement        | P4       | implemented |
+| [Evolving Orchestration](https://arxiv.org/abs/2505.19591) | RL-trained orchestrator, mean scores in Table 1        | P4       | implemented |
 | [LATTS](https://arxiv.org/abs/2509.20368)                  | Adaptive test-time compute                         | P2       | implemented |
 | [Pick and Spin](https://arxiv.org/abs/2512.22402)          | Helm deployment, 21.6% higher success              | -        | implemented |
 | [Multi-LLM Engine](https://arxiv.org/abs/2410.10039)       | Temporal graph + vector DB                         | -        | implemented |
@@ -53,7 +53,7 @@ Locally adaptive test-time scaling with verifier-based acceptance. Decisions: re
 #### RL-Trained Orchestrator
 
 - **Source:** [arxiv-2505.19591](https://arxiv.org/abs/2505.19591)
-- **Key Metrics:** 15-30% task completion improvement
+- **Key Metrics:** [Table 1](https://arxiv.org/html/2505.19591v2) reports average scores before and after training. Titan rose from 0.6893 to 0.7731 and Mimas from 0.6273 to 0.6324.
 
 Dynamic agent selection via RL-trained policy. Emergent behaviors: hub agents (compaction) and recursive critique (cyclicality). Requires RL infrastructure.
 
