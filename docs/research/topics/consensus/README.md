@@ -19,7 +19,7 @@ Research on multi-agent consensus mechanisms for coordinating decision-making ac
 | Paper                                                                | Key Contribution                                                 | Priority | Status      |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------- | -------- | ----------- |
 | [Aegean](https://arxiv.org/abs/2512.20184)                           | Formal consensus with incremental quorum, 20x latency reduction  | P1       | implemented |
-| [Voting or Consensus](https://arxiv.org/abs/2502.19130)              | Task-type protocol selection in the reported experiments | P1       | implemented |
+| [Voting or Consensus](https://arxiv.org/abs/2502.19130)              | Task-type protocol selection in the reported experiments         | P1       | implemented |
 | [MAR](https://arxiv.org/abs/2512.20845)                              | Multi-agent reflexion for cross-agent critique                   | P1       | implemented |
 | [CP-WBFT](https://arxiv.org/abs/2511.10400)                          | Byzantine fault tolerance with 85.7% fault rate tolerance        | P2       | implemented |
 | [Free-MAD](https://arxiv.org/abs/2509.11035)                         | Anti-conformity scoring to prevent majority influence            | P2       | implemented |

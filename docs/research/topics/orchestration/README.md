@@ -20,7 +20,7 @@ Research on coordinating multiple AI agents for complex task completion, includi
 | ---------------------------------------------------------- | -------------------------------------------------- | -------- | ----------- |
 | [TRINITY](https://arxiv.org/abs/2512.04695)                | Thinker/Worker/Verifier roles, 86.2% LiveCodeBench | P1       | implemented |
 | [Multi-Agent Survey](https://arxiv.org/abs/2501.06322)     | Coordination taxonomy (rule/role/model-based)      | -        | implemented |
-| [Evolving Orchestration](https://arxiv.org/abs/2505.19591) | RL-trained orchestrator, mean scores in Table 1        | P4       | implemented |
+| [Evolving Orchestration](https://arxiv.org/abs/2505.19591) | RL-trained orchestrator, mean scores in Table 1    | P4       | implemented |
 | [LATTS](https://arxiv.org/abs/2509.20368)                  | Adaptive test-time compute                         | P2       | implemented |
 | [Pick and Spin](https://arxiv.org/abs/2512.22402)          | Helm deployment, 21.6% higher success              | -        | implemented |
 | [Multi-LLM Engine](https://arxiv.org/abs/2410.10039)       | Temporal graph + vector DB                         | -        | implemented |

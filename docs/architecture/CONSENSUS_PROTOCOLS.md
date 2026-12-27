@@ -360,7 +360,7 @@ const weighted = new WeightedVoting({
 | Free-MAD              | arXiv:2509.11035 | Anti-groupthink robustness    |
 | Self-Refine           | arXiv:2303.17651 | 20% average improvement       |
 | Reflexion             | arXiv:2303.11366 | 91% HumanEval                 |
-| Task-Aware Selection  | arXiv:2502.19130 | Up to 13.2% vs consensus on reasoning |
+| Task-Aware Selection  | arXiv:2502.19130 | Up to 13.2% vs consensus      |
 | Constitutional AI     | arXiv:2212.08073 | Scales without human labelers |
 
 ---
