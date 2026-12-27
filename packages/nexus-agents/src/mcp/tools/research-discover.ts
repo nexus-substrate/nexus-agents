@@ -209,6 +209,8 @@ export interface ResearchDiscoverResponse {
   newItems: number;
   /** Items filtered out by relevance threshold */
   filteredByRelevance: number;
+  duplicates?: number;
+  omittedByLimit?: number;
 }
 
 // =============================================================================
@@ -230,12 +232,20 @@ export interface ResearchDiscoverResponse {
 async function getExistingArxivIds(): Promise<{ ids: Set<string>; consulted: boolean }> {
   const result = await loadPapersRegistry();
   if (!result.ok) return { ids: new Set(), consulted: false };
-  return { ids: new Set(Object.keys(result.value.papers)), consulted: true };
+  const ids = new Set(Object.keys(result.value.papers));
+  for (const paper of Object.values(result.value.papers)) {
+    if (paper.arxiv_id) ids.add(`arxiv-${paper.arxiv_id}`);
+    if (paper.url) ids.add(discoveryKey(paper.url));
+  }
+  return { ids, consulted: true };
 }
 
-/** Extract arXiv ID from a URL string. */
-function extractArxivId(url: string): string {
-  return url.match(/(\d{4}\.\d{4,5})/)?.[1] ?? '';
+/** Match arXiv abs and PDF URLs, including versions, across providers. */
+function discoveryKey(url: string): string {
+  const id = url.match(
+    /^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf)\/(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?(?:[?#].*)?$/i
+  )?.[1];
+  return id === undefined ? url : `arxiv-${id}`;
 }
 
 /** Converts source provider results to DiscoveredItems. */
@@ -374,13 +384,29 @@ export function filterByRelevance(
 // ORCHESTRATION
 // =============================================================================
 
-/** Mark arXiv items that already exist in registry. */
-function markExistingItems(items: DiscoveredItem[], existingIds: Set<string>): void {
-  for (const item of items) {
-    if (item.source !== 'arxiv') continue;
-    const arxivId = extractArxivId(item.url);
-    if (arxivId !== '') item.alreadyInRegistry = existingIds.has(`arxiv-${arxivId}`);
+/** Prefer the highest-ranked representation of each source. */
+function selectItems(
+  items: DiscoveredItem[],
+  registry: Set<string>,
+  input: ResearchDiscoverInput
+): Pick<
+  ResearchDiscoverResponse,
+  'items' | 'alreadyInRegistry' | 'filteredByRelevance' | 'duplicates' | 'omittedByLimit'
+> {
+  const candidates = items.filter((item) => !registry.has(discoveryKey(item.url)));
+  const ranked = filterByRelevance(candidates, input.topic, input.relevanceThreshold);
+  const unique = new Map<string, DiscoveredItem>();
+  for (const item of ranked) {
+    const key = discoveryKey(item.url);
+    if (!unique.has(key)) unique.set(key, item);
   }
+  return {
+    items: [...unique.values()].slice(0, input.maxResults),
+    alreadyInRegistry: items.length - candidates.length,
+    filteredByRelevance: candidates.length - ranked.length,
+    duplicates: ranked.length - unique.size,
+    omittedByLimit: Math.max(0, unique.size - input.maxResults),
+  };
 }
 
 /**
@@ -510,39 +536,17 @@ export async function executeDiscovery(
     failedSources,
     items: allItems,
   } = await queryAllSources(input, logger, signal);
-  markExistingItems(allItems, registry.ids);
-
-  const totalFound = allItems.length;
-  const inRegistry = allItems.filter((i) => i.alreadyInRegistry).length;
-
-  // Apply relevance filtering using search topic to preserve query intent (#7540)
-  const threshold = input.relevanceThreshold;
-  const relevantItems = filterByRelevance(
-    allItems.filter((i) => !i.alreadyInRegistry),
-    searchTopic,
-    threshold
-  ).slice(0, input.maxResults);
-
-  const filteredOut = totalFound - inRegistry - relevantItems.length;
-  if (filteredOut > 0) {
-    logger.debug('Filtered out irrelevant results', {
-      threshold,
-      filteredOut,
-      remaining: relevantItems.length,
-    });
-  }
+  const selection = selectItems(allItems, registry.ids, input);
 
   const response: ResearchDiscoverResponse = {
     topic: searchTopic,
     canonicalTopic,
     sourcesQueried: sourcesToQuery,
     failedSources,
-    items: relevantItems,
-    totalFound,
-    alreadyInRegistry: inRegistry,
+    ...selection,
+    totalFound: allItems.length,
     registryConsulted: registry.consulted,
-    newItems: relevantItems.length,
-    filteredByRelevance: filteredOut,
+    newItems: selection.items.length,
   };
   // Best-effort session-memory recording (#2640 Phase 3 — was previously
   // only invoked from the MCP handler; now baked into the core so CLI
@@ -749,4 +753,6 @@ const RESEARCH_DISCOVER_OUTPUT_SCHEMA = {
   registryConsulted: z.boolean().optional(),
   newItems: z.number().optional(),
   filteredByRelevance: z.number().optional(),
+  duplicates: z.number().optional(),
+  omittedByLimit: z.number().optional(),
 };

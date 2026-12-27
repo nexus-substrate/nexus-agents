@@ -264,7 +264,7 @@ function renderDiscoverResponse(response: ResearchDiscoverResponse): string {
   lines.push(`Discovery Results: "${response.topic}"`);
   lines.push('='.repeat(60));
   lines.push(
-    `Found ${String(response.totalFound)} items (${String(response.newItems)} new, ${String(response.alreadyInRegistry)} already in registry, ${String(response.filteredByRelevance)} filtered by relevance)`
+    `Found ${String(response.totalFound)} items (${String(response.newItems)} new, ${String(response.alreadyInRegistry)} already in registry, ${String(response.filteredByRelevance)} filtered by relevance, ${String(response.duplicates ?? 0)} duplicates, ${String(response.omittedByLimit ?? 0)} beyond limit)`
   );
   lines.push('');
   for (const item of response.items) {

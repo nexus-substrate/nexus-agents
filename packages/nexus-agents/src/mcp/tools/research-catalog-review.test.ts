@@ -13,6 +13,18 @@ import {
 } from './research-catalog-review.js';
 import { RateLimiter } from '../middleware/rate-limiter.js';
 
+const markReviewed = vi.fn();
+vi.mock('./research-auto-catalog.js', () => ({
+  getAutoCatalog: () => ({
+    getAll: () => [{ identifier: '2401.12345', type: 'arxiv' }],
+    markReviewed,
+  }),
+}));
+vi.mock('../../cli/research-helpers.js', () => ({
+  paperExists: () => Promise.resolve(false),
+  addResearchPaper: () => Promise.resolve({ success: false, message: 'Temporary failure' }),
+}));
+
 // Mock McpServer
 interface MockServer {
   tool: ReturnType<typeof vi.fn>;
@@ -137,6 +149,19 @@ describe('research_catalog_review tool', () => {
         }),
         expect.any(Function)
       );
+    });
+
+    it('keeps a failed import pending for another review', async () => {
+      registerResearchCatalogReviewTool(
+        mockServer as unknown as Parameters<typeof registerResearchCatalogReviewTool>[0],
+        deps
+      );
+      const handler = mockServer.registerTool.mock.calls[0]?.[2] as (
+        args: unknown
+      ) => Promise<{ isError?: boolean }>;
+      const result = await handler({ action: 'approve', identifier: '2401.12345' });
+      expect(result.isError).toBe(true);
+      expect(markReviewed).not.toHaveBeenCalled();
     });
 
     it('should respect rate limiting', async () => {

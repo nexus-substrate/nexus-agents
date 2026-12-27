@@ -23,6 +23,7 @@ import {
 import { wrapToolWithTimeout, toSdkCallback, getToolTimeout } from '../middleware/tool-wrapper.js';
 import { createSecureHandler, type HandlerContext } from '../middleware/secure-handler.js';
 import { loadTechniquesRegistry, loadPapersRegistry } from '../../cli/research-helpers.js';
+import { normalizeTopicToCanonical } from '../../research/topic-aliases.js';
 import { getToolAnnotations } from '../tool-annotations.js';
 
 // Permissive shape — handler returns ResearchAnalyzeResponse with focus,
@@ -104,13 +105,19 @@ function failureResponse(
 
 /** Count occurrences by key in a collection. */
 function countByKey<T>(items: T[], keyFn: (item: T) => string[]): Record<string, number> {
-  const counts: Record<string, number> = {};
+  const counts: Record<string, number> = Object.create(null) as Record<string, number>;
   for (const item of items) {
-    for (const key of keyFn(item)) {
+    for (const key of new Set(keyFn(item).map(normalizeTopicToCanonical))) {
       counts[key] = (counts[key] ?? 0) + 1;
     }
   }
   return counts;
+}
+
+function matchesTopic(candidate: string, topic?: string): boolean {
+  return (
+    topic === undefined || normalizeTopicToCanonical(candidate) === normalizeTopicToCanonical(topic)
+  );
 }
 
 /** Analyze gaps in research coverage. */
@@ -130,7 +137,7 @@ export async function analyzeGaps(topic?: string): Promise<ResearchAnalyzeRespon
   const papers = paperResult.value.papers;
 
   const techniquesWithoutPapers = Object.entries(techniques)
-    .filter(([, t]) => topic === undefined || t.topic === topic)
+    .filter(([, t]) => matchesTopic(t.topic, topic))
     .filter(([, t]) => t.source_papers.length === 0)
     .map(([id, t]) => ({ id, name: t.name, topic: t.topic }));
 
@@ -138,7 +145,7 @@ export async function analyzeGaps(topic?: string): Promise<ResearchAnalyzeRespon
   const topicTechCount = countByKey(Object.values(techniques), (t) => [t.topic]);
 
   const underResearchedTopics = Object.entries(topicTechCount)
-    .filter(([t]) => (topicPaperCount[t] ?? 0) < 2)
+    .filter(([t]) => matchesTopic(t, topic) && (topicPaperCount[t] ?? 0) < 2)
     .map(([t, count]) => ({
       topic: t,
       techniqueCount: count,
@@ -177,12 +184,13 @@ async function analyzeTrends(topic?: string): Promise<ResearchAnalyzeResponse> {
   const topicStats: Record<string, { total: number; implemented: number; planned: number }> = {};
 
   for (const tech of Object.values(techniques)) {
-    if (topic !== undefined && tech.topic !== topic) continue;
-    const stats = topicStats[tech.topic] ?? { total: 0, implemented: 0, planned: 0 };
+    if (!matchesTopic(tech.topic, topic)) continue;
+    const key = normalizeTopicToCanonical(tech.topic);
+    const stats = topicStats[key] ?? { total: 0, implemented: 0, planned: 0 };
     stats.total++;
     if (tech.status === 'implemented') stats.implemented++;
     if (tech.status === 'planned' || tech.status === 'in-progress') stats.planned++;
-    topicStats[tech.topic] = stats;
+    topicStats[key] = stats;
   }
 
   const sortedTopics = Object.entries(topicStats)
@@ -211,7 +219,7 @@ async function analyzeTrends(topic?: string): Promise<ResearchAnalyzeResponse> {
 
 /** Check if technique is actionable (not done/rejected). */
 function isActionable(status: string): boolean {
-  return status !== 'implemented' && status !== 'rejected';
+  return status === 'planned' || status === 'not-started' || status === 'in-progress';
 }
 
 /** Build priority backlog from techniques. */
@@ -233,7 +241,7 @@ function buildPriorityBacklog(
     unset: [],
   };
   for (const [id, tech] of Object.entries(techniques)) {
-    if (topic !== undefined && tech.topic !== topic) continue;
+    if (!matchesTopic(tech.topic, topic)) continue;
     if (!isActionable(tech.status)) continue;
     const priority = tech.priority ?? 'unset';
     backlog[priority]?.push({ id, name: tech.name, topic: tech.topic, status: tech.status });
@@ -315,7 +323,7 @@ async function analyzeStale(topic?: string): Promise<ResearchAnalyzeResponse> {
   const staleEntries: StaleEntry[] = [];
 
   for (const [id, tech] of Object.entries(techniques)) {
-    if (topic !== undefined && tech.topic !== topic) continue;
+    if (!matchesTopic(tech.topic, topic)) continue;
     const reasons = findStaleReasons(tech, tech as unknown as Record<string, unknown>);
     for (const reason of reasons) {
       staleEntries.push({ id, name: tech.name, status: tech.status, reason });
@@ -355,7 +363,7 @@ function countTechniqueStatuses(
     rejected: 'rejected',
   };
   for (const tech of Object.values(techniques)) {
-    if (topic !== undefined && tech.topic !== topic) continue;
+    if (!matchesTopic(tech.topic, topic)) continue;
     counts.total++;
     const key = statusMap[tech.status];
     if (key !== undefined) counts[key]++;
