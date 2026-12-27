@@ -183,6 +183,8 @@ export const ResearchPaperSchema = z.object({
 
   /** Relevance to the project */
   relevance: RelevanceSchema.optional(),
+  /** Explicit registry links. Legacy papers use techniques_extracted as their link list. */
+  technique_refs: z.array(z.string().min(1)).optional(),
   /** Techniques extracted from this paper */
   techniques_extracted: z.array(z.string()).optional().default([]),
 

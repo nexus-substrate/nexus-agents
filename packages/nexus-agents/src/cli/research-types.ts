@@ -60,6 +60,7 @@ export interface PaperEntry {
 
   readonly relevance: Relevance;
   readonly techniques_extracted: readonly string[];
+  readonly technique_refs?: readonly string[];
 
   readonly related_issues: readonly number[];
   readonly implementation_status: PaperImplementationStatus;

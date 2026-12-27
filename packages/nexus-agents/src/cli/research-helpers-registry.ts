@@ -177,8 +177,11 @@ function createRegistryError(
   return error;
 }
 
-function intakeMetadata(entry: PaperEntry): Pick<ResearchPaper, 'abstract' | 'priority'> {
+function intakeMetadata(
+  entry: PaperEntry
+): Pick<ResearchPaper, 'abstract' | 'priority' | 'technique_refs'> {
   return {
+    ...(entry.technique_refs !== undefined ? { technique_refs: [...entry.technique_refs] } : {}),
     ...(entry.abstract !== undefined ? { abstract: entry.abstract } : {}),
     ...(entry.priority !== undefined ? { priority: entry.priority } : {}),
   };

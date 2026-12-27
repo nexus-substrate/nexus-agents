@@ -67,8 +67,8 @@ export function validatePaper(
     );
   }
 
-  // Check techniques_extracted references
-  for (const techniqueRef of paper.techniques_extracted) {
+  // Explicit references take precedence over legacy extraction lists.
+  for (const techniqueRef of paper.technique_refs ?? paper.techniques_extracted) {
     if (!techniqueIds.has(techniqueRef)) {
       issues.push(
         createIssue({
@@ -76,7 +76,7 @@ export function validatePaper(
           code: 'ORPHANED_TECHNIQUE_REF',
           message: `Paper "${paperId}" references non-existent technique "${techniqueRef}"`,
           file: 'papers.yaml',
-          issuePath: `papers.${paperId}.techniques_extracted`,
+          issuePath: `papers.${paperId}.${paper.technique_refs === undefined ? 'techniques_extracted' : 'technique_refs'}`,
           suggestion: `Either add the technique to techniques.yaml or remove this reference`,
         })
       );
@@ -364,7 +364,7 @@ export function validateCrossReferences(
   // Check if papers' techniques_extracted matches techniques' source_papers
   for (const [paperId, paper] of Object.entries(papers.papers)) {
     const claimedByTechniques = paperToTechniques.get(paperId) ?? [];
-    const paperClaims = new Set(paper.techniques_extracted);
+    const paperClaims = new Set(paper.technique_refs ?? paper.techniques_extracted);
 
     // Check for techniques that claim this paper but paper doesn't list them
     for (const techniqueId of claimedByTechniques) {
@@ -375,8 +375,8 @@ export function validateCrossReferences(
             code: 'TECHNIQUE_NOT_IN_PAPER',
             message: `Technique "${techniqueId}" claims paper "${paperId}" but paper doesn't list it`,
             file: 'papers.yaml',
-            issuePath: `papers.${paperId}.techniques_extracted`,
-            suggestion: `Add "${techniqueId}" to the paper's techniques_extracted array`,
+            issuePath: `papers.${paperId}.${paper.technique_refs === undefined ? 'techniques_extracted' : 'technique_refs'}`,
+            suggestion: `Add "${techniqueId}" to the paper's explicit technique references`,
           })
         );
       }
