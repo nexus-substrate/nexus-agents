@@ -206,6 +206,13 @@ function validatePath(constructedPath: string, allowedRoot: string): Result<stri
 export async function loadTechniquesRegistry(
   rootDir?: string
 ): Promise<Result<TechniquesRegistry, SecurityError | ParseError>> {
+  return readTechniquesRegistry(rootDir, true);
+}
+
+export async function readTechniquesRegistry(
+  rootDir?: string,
+  scaffold = false
+): Promise<Result<TechniquesRegistry, SecurityError | ParseError>> {
   const root = resolveRegistryRoot(rootDir);
   const filePath = join(root, REGISTRY_PATH, TECHNIQUES_FILE);
 
@@ -219,12 +226,15 @@ export async function loadTechniquesRegistry(
   // When scaffold refuses (e.g. <rootDir>/docs/ doesn't exist, or
   // NEXUS_NO_SCAFFOLD=1), fall through and let readFile produce the original
   // ENOENT error — that's the existing contract.
-  await ensureRegistryFile(root, TECHNIQUES_FILE);
+  if (scaffold) await ensureRegistryFile(root, TECHNIQUES_FILE);
 
   try {
     const content = await fs.readFile(pathValidation.value, 'utf-8');
     return { ok: true, value: parseYaml(content) as TechniquesRegistry };
   } catch (error) {
+    if (!scaffold && isMissingFile(error)) {
+      return { ok: true, value: { schema_version: '1.0', techniques: {} } };
+    }
     const message = getErrorMessage(error);
     return { ok: false, error: new ParseError(`Failed to load techniques registry: ${message}`) };
   }
