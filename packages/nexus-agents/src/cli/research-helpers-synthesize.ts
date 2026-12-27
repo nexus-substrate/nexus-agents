@@ -36,6 +36,7 @@ export interface SynthesisPaper {
   readonly relevance: string;
   readonly implementationStatus: string;
   readonly techniquesExtracted: readonly string[];
+  readonly techniqueRefs?: readonly string[];
   readonly qualityScore: number;
   readonly evidenceTier: 'high' | 'medium' | 'low';
   /** Source URI — the paper URL, or `arxiv:<id>` (#2663 provenance). */
@@ -296,6 +297,7 @@ function extractPapers(registry: PapersRegistry): SynthesisPaper[] {
       relevance: p.relevance,
       implementationStatus: p.implementation_status,
       techniquesExtracted: safeArray(p.techniques_extracted),
+      ...(p.technique_refs !== undefined ? { techniqueRefs: p.technique_refs } : {}),
       qualityScore: p.quality_score ?? 0,
       evidenceTier: p.evidence_tier ?? 'low',
       // #2663 — carry provenance from the registry into synthesis.
@@ -361,7 +363,6 @@ function synthesizeCluster(cluster: PaperCluster, registry: TechniqueStatuses): 
     cluster.papers.flatMap((p) => [...new Set(p.techniquesExtracted)])
   );
 
-  // Common themes: tags that appear in 2+ papers
   const commonThemes = [...allTags.entries()]
     .filter(([, count]) => count >= MIN_CROSS_CUTTING_CLUSTER_SIZE)
     .sort((a, b) => b[1] - a[1])
@@ -372,11 +373,33 @@ function synthesizeCluster(cluster: PaperCluster, registry: TechniqueStatuses): 
     .sort((a, b) => b[1] - a[1])
     .map(([tech, count]) => (count > 1 ? `${tech} (${String(count)} papers)` : tech));
 
-  const alignedTechniques = analyzeClusterAlignment([...allTechniques.keys()], registry);
+  const references = cluster.papers.flatMap((paper) => paper.techniqueRefs ?? []);
+  const alignedTechniques = analyzeClusterAlignment(
+    [...new Set([...allTechniques.keys(), ...references])],
+    registry
+  );
   const uniqueOpportunities = alignedTechniques
     .filter((a) => a.status === 'not-started' || a.status === 'planned')
     .map((a) => a.technique);
 
+  const qualityDistribution = computeClusterQuality(cluster.papers);
+  const gaps = clusterGaps(cluster, qualityDistribution);
+
+  return {
+    ...insightFields(cluster.papers),
+    topic: cluster.topic,
+    paperCount: cluster.paperCount,
+    papers: cluster.papers.map(toPaperRef),
+    commonThemes,
+    techniques,
+    implementationOpportunities: uniqueOpportunities,
+    gaps,
+    alignedTechniques,
+    qualityDistribution,
+  };
+}
+
+function clusterGaps(cluster: PaperCluster, qualityDistribution: QualityDistribution): string[] {
   // Gaps: topics with few papers or missing techniques
   const gaps: string[] = [];
   if (cluster.paperCount === 1) {
@@ -391,8 +414,6 @@ function synthesizeCluster(cluster: PaperCluster, registry: TechniqueStatuses): 
     );
   }
 
-  const qualityDistribution = computeClusterQuality(cluster.papers);
-
   // Add quality gap if most papers are low-quality
   if (qualityDistribution.low > qualityDistribution.high + qualityDistribution.medium) {
     gaps.push(
@@ -400,18 +421,7 @@ function synthesizeCluster(cluster: PaperCluster, registry: TechniqueStatuses): 
     );
   }
 
-  return {
-    ...insightFields(cluster.papers),
-    topic: cluster.topic,
-    paperCount: cluster.paperCount,
-    papers: cluster.papers.map(toPaperRef),
-    commonThemes,
-    techniques,
-    implementationOpportunities: uniqueOpportunities,
-    gaps,
-    alignedTechniques,
-    qualityDistribution,
-  };
+  return gaps;
 }
 
 /** Insights carried per cluster. The count dropped is disclosed, not silent. */

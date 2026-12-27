@@ -326,6 +326,24 @@ describe('synthesizeResearch', () => {
     );
   });
 
+  it('aligns an explicit technique link without presenting it as an extracted term', async () => {
+    mockLoadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: makeRegistry({
+        p1: {
+          ...makePaper('1', 'A', ['memory'], ['llm'], { techniques_extracted: ['term'] }),
+          technique_refs: ['linear-routing'],
+        },
+      }),
+    });
+    const result = await synthesizeResearch('memory');
+    if (!result.ok) throw new Error('Expected a synthesis');
+    expect(result.value.clusters[0]?.techniques).toEqual(['term']);
+    expect(result.value.clusters[0]?.alignedTechniques).toContainEqual(
+      expect.objectContaining({ technique: 'linear-routing', status: 'implemented' })
+    );
+  });
+
   it('uses the technique registry rather than paper status for recommendations', async () => {
     mockTechniques.mockResolvedValue({
       ok: true,

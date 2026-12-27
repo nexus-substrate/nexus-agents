@@ -143,6 +143,18 @@ describe('validatePaper', () => {
     expect(issues[0]?.severity).toBe('warning');
   });
 
+  it('checks explicit links independently of extracted terms', () => {
+    const paper = makePaper({
+      topics: ['memory'],
+      techniques_extracted: ['uncatalogued-term'],
+      technique_refs: ['registered'],
+    });
+    expect(validatePaper('paper-1', paper, new Set(['registered']))).toEqual([]);
+    expect(validatePaper('paper-1', paper, new Set())).toMatchObject([
+      { code: 'ORPHANED_TECHNIQUE_REF', path: 'papers.paper-1.technique_refs' },
+    ]);
+  });
+
   it('errors on orphaned technique reference', () => {
     const paper = makePaper({ techniques_extracted: ['nonexistent'] });
     const issues = validatePaper('paper-1', paper, new Set(['other']));

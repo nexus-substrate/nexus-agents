@@ -1635,7 +1635,8 @@ techniques:
       unified difficulty metric for improved model selection across domains.
 
       '
-    source_papers: []
+    source_papers:
+      - arxiv-2601.06220
     topic: routing
     tags:
       - universal-difficulty
