@@ -7887,10 +7887,12 @@ VariableDeclaration ResearchDiscoverInputSchema
 InterfaceDeclaration ResearchDiscoverResponse
   alreadyInRegistry: number
   canonicalTopic?: string | undefined
+  duplicates?: number | undefined
   failedSources: string[]
   filteredByRelevance: number
   items: DiscoveredItem[]
   newItems: number
+  omittedByLimit?: number | undefined
   registryConsulted: boolean
   sourcesQueried: string[]
   topic: string
