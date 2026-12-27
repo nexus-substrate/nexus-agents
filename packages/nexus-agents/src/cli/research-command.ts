@@ -450,10 +450,12 @@ function formatAlignmentSummary(
   lines.push('## Alignment Summary');
   lines.push(
     `Implemented: ${String(summary.implemented)} | Partial: ${String(summary.partial)} | ` +
-      `Not started: ${String(summary.notStarted)} | Total: ${String(summary.total)}`
+      `Not started: ${String(summary.notStarted)} | Unknown: ${String(summary.unknown)} | Other: ${String(summary.other)} | Total: ${String(summary.total)}`
   );
   if (summary.topOpportunities.length > 0) {
-    lines.push('Top improvement opportunities:');
+    lines.push(
+      `Top improvement opportunities (${String(Math.min(5, summary.topOpportunities.length))} of ${String(summary.totalOpportunities)}):`
+    );
     for (const opp of summary.topOpportunities.slice(0, 5)) lines.push(`  - ${opp}`);
   }
 }
