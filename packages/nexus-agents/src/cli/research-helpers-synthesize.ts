@@ -207,8 +207,16 @@ export async function synthesizeResearch(
 
   const clusters = groupByTopic(papers);
   const filtered =
-    topicFilter !== undefined ? clusters.filter((c) => c.topic === topicFilter) : clusters;
+    topicFilter !== undefined
+      ? clusters.filter((c) => c.topic === normalizeTopicToCanonical(topicFilter))
+      : clusters;
 
+  if (filtered.length === 0 && topicFilter !== undefined) {
+    return {
+      ok: false,
+      error: { code: 'NO_PAPERS', message: `No papers found for topic: ${topicFilter}` },
+    };
+  }
   const syntheses = filtered.map(synthesizeCluster);
   const crossCutting = findCrossCuttingThemes(filtered);
   const alignmentSummary = buildAlignmentSummary(syntheses);
@@ -218,7 +226,10 @@ export async function synthesizeResearch(
     ok: true,
     value: {
       clusters: syntheses,
-      totalPapers: papers.length,
+      totalPapers:
+        topicFilter === undefined
+          ? papers.length
+          : new Set(filtered.flatMap((c) => c.papers.map((p) => p.id))).size,
       topicCount: filtered.length,
       crossCuttingThemes: crossCutting,
       alignmentSummary,
@@ -280,8 +291,7 @@ function groupByTopic(papers: readonly SynthesisPaper[]): PaperCluster[] {
   const topicMap = new Map<string, SynthesisPaper[]>();
 
   for (const paper of papers) {
-    for (const rawTopic of paper.topics) {
-      const topic = normalizeTopicToCanonical(rawTopic);
+    for (const topic of new Set(paper.topics.map(normalizeTopicToCanonical))) {
       const existing = topicMap.get(topic);
       if (existing !== undefined) {
         existing.push(paper);
@@ -323,9 +333,9 @@ function computeClusterQuality(papers: readonly SynthesisPaper[]): QualityDistri
 }
 
 function synthesizeCluster(cluster: PaperCluster): ClusterSynthesis {
-  const allTags = collectFrequencies(cluster.papers.flatMap((p) => [...p.tags]));
+  const allTags = collectFrequencies(cluster.papers.flatMap((p) => [...new Set(p.tags)]));
   const allTechniques = collectFrequencies(
-    cluster.papers.flatMap((p) => [...p.techniquesExtracted])
+    cluster.papers.flatMap((p) => [...new Set(p.techniquesExtracted)])
   );
 
   // Common themes: tags that appear in 2+ papers
@@ -342,7 +352,7 @@ function synthesizeCluster(cluster: PaperCluster): ClusterSynthesis {
   // Implementation opportunities: techniques not yet implemented
   const notStarted = cluster.papers
     .filter((p) => p.implementationStatus === 'not-started')
-    .flatMap((p) => [...p.techniquesExtracted]);
+    .flatMap((p) => [...new Set(p.techniquesExtracted)]);
   const uniqueOpportunities = [...new Set(notStarted)];
 
   // Gaps: topics with few papers or missing techniques
@@ -459,7 +469,9 @@ function analyzeClusterAlignment(techniques: readonly string[]): TechniqueAlignm
 
 /** Build alignment summary across all clusters. */
 function buildAlignmentSummary(clusters: readonly ClusterSynthesis[]): AlignmentSummary {
-  const allAlignments = clusters.flatMap((c) => c.alignedTechniques);
+  const allAlignments = [
+    ...new Map(clusters.flatMap((c) => c.alignedTechniques).map((a) => [a.technique, a])).values(),
+  ];
   const implemented = allAlignments.filter((a) => a.status === 'implemented').length;
   const partial = allAlignments.filter((a) => a.status === 'partial').length;
   const notStarted = allAlignments.filter((a) => a.status === 'not-started').length;

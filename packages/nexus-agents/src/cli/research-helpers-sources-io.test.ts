@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+vi.mock('./research-registry-write.js', () => ({
+  withRegistryWrite: (_root: string, run: () => Promise<unknown>) => run(),
+  replaceRegistry: (file: string, content: string) => fs.writeFile(file, content, 'utf-8'),
+}));
 import * as fs from 'node:fs/promises';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import {
@@ -303,7 +307,7 @@ describe('addSourceToRegistry', () => {
       throw new Error('Parse failed');
     });
 
-    const result = await addSourceToRegistry('id', mockSourceEntry);
+    const result = await addSourceToRegistry('test-source', mockSourceEntry);
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -317,7 +321,7 @@ describe('addSourceToRegistry', () => {
     vi.mocked(stringifyYaml).mockReturnValue('yaml');
     vi.mocked(fs.writeFile).mockImplementation(() => Promise.reject(new Error('Write failed')));
 
-    const result = await addSourceToRegistry('id', mockSourceEntry);
+    const result = await addSourceToRegistry('test-source', mockSourceEntry);
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -332,7 +336,7 @@ describe('addSourceToRegistry', () => {
     vi.mocked(stringifyYaml).mockReturnValue('yaml');
     vi.mocked(fs.writeFile).mockImplementation(() => Promise.resolve());
 
-    await addSourceToRegistry('id', mockSourceEntry, customRoot);
+    await addSourceToRegistry('test-source', mockSourceEntry, customRoot);
 
     expect(fs.readFile).toHaveBeenCalledWith('/custom/root/docs/research/sources.yaml', 'utf-8');
     expect(fs.writeFile).toHaveBeenCalledWith(

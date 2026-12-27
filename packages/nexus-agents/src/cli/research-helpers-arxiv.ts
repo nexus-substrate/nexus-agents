@@ -10,7 +10,7 @@
 
 import type { Result } from '../core/result.js';
 import type { ArxivMetadata, ResearchAddOptions, ResearchAddResult } from './research-types.js';
-import { loadPapersRegistry } from './research-helpers-io.js';
+import { readPapersRegistry } from './research-helpers-io.js';
 import { addPaperToRegistry } from './research-helpers-registry.js';
 import { API_TIMEOUTS } from '../config/timeouts.js';
 
@@ -71,6 +71,14 @@ function decodeXmlEntities(s: string): string {
   return s.replace(/&(?:amp|lt|gt|quot|apos);/g, (m) => XML_ENTITIES[m] ?? m);
 }
 
+function extractNames(xml: string, pattern: RegExp): string[] {
+  return Array.from(xml.matchAll(pattern), (match) => decodeXmlEntities((match[1] ?? '').trim()));
+}
+
+function matchesArxivId(entry: string, id: string): boolean {
+  return entry.match(/<id>\s*https?:\/\/arxiv\.org\/abs\/([0-9.]+)(?:v\d+)?\s*<\/id>/)?.[1] === id;
+}
+
 /**
  * Parse arXiv XML response into metadata.
  */
@@ -80,23 +88,24 @@ function parseArxivXml(arxivId: string, xml: string): ArxivMetadata | null {
   // a fetch miss (#2719) rather than synthesizing data from the feed.
   if (entryXml === null) return null;
 
+  if (!matchesArxivId(entryXml, arxivId)) return null;
   const titleMatch = entryXml.match(/<title>([^<]+)<\/title>/);
   const summaryMatch = entryXml.match(/<summary>([^<]+)<\/summary>/s);
   const publishedMatch = entryXml.match(/<published>([^<]+)<\/published>/);
 
   const titleContent = titleMatch?.[1];
-  if (titleContent === undefined || titleContent === '') return null;
+  if (titleContent === undefined) return null;
 
   // Decode XML entities (`&amp;` → `&` etc.) so persisted titles are plain
   // text. Pre-#2719 a title like "Stats &amp; ML" kept the literal token.
   return {
     id: arxivId,
     title: decodeXmlEntities(titleContent.trim().replace(/\s+/g, ' ')),
-    authors: [], // Would need more complex parsing
+    authors: extractNames(entryXml, /<author>\s*<name>([^<]+)<\/name>/g),
     summary: decodeXmlEntities(summaryMatch?.[1]?.trim().replace(/\s+/g, ' ') ?? ''),
     published: publishedMatch?.[1] ?? '',
     updated: '',
-    categories: [],
+    categories: extractNames(entryXml, /<category\s+term="([^"]+)"/g),
     pdfUrl: `https://arxiv.org/pdf/${arxivId}.pdf`,
   };
 }
@@ -184,7 +193,7 @@ export async function fetchArxivMetadataResult(
  * Returns false if registry cannot be loaded.
  */
 export async function paperExists(arxivId: string): Promise<boolean> {
-  const result = await loadPapersRegistry();
+  const result = await readPapersRegistry();
   if (!result.ok) {
     return false;
   }
@@ -223,11 +232,13 @@ export async function addResearchPaper(options: ResearchAddOptions): Promise<Res
   const addOptions: {
     metadata: ArxivMetadata;
     topic?: string;
+    priority?: NonNullable<ResearchAddOptions['priority']>;
     dryRun?: boolean;
   } = {
     metadata,
     dryRun: options.dryRun,
   };
+  if (options.priority !== undefined) addOptions.priority = options.priority;
   if (options.topic !== undefined) {
     addOptions.topic = options.topic;
   }

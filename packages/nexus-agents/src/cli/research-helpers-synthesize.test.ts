@@ -118,6 +118,21 @@ describe('synthesizeResearch', () => {
     expect(memoryCluster.paperCount).toBe(2);
   });
 
+  it('normalizes aliases and counts each paper and tag once within the requested scope', async () => {
+    mockLoadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: makeRegistry({
+        p1: makePaper('1', 'A', ['multi-agent-systems', 'orchestration'], ['shared', 'shared']),
+        p2: makePaper('2', 'B', ['memory'], ['shared']),
+      }),
+    });
+    const result = await synthesizeResearch('multi-agent-systems');
+    if (!result.ok) throw new Error('Expected a matching topic');
+    expect(result.value.totalPapers).toBe(1);
+    expect(result.value.clusters[0]).toMatchObject({ paperCount: 1, commonThemes: [] });
+    expect((await synthesizeResearch('missing-topic')).ok).toBe(false);
+  });
+
   it('filters to single topic when topicFilter provided', async () => {
     mockLoadPapersRegistry.mockResolvedValue({
       ok: true,
