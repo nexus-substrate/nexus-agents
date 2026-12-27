@@ -149,7 +149,7 @@ describe('AdaptiveProtocolSelector', () => {
       expect(recommendation.recommendedPattern).toBe('parallel');
       expect(recommendation.taskType).toBe('reasoning');
       expect(recommendation.reasoning).toContain('reasoning');
-      expect(recommendation.reasoning).toContain('+13.2%');
+      expect(recommendation.reasoning).toContain('voting outperformed consensus by up to 13.2%');
     });
 
     it('should provide recommendation with reasoning for knowledge tasks', () => {
@@ -162,7 +162,7 @@ describe('AdaptiveProtocolSelector', () => {
       expect(recommendation.recommendedPattern).toBe('consensus');
       expect(recommendation.taskType).toBe('knowledge');
       expect(recommendation.reasoning).toContain('knowledge');
-      expect(recommendation.reasoning).toContain('+2.8%');
+      expect(recommendation.reasoning).toContain('consensus outperformed voting by up to 2.8%');
     });
 
     it('should provide fallback reasoning for unknown tasks', () => {

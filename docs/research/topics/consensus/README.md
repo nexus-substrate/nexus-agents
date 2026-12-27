@@ -19,7 +19,7 @@ Research on multi-agent consensus mechanisms for coordinating decision-making ac
 | Paper                                                                | Key Contribution                                                 | Priority | Status      |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------- | -------- | ----------- |
 | [Aegean](https://arxiv.org/abs/2512.20184)                           | Formal consensus with incremental quorum, 20x latency reduction  | P1       | implemented |
-| [Voting or Consensus](https://arxiv.org/abs/2502.19130)              | Task-type protocol selection (+13.2% reasoning, +2.8% knowledge) | P1       | implemented |
+| [Voting or Consensus](https://arxiv.org/abs/2502.19130)              | Task-type protocol selection in the reported experiments         | P1       | implemented |
 | [MAR](https://arxiv.org/abs/2512.20845)                              | Multi-agent reflexion for cross-agent critique                   | P1       | implemented |
 | [CP-WBFT](https://arxiv.org/abs/2511.10400)                          | Byzantine fault tolerance with 85.7% fault rate tolerance        | P2       | implemented |
 | [Free-MAD](https://arxiv.org/abs/2509.11035)                         | Anti-conformity scoring to prevent majority influence            | P2       | implemented |
@@ -43,7 +43,7 @@ Formal consensus protocol for stochastic reasoning with incremental quorum detec
 #### Task-Aware Protocol Selection
 
 - **Source:** [arxiv-2502.19130](https://arxiv.org/abs/2502.19130)
-- **Key Metrics:** +13.2% on reasoning tasks, +2.8% on knowledge tasks
+- **Key Metrics:** [The study](https://arxiv.org/html/2502.19130v4) reports that voting outperformed consensus by up to 13.2% on reasoning tasks. Consensus outperformed voting by up to 2.8% on knowledge tasks.
 - **Integration Point:** `packages/nexus-agents/src/agents/collaboration/consensus-protocol.ts`
 
 Select between voting (reasoning) and consensus (knowledge) protocols based on task type classification. Low complexity, high impact improvement.
