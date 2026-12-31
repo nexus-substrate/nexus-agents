@@ -855,11 +855,11 @@ needed before any conclusion about the path to a first useful result.
 
 Given by the owner in chat on 2026-12-31.
 
-1. Build the retries on the graph.
+1. The retries can be built on the graph.
 2. Yes: stability of the public surface is a goal.
-3. Open. The owner said this may need more review and discussion. He does not
-   call tools one by one; he typically instructs his main agent to use
-   research, planning, voting and iteration, and any other feature as needed.
-   Which tools that agent then calls is not recorded here.
+3. Open. The owner said this may need more review and discussion, and that he
+   typically instructs his main agent to use research, plan, vote, iterate,
+   and any other features as needed. Which tools that agent then calls is not
+   recorded here.
 
 The owner then approved Gate A in chat the same day.
