@@ -20,7 +20,7 @@ with no model credentials, so it covers static measurements only.
 | ---- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                                                                                                       |
 | 0.2  | mostly done | Import edges; the `orchestrate`, `run`, dev pipeline and graph pipeline paths read; downstream consumers in the organization. One difference between the pipeline paths was reported to the owner privately. Nothing was traced at runtime. |
-| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                                                                                                        |
+| 0.3  | mostly done | `knip` counts, one lead traced, six more directories found by import resolution, and a sample of 20 unused exports classified. The unused exported types are not sampled.                                                                   |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                                                                                               |
 | 0.5  | mostly done | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses. The four security documents are read in full against the code. Other prose is not covered.                                   |
 | 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.                                                                                         |
@@ -471,6 +471,42 @@ shape.
 
 Not checked: use by the other two packages, by scripts outside `src`, or by
 anything that loads a module from a computed path.
+
+### A sample of 20 unused exports
+
+`knip` lists its 2,227 unused exports in file-path order. Every 111th line was
+taken, starting at the 56th, which gives 20 names from across the package.
+Each was searched for by whole word in the package's source and tests, the
+other two packages, `scripts` and `website`. Nothing was run beyond `knip`.
+
+| What the search found                                                            | Count | Names                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Another production file imports it directly; the unused part is a re-export line | 10    | `SYSTEMD_BARE_METAL_MODULE`, `buildAgentStepOutput`, `TESTING_SKILLS`, `handleMemoryEvalCommand`, `modelSupportsAll`, `computeMajorityDirection`, `DEFAULT_EXTRACTION_CONFIG`, `sanitizeWorkerOutput`, `detectBackend`, `DEFAULT_EVALUATION_WEIGHTS` |
+| Used only inside the file that defines it                                        | 4     | `argmax`, `RATE_LIMIT_RETRY_DELAY_MS`, `SuggestResearchTasksInputSchema`, `ScoreDistributionSchema`                                                                                                                                                  |
+| Referenced only by a test                                                        | 3     | `AgentMessageRouter`, `RouterConfigSchema`, `safeJsonParseRecord`                                                                                                                                                                                    |
+| No reference beyond the definition and re-exports                                | 3     | `CHARS_PER_TOKEN` (in `agents/context-manager-types.ts`), `ISSUE_CATEGORY_DISPLAY_NAMES`, `UnsafeControlActionSchema`                                                                                                                                |
+
+Three things follow for the sample.
+
+- 16 of the 20 are reported at a re-export line in an `index.ts` or
+  `*-exports.ts` file, and 4 at the defining file. For half the sample the
+  code is live and only the re-export is unused. The count of 2,227 is mostly
+  a count of unused re-export lines, not of dead code.
+- None of the 20 names appears in `api-surface.txt`, the generated list of
+  2,538 public symbols. Removing these re-exports would not change the
+  published API. That was checked for these 20 names only.
+- Six of the 20 have no production use: three are reached only by tests and
+  three by nothing. `AgentMessageRouter` is the largest of them: the class and
+  its factory `createAgentMessageRouter` have no caller outside their own file
+  and its test.
+
+`CHARS_PER_TOKEN` shows why a name search alone is not enough: five other
+files define their own constant of the same name, so the word appears in eight
+files while the flagged export has no user.
+
+A sample of 20 from 2,227 supports "a large share are re-export lines". It does
+not give a reliable percentage. The 1,720 unused exported types were not
+sampled.
 
 ## 0.4 Usage evidence
 
