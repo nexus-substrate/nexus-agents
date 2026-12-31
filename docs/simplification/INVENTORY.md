@@ -124,20 +124,26 @@ predictor described in `docs/design/scaling-coordination-predictor.md`.
 | -------------------------------------------------- | ----- |
 | Source lines (six files)                           | 1,763 |
 | Test lines (four files)                            | 1,159 |
-| Exported symbols                                   | 50    |
+| Export declarations in its five non-index files    | 50    |
 | Files importing the module, other than its barrels | 0     |
-| Its symbols listed in `api-surface.txt`            | 0     |
+| Its declarations in `api-surface.txt`              | 0     |
 
 The only importers are `agents/coordination-exports.ts` and, through it,
 `agents/index.ts`. No other file under `packages/nexus-agents/src` imports
 from the module or from that barrel by any of its names. Three of its export
-names (`ModelCapability`, `ModelCapabilitySchema`, `calculateConfidence`) also
-occur elsewhere, but those are separate declarations in `config/`, `agents/ictm`
-and `context/`, not imports of these.
+names (`ModelCapability`, `ModelCapabilitySchema`, `calculateConfidence`) are
+also declared separately elsewhere, in `core/types`, `config`, `cli-adapters`,
+`agents/ictm` and `context`. None of those imports these. The `ModelCapability`
+that appears in `api-surface.txt` is the `core/types` one.
 
-So the predictor is reached only by its own tests. It is a candidate for
-deletion under Phase 5 item 5.1, subject to Gate C. Not checked: dynamic
-imports by string, and use by the `nexus-eval-*` or toolkit repositories.
+So the predictor has no consumer other than its own tests. It is still loaded
+at runtime, because `agents/index.ts` re-exports it. It is a candidate for
+Phase 5 item 5.1 (wire it or delete it), to be decided at Gate C; no code
+changes before then.
+
+Not checked: use by the `nexus-eval-*` or toolkit repositories. If it is
+deleted, five documents that describe it need updating, among them
+`docs/design/scaling-coordination-predictor.md` and two pages under `docs/v2`.
 
 A case-insensitive search for `not on the live`, `never invoked`,
 `not yet wired`, `unwired` and the hourglass marker finds nine lines across
