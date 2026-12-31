@@ -214,7 +214,7 @@ and for calls to the CLI. Nothing in them was run.
 | Exported declarations here         | 2,539 in `api-surface.txt`                             |
 | Their development dependency       | `^2.33.1`, `^2.72.1` or `^2.79.0`                      |
 | Their peer dependency              | `>=` the same versions                                 |
-| Version in two lockfiles checked   | 2.178.1 (`nexus-eval-swebench`, `nexus-eval-template`) |
+| Version in two lock files checked  | 2.178.1 (`nexus-eval-swebench`, `nexus-eval-template`) |
 | Version here                       | 15.5                                                   |
 
 The ten names are `runBenchmark`, `createOpenAIAdapter`, `ok`, `err`, and the
