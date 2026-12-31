@@ -9,7 +9,7 @@ overrides:
   hono: '>=4.13.26 <5'
   semver@7: '>=7.8.6 <8'
   '@hono/node-server': '>=2.1.6 <3'
-  ws: '>=8.23.0 <9'
+  ws: '>=8.23.4 <9'
   cross-spawn@^7: '>=7.1.1 <8'
   eslint-plugin-jsdoc>@typescript-eslint/utils: '>=8.74.0 <9'
   '@typescript-eslint/typescript-estree>minimatch@^10': '>=11.0.10 <12'
@@ -18,8 +18,8 @@ overrides:
   minimatch@^11: '>=11.0.10 <12'
   esbuild: '>=0.28.1'
   dompurify: '>=3.4.16'
-  js-yaml@>=4.0.0 <4.3.1: '>=4.3.2 <5.0.0'
-  js-yaml@>=5.0.0: 4.3.2
+  js-yaml@>=4.0.0 <4.3.3: '>=4.3.3 <5.0.0'
+  js-yaml@>=5.0.0: 4.3.3
   js-yaml@<4.0.0: '>=3.15.1 <4.0.0'
   undici: '>=6.29.1 <7'
   postcss: '>=8.5.23'
@@ -179,7 +179,7 @@ importers:
         version: 0.6.4
       openai:
         specifier: ^7.69.0
-        version: 7.69.0(google-auth-library@10.9.1)(undici@6.29.2)(ws@8.23.1)(zod@4.6.7)
+        version: 7.69.0(google-auth-library@10.9.1)(undici@6.29.2)(ws@8.23.4)(zod@4.6.7)
       semver:
         specifier: '>=7.8.6 <8'
         version: 7.8.6
@@ -2743,8 +2743,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   jsdoc-type-pratt-parser@9.2.2:
@@ -3109,7 +3109,7 @@ packages:
       '@smithy/signature-v4': '>=5.4.0 <6'
       google-auth-library: '>=9.15.1 <12'
       undici: '>=6.29.1 <7'
-      ws: '>=8.23.0 <9'
+      ws: '>=8.23.4 <9'
       zod: ^3.25 || ^4.0
     peerDependenciesMeta:
       '@aws-sdk/credential-provider-node':
@@ -3757,8 +3757,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4597,7 +4597,7 @@ snapshots:
       google-auth-library: 10.9.1
       p-retry: 4.6.2
       protobufjs: 8.8.1
-      ws: 8.23.1
+      ws: 8.23.4
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
     transitivePeerDependencies:
@@ -5488,7 +5488,7 @@ snapshots:
     dependencies:
       env-paths: 2.2.1
       import-fresh: 3.3.1
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       parse-json: 5.2.0
     optionalDependencies:
       typescript: 6.0.3
@@ -6133,7 +6133,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -6315,7 +6315,7 @@ snapshots:
       commander: 15.1.0
       deep-extend: 0.6.0
       ignore: 7.0.17
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       jsonc-parser: 3.3.1
       jsonpointer: 5.0.1
       markdown-it: 14.3.3
@@ -6597,11 +6597,11 @@ snapshots:
     dependencies:
       wrappy: 1.0.2
 
-  openai@7.69.0(google-auth-library@10.9.1)(undici@6.29.2)(ws@8.23.1)(zod@4.6.7):
+  openai@7.69.0(google-auth-library@10.9.1)(undici@6.29.2)(ws@8.23.4)(zod@4.6.7):
     optionalDependencies:
       google-auth-library: 10.9.1
       undici: 6.29.2
-      ws: 8.23.1
+      ws: 8.23.4
       zod: 4.6.7
 
   optionator@0.9.4:
@@ -7287,7 +7287,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.23.1: {}
+  ws@8.23.4: {}
 
   xdg-basedir@5.1.0: {}
 
