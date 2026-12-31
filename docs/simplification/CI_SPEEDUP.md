@@ -170,14 +170,14 @@ proposals 1 to 3.
 
 Recorded 2026-12-31, after the proposals above were tried.
 
-| Proposal                | Outcome                                                                   |
-| ----------------------- | ------------------------------------------------------------------------- |
-| 1. Shard the tests      | Blocked on an owner decision; see below                                   |
-| 2. Cut import cost      | Done in #7901; vitest wall time 717 s to 525 s, one run each              |
-| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                   |
-| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples             |
-| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md) |
-| 6. Scheduled workflows  | Not started                                                               |
+| Proposal                | Outcome                                                                     |
+| ----------------------- | --------------------------------------------------------------------------- |
+| 1. Shard the tests      | Blocked on an owner decision; see below                                     |
+| 2. Cut import cost      | Done in #7901; about a third less import work; wall-time saving not settled |
+| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                     |
+| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples               |
+| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md)   |
+| 6. Scheduled workflows  | Not started                                                                 |
 
 ### Proposal 2: one re-export carried most of the import cost
 
@@ -192,20 +192,26 @@ Pull request #7901 removed that re-export. No caller used it, and the package's 
 is unchanged. A test now fails if any `cli-adapters` module becomes reachable
 from the barrel through value imports.
 
-| Measure                                | Before  | After |
-| -------------------------------------- | ------- | ----- |
-| Core barrel closure, modules           | 247     | 72    |
-| Test files loading 200 or more modules | 1,156   | 326   |
-| Median test-file closure, modules      | 250     | 79    |
-| CI vitest import total, seconds        | 1,309.8 | 736.8 |
-| CI vitest tests total, seconds         | 701.2   | 621.9 |
-| CI vitest wall time, seconds           | 717.0   | 524.9 |
+| Measure                                | Before | After |
+| -------------------------------------- | ------ | ----- |
+| Core barrel closure, modules           | 247    | 72    |
+| Test files loading 200 or more modules | 1,156  | 326   |
+| Median test-file closure, modules      | 250    | 79    |
 
-The vitest figures are one run on each side: `4e34686` before and `60d149e`
-after. The `Test` job as a whole took 9.6 minutes on `60d149e`; the four
-earlier heads took 11.1 to 16.3 minutes with a mean of 13.9. Run-to-run spread
-is large, so the job-level saving needs more runs before it is stated as a
-number. The owner approved the merge; no `consensus_vote` was run.
+A second run after the change, on `290ecec`, was slower throughout, test time included:
+
+| CI vitest, seconds | Before, `4e34686` | After, `60d149e` | After, `290ecec` |
+| ------------------ | ----------------- | ---------------- | ---------------- |
+| import             | 1,309.8           | 736.8            | 987.9            |
+| tests              | 701.2             | 621.9            | 787.2            |
+| wall time          | 717.0             | 524.9            | 667.2            |
+| import over tests  | 1.87              | 1.18             | 1.25             |
+
+Import time relative to test time fell by about a third in both runs. The
+wall-time saving was about 190 seconds in one run and about 50 in the other,
+so it is not settled. The `Test` job took 9.6 and 12.2 minutes on those two
+heads; four earlier heads took 11.1 to 16.3 minutes. The owner approved the
+merge; no `consensus_vote` was run.
 
 No second edge of this kind was found. The test files that still load many
 modules enter through many different modules, each used by about twenty tests
