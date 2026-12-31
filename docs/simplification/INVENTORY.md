@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                                                                                                                              |
-| ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                             |
-| 0.2  | mostly done | Import edges, the `orchestrate` and `run` paths traced by reading, and downstream consumers in the organization. No runtime tracing; the dev pipeline not traced. |
-| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                              |
-| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                     |
-| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                    |
-| 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.               |
-| 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                           |
+| Item | Status          | Note                                                                                                                                                      |
+| ---- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1  | done            | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                     |
+| 0.2  | done by reading | Import edges; the `orchestrate`, `run` and dev pipeline paths traced by reading; downstream consumers in the organization. Nothing was traced at runtime. |
+| 0.3  | partial         | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                      |
+| 0.4  | partial         | Eight days of records from four of twelve local stores. No strategy-run data.                                                                             |
+| 0.5  | partial         | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.            |
+| 0.6  | partial         | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.       |
+| 0.7  | drafted         | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                   |
 
 ## 0.1 Baseline metrics
 
@@ -198,6 +198,48 @@ not in the selection record, the outcome store or the hash-chained audit log.
 
 Not checked: `run` end to end; a caller that imports AFlow from the package
 root, where it is re-exported; the CLI's own commands.
+
+### The dev pipeline runs its own loop
+
+Traced on 2026-12-31 at `aaf1379`, by reading the code. Nothing was run.
+
+`run_dev_pipeline` is a sequence of calls in `pipeline/dev-pipeline.ts`
+(`runDevPipelineInner`, line 634). It does not use the graph executor. A
+comment in the file says so: "The legacy dev-pipeline does not run through
+the graph PipelineRunner, so the #3177 graph gates never fire here" (line
+665).
+
+| Stage     | What runs                                               |
+| --------- | ------------------------------------------------------- |
+| Research  | A research stage; its body was not read                 |
+| Plan      | One expert call, role `architecture`                    |
+| Vote      | The consensus panel, through its own adapters           |
+| Decompose | One expert call, role `pm`                              |
+| Implement | One expert call per task, role `code`                   |
+| QA review | An expert call; loops back to implementation on failure |
+| Security  | A scan stage; its body was not read                     |
+
+The stages are built in `pipeline/agent-executor.ts:156` and `:190`.
+
+- **Two loops, each capped at three.** A rejected vote returns to the plan,
+  and a failed QA review returns to implementation (`dev-pipeline.ts:433`).
+- **Two early exits.** A dry run stops after the vote. Harness mode stops
+  after decomposition and returns the tasks for the caller to implement.
+- **The graph gates are replaced by one check.** A policy check sits between
+  the vote and execution, in warn mode unless `NEXUS_POLICY_GATE_MODE` says
+  otherwise.
+- **The local quality gate is off by default.** Type checking, lint, tests
+  and build run before shipping only when the caller asks
+  (`dev-pipeline.ts:691`).
+
+This bears on the first Gate A question. The dev pipeline is the only engine
+that runs a goal through planning, a vote, implementation and review, and it
+is the one the code itself calls legacy. Keeping it means keeping a second
+loop beside the graph executor; porting it means moving seven stages and two
+loops onto the executor's gates.
+
+Not checked: the research and security stage bodies, what the expert calls
+send, and how checkpoints and resume change the flow.
 
 ### Downstream consumers inside the organization
 
