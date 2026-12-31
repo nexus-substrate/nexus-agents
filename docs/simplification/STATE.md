@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 0 — baseline and inventory                       |
 | Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
-| Open plan PRs | #7904 (0.2 pattern mapping, 0.3 leads)           |
+| Open plan PRs | 0.2 `run` trace                                  |
 
 ## Gates
 
@@ -54,6 +54,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7902 | CI results write-up                           | 0         |
 | #7903 | 0.5 doc drift list                            | 0         |
 | #7904 | 0.2 pattern mapping, 0.3 leads                | 0         |
+| next  | 0.2 `run` trace                               | 0         |
 
 ## Log
 
@@ -82,3 +83,4 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of #7903 by review agents, not a `consensus_vote`. Added five missed count and version lines and five security-document findings; 0.5 stays partial.                                               |
 | 2026-12-31 | 0                  | Items 0.2 and 0.3: six more directories with no importer outside a re-export file; in `orchestrate`, the routed pattern does not choose the executor. A third CI run after #7901 recorded.                                |
 | 2026-12-31 | review             | QA and security review of #7904 by review agents, not a `consensus_vote`. The first draft overstated the routing finding: two patterns are unreachable from `orchestrate` and the outcome record is discarded. Corrected. |
+| 2026-12-31 | 0                  | Item 0.2: `run` executes four of the eight strategies; AFlow is not reachable from an entry point, so no execution is recorded as AFlow.                                                                                  |

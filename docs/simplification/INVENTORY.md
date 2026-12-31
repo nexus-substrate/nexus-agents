@@ -125,18 +125,54 @@ The `orchestrate` tool calls the router with the task description only
 So in this tool the pattern is a label on the output. That is a
 simplification lead: four names, one path.
 
-Not established: whether a record can name AFlow while other code runs. The
-router's rule for `aflow` carries the reasoning "Novel complex task — AFlow
-MCTS explores solution space" (`workflow-router.ts:305`), the AFlow module has
-no importer outside its re-export file, and
-`orchestration/strategy-manifest-registry.ts:166` maps `wave`, `aflow` and
-`puppeteer` to the `orchestrate` strategy for `run`. Whether `run` with
-`isNovel` then reports that reasoning for work the generic orchestrator does
-was not traced. If it does, that is a decision record that wrongly describes what
-ran. Routing fields were not found in the hash-chained audit log.
+Not checked: the dev pipeline and the generic orchestrator's internals.
 
-Not checked: the `run` path, the dev pipeline, and the generic orchestrator's
-internals.
+### `run` executes four of the eight strategies
+
+Traced on 2026-12-31 at `9604a40`, by reading the code. Nothing was run.
+
+`run` selects one of eight strategies and, with `execute: true`, dispatches it.
+Executors are wired for four (`mcp/tools/run-tool-executors.ts:76`):
+
+| Strategy         | With `execute: true`                   |
+| ---------------- | -------------------------------------- |
+| `dev-pipeline`   | Runs                                   |
+| `pipeline`       | Runs                                   |
+| `research`       | Runs                                   |
+| `consensus`      | Runs                                   |
+| `orchestrate`    | No executor; the dispatch fails closed |
+| `graph-workflow` | No executor; the dispatch fails closed |
+| `spec`           | No executor; the dispatch fails closed |
+| `single-shot`    | No executor; the dispatch fails closed |
+
+The file's own comment gives the reasons at lines 24 to 37: graph workflows
+and specs need more than a goal, `orchestrate` needs dependencies the tool
+layer does not carry, and `single-shot` recommends a model without running
+it. The dispatcher records an outcome and throws `no_executor`
+(`orchestration/meta-dispatcher.ts:329`). Without `execute`, `run` returns the
+decision and the name of the tool to call.
+
+`CLAUDE.md:202` and `AGENTS.md:184` say `run` selects a strategy "and, with
+`execute: true`, runs it". That holds for four of the eight.
+
+### AFlow is not reachable from an entry point
+
+This settles the question left open above. `run` with the `isNovel` hint can
+select the pattern `aflow`, whose reasoning reads "Novel complex task — AFlow
+MCTS explores solution space" (`orchestration/workflow-router.ts:305`). That
+pattern maps to the `orchestrate` strategy
+(`orchestration/strategy-manifest-registry.ts:166`), which `run` does not
+execute. The `orchestrate` tool it recommends routes again from the
+description alone and cannot select `aflow`. The AFlow module has no importer
+outside its re-export file.
+
+So no execution is recorded as AFlow while other code runs. What exists is a
+recommendation whose reasoning can cite AFlow and point at a tool that cannot
+run it, and 2,758 source lines that no entry point reaches. Both are for item
+5.1.
+
+Not checked: a caller that imports AFlow from the package root, since it is
+re-exported there; the CLI's own commands.
 
 ## 0.3 Candidate dead code
 
