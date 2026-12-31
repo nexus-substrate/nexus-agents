@@ -374,11 +374,12 @@ Interface specs, generated references, the research loop's catalog, ADRs, and hi
 
 ### Strategy & alignment
 
-| Document                                             | Description                                                                      | Status    |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------- | --------- |
-| [ALIGNMENT_ROADMAP.md](./ALIGNMENT_ROADMAP.md)       | Strategic alignment, north star, gaps                                            | Canonical |
-| [simplification/PLAN.md](./simplification/PLAN.md)   | Evidence-gated plan to collapse engines and prune features that are not wired in | Active    |
-| [simplification/STATE.md](./simplification/STATE.md) | Progress, gate sign-offs and budget for the simplification plan                  | Active    |
+| Document                                                     | Description                                                                      | Status    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------- | --------- |
+| [ALIGNMENT_ROADMAP.md](./ALIGNMENT_ROADMAP.md)               | Strategic alignment, north star, gaps                                            | Canonical |
+| [simplification/PLAN.md](./simplification/PLAN.md)           | Evidence-gated plan to collapse engines and prune features that are not wired in | Active    |
+| [simplification/STATE.md](./simplification/STATE.md)         | Progress, gate sign-offs and budget for the simplification plan                  | Active    |
+| [simplification/INVENTORY.md](./simplification/INVENTORY.md) | Phase 0 baseline: size, engines, candidate dead code, first-run trial            | Active    |
 
 ### Maintainer reference (ADRs, V2 architecture, design proposals)
 

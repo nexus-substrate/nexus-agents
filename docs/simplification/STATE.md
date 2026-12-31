@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                            |
-| ------------- | -------------------------------- |
-| Phase         | 0 — baseline and inventory       |
-| Next item     | 0.1                              |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0 |
-| Open plan PRs | none                             |
+| Field         | Value                                                       |
+| ------------- | ----------------------------------------------------------- |
+| Phase         | 0 — baseline and inventory                                  |
+| Next item     | 0.4 (needs local data), then finish 0.2, 0.3, 0.5, 0.6, 0.7 |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                            |
+| Open plan PRs | none                                                        |
 
 ## Gates
 
@@ -46,6 +46,8 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 
 ## Log
 
-| Date       | Item | What happened                        |
-| ---------- | ---- | ------------------------------------ |
-| 2026-12-30 | plan | Plan and state files added, no code. |
+| Date       | Item               | What happened                                                             |
+| ---------- | ------------------ | ------------------------------------------------------------------------- |
+| 2026-12-30 | plan               | Plan and state files added, no code.                                      |
+| 2026-12-30 | 0.1                | Baseline metrics recorded in INVENTORY.md.                                |
+| 2026-12-30 | 0.2, 0.3, 0.5, 0.6 | First pass from a cloud checkout; see the coverage table in INVENTORY.md. |
