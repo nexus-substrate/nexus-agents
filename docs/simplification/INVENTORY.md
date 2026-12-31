@@ -124,8 +124,8 @@ were counted, not reviewed.
 
 Read on 2026-12-31 from the owner's machine: the `learning`, `voting`,
 `mcp-telemetry` and `token-ledger` stores under `~/.nexus-agents`. The records
-run from 2026-12-22 to 2026-12-30, eight days, not the ninety the plan asked
-for. Earlier records were not present. Only aggregate counts are published
+run from 2026-12-22 to 2026-12-30, about a week, not the ninety days the plan
+asked for. The timeout store covers two of those days. Earlier records were not present. Only aggregate counts are published
 here.
 
 Not read: `sessions`, `audit`, `checkpoints`, `memory`, `research`,
@@ -143,14 +143,24 @@ so the absence of a strategy below is not proof it was unused.
 | Token-ledger entries             | 2     | both `context-retriever`                 |
 | Distilled routing rules          | 0     | `rules.json` reports 0 eligible outcomes |
 
-- **Consensus voting is nearly all of the recorded activity.** 94% of outcome
-  records come from votes. The 20 manual records share one timestamp and a zero
-  duration. Four records come from delegated work within three minutes on
-  2026-12-27.
-- **The learning loop had nothing to learn from.** With 0 eligible outcomes it
-  produced no rules in this window.
-- **No record in these four stores comes from `run_dev_pipeline`,
-  `run_pipeline`, `run_graph_workflow`, `run_workflow` or `execute_spec`.**
+- **Consensus voting is nearly all of the recorded activity.** 347 of 371
+  outcome records are voter-seat rows from consensus votes. The 20 manual
+  records carry the `synthetic:warm-up` marker written by `cli/warm-up.ts`; they
+  are seeded priors, not use. Leaving them out, 347 of 351 records (99%) come
+  from votes.
+- **`orchestrate` ran once.** The four delegate records carry orchestrator and
+  worker labels that only the `orchestrate` tool writes, and fall within three
+  minutes on 2026-12-27. There is no evidence of `delegate_to_model` use.
+- **The learning loop had nothing eligible to learn from.** The distiller
+  accepts only outcomes routed by the composite router, and none of the 371
+  records has a `routedBy` field. `rules.json`, saved on 2026-12-25, holds no
+  rules.
+- **None of the strategy engines left a record.** `run_graph_workflow` and
+  `execute_spec` write outcome rows with their own model labels, and pipeline
+  votes write a `dev_pipeline_vote` gate to the cost records. None of those
+  appear, which is real evidence those three paths did not run in this window.
+  Whether `run_pipeline` and `run_workflow` write to these stores was not
+  checked.
 
 ### What the votes look like
 
@@ -164,8 +174,10 @@ so the absence of a strategy below is not proof it was unused.
 | Individual votes                    | 512 approve, 102 reject, 5 abstain |
 
 A unanimous approval is the single most common result, 83 quick-panel
-proposals among them. Whether the 57 dissents on approved proposals changed
-what was built is not recorded here and was not examined.
+proposals among them. Whether the dissenting votes on the 57 approved-with-dissent
+proposals changed what was built is not recorded here and was not examined.
+The cost records hold 177 `consensus_vote` decisions against 159 proposals
+here; the gap of 18 was not explained.
 
 ### Configured and observed voter models differ
 
@@ -191,17 +203,21 @@ state it.
 All 244 decisions ran in `plan` billing mode, so recorded cost is zero and the
 dollar cost is unmeasured. Token counts were recorded.
 
-| Gate             | Decisions | Tokens, uncached | Mean per decision | Cache tokens |
-| ---------------- | --------- | ---------------- | ----------------- | ------------ |
-| `consensus_vote` | 177       | 28.9 million     | 164 thousand      | 63.3 million |
-| `pr_review`      | 67        | 19.8 million     | 295 thousand      | 53.2 million |
+| Gate             | Decisions | Voters each | Tokens, uncached | With retries | Cache tokens |
+| ---------------- | --------- | ----------- | ---------------- | ------------ | ------------ |
+| `consensus_vote` | 177       | 3 or 7      | 28.9 million     | 40.8 million | 63.3 million |
+| `pr_review`      | 67        | 5           | 19.8 million     | 21.8 million | 53.2 million |
+
+"Tokens, uncached" is the recorded per-decision total, a mean of 164 thousand
+per vote and 295 thousand per review. "With retries" is the recorded
+attempt-usage total; its exact meaning was not confirmed in source.
 
 ### What this does and does not answer
 
-It answers part of Gate A question 3: in this window the tools with recorded
-use were `consensus_vote`, `pr_review`, `orchestrate` and the delegate path.
-It does not answer question 1. No engine has recorded use here, so usage data
-from these stores cannot choose between them.
+It answers part of Gate A question 3: in this window, about one week, the
+tools with recorded use were `consensus_vote`, `pr_review` and one run of
+`orchestrate`. It does not answer question 1. No engine has recorded use here,
+so usage data from these stores cannot choose between them.
 
 ## 0.5 Doc drift
 
@@ -233,8 +249,9 @@ before any conclusion about the current first-run path.
 ## Questions for Gate A
 
 1. Is `run_dev_pipeline` the engine to keep, or the one to port onto the graph
-   executor? The import graph does not settle it; item 0.4 should.
+   executor? Neither the import graph nor the usage data in 0.4 settles it,
+   because no engine recorded a run in the window read.
 2. Thirteen major versions in about six months is hard for outside users to
    follow. Should stability of the public surface be a stated goal?
-3. Which of the 47 tools does the owner use weekly? Item 0.4 answers this from
-   data.
+3. Which of the 47 tools does the owner use weekly? Item 0.4 found recorded use
+   of three in one week; the owner's own account is still needed.
