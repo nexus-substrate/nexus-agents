@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 0 — baseline and inventory                       |
 | Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
-| Open plan PRs | #7905 (0.2 `run` trace)                          |
+| Open plan PRs | #7906 (0.2 downstream consumers)                 |
 
 ## Gates
 
@@ -55,6 +55,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7903 | 0.5 doc drift list                            | 0         |
 | #7904 | 0.2 pattern mapping, 0.3 leads                | 0         |
 | #7905 | 0.2 `run` trace                               | 0         |
+| #7906 | 0.2 downstream consumers                      | 0         |
 
 ## Log
 
@@ -85,3 +86,4 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of #7904 by review agents, not a `consensus_vote`. The first draft overstated the routing finding: two patterns are unreachable from `orchestrate` and the outcome record is discarded. Corrected.                                                          |
 | 2026-12-31 | 0                  | Item 0.2: `run` executes four of the eight strategies and refuses the rest; the pattern reasoning on a `run` result does not describe what executed in the research case.                                                                                                          |
 | 2026-12-31 | review             | QA and security review of the `run` trace by review agents before publishing, not a `consensus_vote`. It refuted two claims in the draft: refusals happen in the selector, and a result can carry AFlow reasoning. The second was not reproduced here and is recorded as reported. |
+| 2026-12-31 | 0                  | Item 0.2: among 17 public repositories in the organization, seven import the package, using ten exported names, and build against major version 2.                                                                                                                                 |
