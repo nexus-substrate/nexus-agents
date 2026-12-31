@@ -1,0 +1,51 @@
+---
+title: Simplification State
+description: Running state for the simplification plan — current phase, gate sign-offs, budget, and a log line per iteration
+diataxis: reference
+audience: project
+tier: 3
+keywords: [simplification, state, progress, gates, budget]
+related_files: [PLAN.md]
+---
+
+# Simplification State
+
+Progress record for [PLAN.md](./PLAN.md). The executing agent updates this file
+in every PR.
+
+## Current
+
+| Field         | Value                            |
+| ------------- | -------------------------------- |
+| Phase         | 0 — baseline and inventory       |
+| Next item     | 0.1                              |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0 |
+| Open plan PRs | none                             |
+
+## Gates
+
+| Gate | Covers            | Signed by | Vote or approval | Date |
+| ---- | ----------------- | --------- | ---------------- | ---- |
+| A    | Phase 0 inventory | unsigned  |                  |      |
+| B    | Phase 1 ablation  | unsigned  |                  |      |
+| C    | DECISIONS.md      | unsigned  |                  |      |
+
+## Budget
+
+| Field                        | Value   |
+| ---------------------------- | ------- |
+| Phase 1 ceiling (owner sets) | not set |
+| Spend to date                | 0       |
+
+## Net source lines
+
+Non-test TypeScript under `packages/*/src`, measured at each merged PR.
+
+| PR  | Item | Net lines |
+| --- | ---- | --------- |
+
+## Log
+
+| Date       | Item | What happened                        |
+| ---------- | ---- | ------------------------------------ |
+| 2026-12-30 | plan | Plan and state files added, no code. |
