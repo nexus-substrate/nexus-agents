@@ -122,7 +122,7 @@ predictor described in `docs/design/scaling-coordination-predictor.md`.
 
 | Measure                                            | Value |
 | -------------------------------------------------- | ----- |
-| Source lines (five files)                          | 1,763 |
+| Source lines (six files)                           | 1,763 |
 | Test lines (four files)                            | 1,159 |
 | Exported symbols                                   | 50    |
 | Files importing the module, other than its barrels | 0     |
