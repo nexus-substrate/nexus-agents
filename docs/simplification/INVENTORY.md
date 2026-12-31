@@ -22,7 +22,7 @@ with no model credentials, so it covers static measurements only.
 | 0.2  | mostly done | Import edges; the `orchestrate`, `run`, dev pipeline and graph pipeline paths read; downstream consumers in the organization. One difference between the pipeline paths was reported to the owner privately. Nothing was traced at runtime. |
 | 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                                                                                                        |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                                                                                               |
-| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                                                                                              |
+| 0.5  | mostly done | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses. The four security documents are read in full against the code. Other prose is not covered.                                   |
 | 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.                                                                                         |
 | 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                                                                                                     |
 
@@ -621,16 +621,65 @@ probably a document version and is not listed as drift.
 These came from the security review of this list. They matter more than a
 stale version number, because they describe protections.
 
-| Location                                                     | States                                                                    | Actual                                                                                       |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `ARCHITECTURE.md:151`, `:185`                                | ClawGuard is a current security component                                 | Retired                                                                                      |
-| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:452`, `:465` | `src/security/action-validator.ts` and `mutation-gate.ts` are shipped     | Neither file exists in `src/security`                                                        |
-| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:468`         | Phase 2 "fails closed"; mutations without approval are blocked            | The same page's table at line 371 gives `NEXUS_FIREWALL_POLICY` a default of `off`           |
-| `docs/architecture/SECURITY.md:176`                          | "For real isolation, set `NEXUS_SANDBOX`" and run inside a Docker sandbox | The sandbox isolates; the variable restricts nothing. The sentence can be read the other way |
-| `docs/architecture/SECURITY.md:186`                          | An approval class for docker, kubectl, aws and gcloud                     | Not confirmed in code; needs a read of the sandbox allowlist                                 |
+| Location                                                     | States                                                                    | Actual                                                                                                                                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ARCHITECTURE.md:151`, `:185`                                | ClawGuard is a current security component                                 | Retired                                                                                                                                                                |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:452`, `:465` | `src/security/action-validator.ts` and `mutation-gate.ts` are shipped     | Neither file exists in `src/security`                                                                                                                                  |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:468`         | Phase 2 "fails closed"; mutations without approval are blocked            | The same page's table at line 371 gives `NEXUS_FIREWALL_POLICY` a default of `off`                                                                                     |
+| `docs/architecture/SECURITY.md:176`                          | "For real isolation, set `NEXUS_SANDBOX`" and run inside a Docker sandbox | The sandbox isolates; the variable restricts nothing. The sentence can be read the other way                                                                           |
+| `docs/architecture/SECURITY.md:186`                          | An approval class for docker, kubectl, aws and gcloud                     | No approval class in `security/sandbox/command-allowlist.ts` or `default-policies.ts`; the sandbox module mentions docker only in comments about the deleted executors |
 
-Not read in full: the three security documents. `SECURITY.md:164`, which says
-all agent-executed code runs through the sandbox, was not checked.
+### Security documents read in full
+
+Four documents were read end to end and each checkable statement was compared
+with the source: `SECURITY.md` (106 lines), `docs/architecture/SECURITY.md`
+(557), `docs/architecture/UNTRUSTED_INPUT_HARDENING.md` (520) and
+`docs/SECRETS_SETUP.md` (176). Paths below are under
+`packages/nexus-agents/src` unless they start with `docs/` or `.github/`.
+Searches covered source files that are not tests. Nothing was run.
+
+Two of the documents are in two halves. In `docs/architecture/SECURITY.md` the
+part on authentication, middleware, policy and audit (lines 34 to 158) cites
+its own searches and matched the code where checked. From "Sandbox Execution"
+(line 162) down, it is older illustrative material. In
+`UNTRUSTED_INPUT_HARDENING.md` the section "Where the checks run on the live
+paths" (lines 351 to 372) matched the code; the rest is the original design.
+
+| Location                                             | States                                                                        | Actual                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SECURITY.md:7`                                      | Supported versions: 2.x                                                       | The package is at 15.5.0                                                                                                                                                                                                                                                                |
+| `docs/architecture/SECURITY.md:164`                  | All agent-executed code runs through the sandbox system                       | The sandbox module is imported by `cli/sandbox-exec.ts`, which CLI helper commands use for `gh` and `pnpm` calls. No file under `cli-adapters`, `adapters`, `pipeline`, `agents` or `orchestration` imports it. Line 176 of the same document says the project does not build a sandbox |
+| `docs/architecture/SECURITY.md:188`                  | Resource limits: memory, CPU, processes, read-only disk, no network           | `security/sandbox/sandbox-types.ts:21` says the policy mode applies no CPU or memory limits. `sandbox-executor.ts` does not read the memory or process limits                                                                                                                           |
+| `docs/architecture/SECURITY.md:206`                  | `BLOCKED_PREFIXES` and `sanitizeEnv`                                          | Neither name exists. The list is `DENIED_ENV_PREFIXES` in `security/sandbox/env-sanitizer.ts:66`, and it is longer than the one shown                                                                                                                                                   |
+| `docs/architecture/SECURITY.md:235`                  | A `SecretsVault` class, also layer 2 of the overview                          | No class of that name. Redaction is in `security/output-sanitizer.ts`, with different patterns from the four listed at line 373                                                                                                                                                         |
+| `docs/architecture/SECURITY.md:323`                  | `TimeoutGuard` for all async operations                                       | The class is referenced by three files in `mcp/middleware` and by `mcp/mcp-notifier.ts`                                                                                                                                                                                                 |
+| `docs/architecture/SECURITY.md:339`                  | `new TokenBucket`                                                             | No production class of that name; the limiter is `RateLimiter` in `mcp/middleware/rate-limiter.ts:66`                                                                                                                                                                                   |
+| `docs/architecture/SECURITY.md:354`                  | Limits by category: 120, 60, 30 and 60 requests a minute                      | One default of 60 (`config/defaults.ts:148`) with an optional per-tool override; no category defaults found                                                                                                                                                                             |
+| `docs/architecture/SECURITY.md:414`                  | Config keys `sandbox.fallbackMode` and `sandbox.resourceLimits`               | The schema has `mode`, `fallbackToPolicy`, `dockerImage` and `networkEnabled` (`config/schemas-security.ts:60`)                                                                                                                                                                         |
+| `docs/architecture/SECURITY.md:533`                  | 113 security tests, run with `pnpm test src/security/sandbox-pentest.test.ts` | No file of that name, and no test file whose name or text contains "pentest". Several listed topics (container escape, network isolation) belong to the executors deleted in #2551                                                                                                      |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:14`  | Related file `src/security/sanitizer.ts`                                      | The file is `security/input-sanitizer.ts`                                                                                                                                                                                                                                               |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:92`  | A "gated" outcome that queues an action for a human                           | No approval queue found; `security/policy-gate.ts` returns `allowed` and `requiresApproval`                                                                                                                                                                                             |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:222` | Eight action types and five source types                                      | Nine and six: the schema adds `HandoffMessage` and `issueBody` (`security/action-schema.ts:200`, `:74`)                                                                                                                                                                                 |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:477` | A test corpus at `src/security/safety-bench/github-injection/`                | No such directory. `security/red-team-pipeline.test.ts` holds 53 cases                                                                                                                                                                                                                  |
+| `docs/SECRETS_SETUP.md:115`, `:122`                  | Workflows `claude-review.yml` and `nexus-review.yml`                          | Neither is among the 29 files in `.github/workflows`. The verification steps at line 126 depend on the first                                                                                                                                                                            |
+| `docs/SECRETS_SETUP.md:49`                           | Two secrets: Anthropic (required) and OpenAI                                  | The workflows also read `GOOGLE_AI_API_KEY`, `OPENROUTER_API_KEY` and `CODECOV_TOKEN`                                                                                                                                                                                                   |
+
+One statement about the sandbox was reported to the owner privately and is not
+described here.
+
+Matched where checked: all 18 paths in the source-files table of
+`docs/architecture/SECURITY.md`; the `SAFETY_CATEGORIES` import from the
+package root; the npm trusted-publishing section of `docs/SECRETS_SETUP.md`
+against `release.yml`; and "no user-provided RegExp" for untrusted input. On
+that last point, 15 places build a `RegExp` from something other than a
+literal. Most use fixed sources. `cli/hooks/handlers/pre-tool.ts:176` compiles
+patterns from the operator's own hook configuration, and `core/safe-regex.ts`
+is a guarded compiler.
+
+Not checked: whether the Claude GitHub Apps named in `docs/SECRETS_SETUP.md`
+are installed; the rate limiting, path and input validation statements in
+`SECURITY.md` beyond the rows above; and whether text from sources other than
+the two GitHub paths passes through the sanitizer.
 
 ### Stamps that disagree inside one document
 
