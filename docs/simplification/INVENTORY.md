@@ -132,7 +132,7 @@ no importer outside its re-export file, and
 `orchestration/strategy-manifest-registry.ts:166` maps `wave`, `aflow` and
 `puppeteer` to the `orchestrate` strategy for `run`. Whether `run` with
 `isNovel` then reports that reasoning for work the generic orchestrator does
-was not traced. If it does, that is a decision record that misdescribes what
+was not traced. If it does, that is a decision record that wrongly describes what
 ran. Routing fields were not found in the hash-chained audit log.
 
 Not checked: the `run` path, the dev pipeline, and the generic orchestrator's
