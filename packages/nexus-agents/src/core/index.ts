@@ -280,7 +280,6 @@ export type {
   ILatencyTracker,
   IRoutingMemory,
 } from './routing/index.js';
-export { createCompositeRouter } from './routing/index.js';
 
 // Canonical core types (#5129 item 6: explicit named re-exports prevent wildcard shadowing)
 export type {
