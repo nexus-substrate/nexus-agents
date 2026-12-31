@@ -165,10 +165,85 @@ Script Tests, CodeQL, Lint and semgrep take 2 to 4 minutes each. They do not
 set the wait while the test job takes 14, and would only matter after
 proposals 1 to 3.
 
+## Results so far
+
+Recorded 2026-12-31, after the proposals above were tried.
+
+| Proposal                | Outcome                                                                   |
+| ----------------------- | ------------------------------------------------------------------------- |
+| 1. Shard the tests      | Blocked on an owner decision; see below                                   |
+| 2. Cut import cost      | Done in #7901; the test job went from 13.9 to 9.6 minutes                 |
+| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                   |
+| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples             |
+| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md) |
+| 6. Scheduled workflows  | Not started                                                               |
+
+### Proposal 2: one re-export carried most of the import cost
+
+A static count of value imports showed that 1,156 of 1,683 test files loaded
+at least 200 modules, and that no module in the package had a closure between
+35 and 247. The cluster was entered through the core barrel, `src/core/index.ts`,
+which 744 source files import. One value re-export of `createCompositeRouter`
+in `src/core/routing/index.ts` connected the barrel to the adapter and routing
+code.
+
+#7901 removed that re-export. No caller used it, and the package's public API
+is unchanged. A test now fails if any `cli-adapters` module becomes reachable
+from the barrel through value imports.
+
+| Measure                                | Before  | After |
+| -------------------------------------- | ------- | ----- |
+| Core barrel closure, modules           | 247     | 72    |
+| Test files loading 200 or more modules | 1,156   | 326   |
+| Median test-file closure, modules      | 250     | 79    |
+| CI vitest import total, seconds        | 1,309.8 | 736.8 |
+| CI vitest tests total, seconds         | 701.2   | 621.9 |
+| CI vitest wall time, seconds           | 717.0   | 524.9 |
+| `Test` job, minutes                    | 13.9    | 9.6   |
+
+The CI figures are one run on each side, so runner variance is not separated
+out. The owner approved the merge; no `consensus_vote` was run.
+
+No second edge of this kind was found. The test files that still load many
+modules enter through many different modules, each used by about twenty tests
+at most: the CLI entry, the MCP tool index, and the vote and pipeline tools.
+The next step of this kind would be replacing barrel imports with direct ones
+across the 744 importers, which is a large mechanical change and is not
+proposed here.
+
+### Proposal 3: the slowest files are slow for what they prove
+
+| File                                 | CI time | Cause                                                     | Verdict                                      |
+| ------------------------------------ | ------- | --------------------------------------------------------- | -------------------------------------------- |
+| `cli-server-logging`                 | 38.3 s  | Starts the CLI from source five times, 6 to 8 s per start | No cache-based fix; see below                |
+| `process-tree-kill`                  | 21.8 s  | Real process trees                                        | The waits are the behavior under test        |
+| `pipeline-authority-public-contract` | 21.7 s  | Type-checks the whole package root                        | Inherent                                     |
+| `security-scan-probe`                | 20.1 s  | Two tests wait a 10 s timeout fixed in `security-scan.ts` | Needs a new option on shipped, exported code |
+| `agent-executor-quality-gate-abort`  | 19.5 s  | A grandchild that ignores termination                     | The waits are the behavior under test        |
+
+Starting the CLI from source loads about 1,500 modules. Cold, warm and
+cache-disabled starts all took 6.2 to 7.7 seconds on the measuring machine;
+the built CLI took 0.8 seconds. The `Test` job does not build the package, so
+using the built CLI would add a build of about 52 seconds or a dependency on
+the `build` job, and the test would then prove the bundle and not the source.
+Six test files start the CLI this way.
+
+The ten slowest files total about 200 seconds of worker time, so removing all
+of it would save about 50 seconds of wall time with four workers.
+
+### Proposal 1: sharding needs a governor-path change
+
+`governance/required-jobs.json` pins the jobs `CI Success` needs and allows
+one dependency between them, `fitness-audit` on `build`.
+`scripts/check-required-jobs.ts` rejects any other. Keeping a single coverage
+threshold with shards needs a job that merges the shard reports, which is
+either a new dependency of `test` or a new required job. Both edit that file,
+so sharding waits for the owner. No way to shard and keep one global
+threshold without that edit was found.
+
 ## Suggested order
 
-Proposal 4 first, because it is small and removes random re-runs. Then
-proposal 1, the largest single reduction, once it is settled whether keeping
-the coverage gate needs an owner decision.
-Proposals 2 and 3 follow as measured experiments. Proposal 5 waits for the
-website decision.
+With proposals 2 and 4 done, the accessibility job is the longest wait on a
+documentation change at 10 to 15 minutes, so proposal 5 is next once the owner
+has reacted to the website proposal. Proposal 1 is less pressing now that the
+test job takes under 10 minutes. Proposal 6 can be done at any time.
