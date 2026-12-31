@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                                                  |
-| ---- | ----------- | ------------------------------------------------------------------------------------- |
-| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31). |
-| 0.2  | first pass  | From import edges only. No runtime tracing.                                           |
-| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                          |
-| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.         |
-| 0.5  | partial     | Four top-level documents checked, not the whole tree.                                 |
-| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                            |
-| 0.7  | not started | Epic and child issues not filed.                                                      |
+| Item | Status      | Note                                                                                                     |
+| ---- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                    |
+| 0.2  | first pass  | From import edges only. No runtime tracing.                                                              |
+| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                                             |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                            |
+| 0.5  | done        | Whole docs tree searched for versions, counts, stamps and six removed features; other prose not covered. |
+| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                                               |
+| 0.7  | not started | Epic and child issues not filed.                                                                         |
 
 ## 0.1 Baseline metrics
 
@@ -252,15 +252,73 @@ so usage data from these stores cannot choose between them.
 
 ## 0.5 Doc drift
 
-| Document                    | States                                      | Actual                |
-| --------------------------- | ------------------------------------------- | --------------------- |
-| `ARCHITECTURE.md`           | Version 2.137.0, updated 2026-06-21         | 15.5.0                |
-| `ARCHITECTURE.md`           | Roadmap rows for v2.0.1, v2.3.0, v3.0.0     | Thirteen majors later |
-| `docs/ALIGNMENT_ROADMAP.md` | Current version v2.92.3, updated 2026-05-31 | 15.5.0                |
-| `docs/README.md`            | Last updated 2026-06-17                     | Index edited since    |
+Checked on `main` at `b1c3aa3`: `README.md`, `ARCHITECTURE.md` and everything
+under `docs/` except `docs/archive`, `docs/research`, the generated
+`docs/api` and this directory. The search covered version strings, tool and
+skill counts, "last updated" stamps, and the names of six removed features.
+Every line below was read in place. Prose that is wrong without containing one
+of those patterns is not covered.
 
-`ARCHITECTURE.md` describes the module tree as a single consolidated package.
-There are three packages.
+Current values: package 15.5, 47 MCP tools, 34 skills, 38,003 tests in 1,665
+files.
+
+### Wrong statements
+
+| Location                                              | States                                                           | Actual                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------- |
+| `ARCHITECTURE.md:3`                                   | Version 2.137.0                                                  | 15.5                                              |
+| `ARCHITECTURE.md:90-96`                               | Roadmap with "Current v2.0.1" and a standalone CLI still to come | Thirteen majors later; the CLI ships              |
+| `ARCHITECTURE.md:151`, `:185`                         | `security` contains ClawGuard                                    | Retired; no such file in `src/security`           |
+| `ARCHITECTURE.md` module tree                         | One consolidated package                                         | Three packages                                    |
+| `docs/ALIGNMENT_ROADMAP.md:16`                        | Current version v2.92.3                                          | 15.5                                              |
+| `docs/ALIGNMENT_ROADMAP.md:83`                        | Version v2.33.2; 24,200 tests in 924 files                       | 15.5; 38,003 tests in 1,665 files                 |
+| `docs/architecture/ORCHESTRATOR_WORKFLOW_ENGINE.md:8` | Version 2.1.0, status Canonical                                  | 15.5                                              |
+| `docs/getting-started/PLUGIN_INSTALL.md:3`            | 33 skills                                                        | 34                                                |
+| `docs/v2/01-as-is-architecture.md:133`, `:151`        | 21 tools, 13 skills, titled "as-is"                              | 47 and 34; indexed as Approved, not as historical |
+
+`docs/ALIGNMENT_ROADMAP.md` gives two different versions for the same package.
+
+### Stamps that disagree inside one document
+
+| Document                                            | Header     | Footer     |
+| --------------------------------------------------- | ---------- | ---------- |
+| `docs/architecture/ORCHESTRATOR_WORKFLOW_ENGINE.md` | 2026-04-19 | 2026-02-01 |
+| `docs/guides/DEBUGGING_OBSERVABILITY.md`            | 2026-04-19 | 2026-01-12 |
+
+### Stamps more than six months old
+
+A stale stamp does not show the content is wrong. It marks a document nobody
+has re-dated, which is where to look first.
+
+| Document                                         | Stamp      |
+| ------------------------------------------------ | ---------- |
+| `docs/TROUBLESHOOTING.md`                        | 2026-01-15 |
+| `docs/architecture/CONTEXT_LOAD_BALANCING.md`    | 2026-01-18 |
+| `docs/architecture/SWE_BENCH_HARNESS.md`         | 2026-01-18 |
+| `docs/SECRETS_SETUP.md`                          | 2026-02-03 |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md` | 2026-02-07 |
+| `docs/architecture/system-map.md`                | 2026-02-25 |
+| `docs/architecture/ICTM_PATTERN.md`              | 2026-04-19 |
+| `docs/ALIGNMENT_ROADMAP.md`                      | 2026-05-31 |
+| `docs/ENTRYPOINTS.md`                            | 2026-06-02 |
+| `docs/README.md`                                 | 2026-06-17 |
+| `ARCHITECTURE.md`                                | 2026-06-21 |
+
+`SWE_BENCH_HARNESS.md` describes a harness that the operating rules say now
+lives in a separate repository. Its content was not checked against that.
+
+### Checked and not drift
+
+- ClawGuard in `docs/adr/0017-authority-ladder.md` and
+  `docs/governance/loop-promotion-criteria.md`: both record the retirement.
+- `createEventBusBridge` in `docs/architecture/EVENT_BUS_BOUNDARIES.md`: records
+  the removal.
+- `NEXUS_WORKERS_*` and `NEXUS_AUTH_METHOD` in
+  `docs/getting-started/CONFIGURATION.md`: listed as removed.
+- "Version: 2.1.292 (supported)" in the installation and first-run guides: a
+  sample of another tool's version in `doctor` output.
+
+This list records drift. Correcting the documents is Phase 5 and Phase 6 work.
 
 ## 0.6 First-run trial
 

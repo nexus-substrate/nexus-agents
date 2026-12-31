@@ -201,11 +201,20 @@ from the barrel through value imports.
 | CI vitest tests total, seconds         | 701.2   | 621.9 |
 | CI vitest wall time, seconds           | 717.0   | 524.9 |
 
-The vitest figures are one run on each side: `4e34686` before and `60d149e`
-after. The `Test` job as a whole took 9.6 minutes on `60d149e`; the four
-earlier heads took 11.1 to 16.3 minutes with a mean of 13.9. Run-to-run spread
-is large, so the job-level saving needs more runs before it is stated as a
-number. The owner approved the merge; no `consensus_vote` was run.
+A second run after the change, on `290ecec`, was slower throughout, test time included:
+
+| CI vitest, seconds | Before, `4e34686` | After, `60d149e` | After, `290ecec` |
+| ------------------ | ----------------- | ---------------- | ---------------- |
+| import             | 1,309.8           | 736.8            | 987.9            |
+| tests              | 701.2             | 621.9            | 787.2            |
+| wall time          | 717.0             | 524.9            | 667.2            |
+| import over tests  | 1.87              | 1.18             | 1.25             |
+
+Import time relative to test time fell by about a third in both runs. The
+wall-time saving was about 190 seconds in one run and about 50 in the other,
+so it is not settled. The `Test` job took 9.6 and 12.2 minutes on those two
+heads; four earlier heads took 11.1 to 16.3 minutes. The owner approved the
+merge; no `consensus_vote` was run.
 
 No second edge of this kind was found. The test files that still load many
 modules enter through many different modules, each used by about twenty tests
