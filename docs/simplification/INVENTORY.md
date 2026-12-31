@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                                                                                                                              |
-| ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                             |
-| 0.2  | mostly done | Import edges, the `orchestrate` and `run` paths traced by reading, and downstream consumers in the organization. No runtime tracing; the dev pipeline not traced. |
-| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                              |
-| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                     |
-| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                    |
-| 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.               |
-| 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                           |
+| Item | Status      | Note                                                                                                                                                                                                                 |
+| ---- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                                                                                |
+| 0.2  | mostly done | Import edges; the `orchestrate`, `run` and dev pipeline paths traced by reading; downstream consumers in the organization. Open: whether `run_pipeline` has the dev pipeline's loops. Nothing was traced at runtime. |
+| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                                                                                 |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                                                                        |
+| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                                                                       |
+| 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.                                                                  |
+| 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                                                                              |
 
 ## 0.1 Baseline metrics
 
@@ -198,6 +198,75 @@ not in the selection record, the outcome store or the hash-chained audit log.
 
 Not checked: `run` end to end; a caller that imports AFlow from the package
 root, where it is re-exported; the CLI's own commands.
+
+### The dev pipeline runs its own loop, beside a graph version of the same stages
+
+Traced on 2026-12-31 at `aaf1379`, by reading the code. Nothing was run.
+
+`run_dev_pipeline` is a sequence of calls in `pipeline/dev-pipeline.ts`
+(`runDevPipelineInner`, line 634). It does not use the graph executor. A
+comment in the file says so: "The legacy dev-pipeline does not run through
+the graph PipelineRunner, so the #3177 graph gates never fire here" (lines
+665 to 666).
+
+| Stage        | What runs                                                                              |
+| ------------ | -------------------------------------------------------------------------------------- |
+| Research     | Discovery and gap analysis from the research tools, plus memory context; no model call |
+| Plan         | One expert call, role `architecture`                                                   |
+| Vote         | The consensus engine, through its own adapters; default strategy `higher_order`        |
+| Decompose    | One expert call, role `pm`                                                             |
+| Implement    | An expert call, role `code`, per task; four tasks in parallel                          |
+| QA review    | An expert call, role `qa`, in a per-task loop with implementation                      |
+| Quality gate | Type checking, lint and tests; optional, off by default                                |
+| Security     | A local scan and a dependency check; no model call                                     |
+
+The stages are built by `createAgentStages` (`pipeline/agent-executor.ts:156`,
+`:190`). The file's header also names a SHIP stage; no code corresponds to it.
+
+- **`run_pipeline` runs the same stage list on the graph executor.** Its
+  `dev`, `general` and `greenfield` templates are research, plan, vote,
+  decompose, implement, qa, security (`pipeline/templates.ts:20`, `:74`), and
+  the tool builds them from the same `createAgentStages`
+  (`mcp/tools/pipeline-tool.ts:299`). So the seven stages exist once and are
+  sequenced twice: by this loop, and by the graph runner.
+- **Three loops.** A rejected vote returns to the plan, up to three times. A
+  vote without quorum is retried on the same plan, up to twice per round. A
+  failed QA review returns to implementation, up to three times per task. The
+  two caps of three are options, 1 to 5 through the tool (`dev-pipeline.ts:433`).
+- **Two early exits.** A dry run stops after the vote (`:653`). Harness mode
+  stops after decomposition and returns the tasks for the caller to implement
+  (`:681`).
+- **Policy checks.** Each stage entry runs a stage policy check
+  (`agent-executor.ts:76`), and a further check sits between the vote and
+  decomposition. Both run in warn mode by default: violations are recorded
+  and nothing is stopped unless `NEXUS_POLICY_GATE_MODE=block`. The graph
+  gates do not apply.
+- **The local quality gate is off by default** at the library and at the tool
+  (`dev-pipeline.ts:691`). When asked for, it is refused for untrusted content
+  without an isolated workspace; the security scan is then skipped too and
+  the run ends blocked after implementation.
+- **The security stage fails closed.** With no scanner installed, or with
+  incomplete coverage, the scan reports a skip, and only a pass counts as
+  passed (`pipeline/security-gate.ts:101`).
+- **Implementation edits files in a scratch checkout.** The implement stage
+  may edit files and may not run commands, fetch, or call MCP tools.
+
+This bears on the first Gate A question, and changes it. It is an observation
+for that gate, not a finding that the legacy loop is redundant, and nothing
+here authorizes removing either path. The loop carries its own policy check,
+the quality-gate refusal and the scratch workspace; whether `run_pipeline`
+has equivalents is untraced.
+
+The choice is not
+whether to port seven stages onto the graph executor, because a graph version
+of the same stage list already ships as `run_pipeline`. The open question is
+what the legacy loop does that the graph version does not. The three loops
+above are the likely answer, and whether `run_pipeline` has equivalents was
+not traced.
+
+Not checked: whether `run_pipeline` loops on a rejected vote or a failed
+review, what the expert calls send, the vote engine's internals, and how
+checkpoints and resume change the flow.
 
 ### Downstream consumers inside the organization
 

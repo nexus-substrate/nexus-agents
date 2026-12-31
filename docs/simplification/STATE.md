@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                                                  |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Phase         | 0 — baseline and inventory                                                                                             |
-| Next item     | Finish 0.2 (dev pipeline), 0.3, 0.5; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                       |
-| Open plan PRs | #7908 (0.6 Node 24 trial)                                                                                              |
+| Field         | Value                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase         | 0 — baseline and inventory                                                                                                                                             |
+| Next item     | 0.2: do the `run_pipeline` templates loop like the dev pipeline; finish 0.3 and 0.5; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                       |
+| Open plan PRs | #7909 (0.2 dev pipeline trace)                                                                                                                                         |
 
 ## Gates
 
@@ -58,6 +58,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7906 | 0.2 downstream consumers                      | 0         |
 | #7907 | 0.7 tracking draft                            | 0         |
 | #7908 | 0.6 Node 24 trial                             | 0         |
+| #7909 | 0.2 dev pipeline trace                        | 0         |
 
 ## Log
 
@@ -94,3 +95,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the tracking draft by review agents before publishing, not a `consensus_vote`. Corrected which gate each phase waits on, removed a claim that Phase 0 was finished, added four missing items, and made filing owner-only.                                |
 | 2026-12-31 | 0                  | Item 0.6: first-run trial on Node 24 without credentials. The install selects 15.5.0 and the server starts; `doctor` exits with an error; audit logging is off until a configuration file exists.                                                                                  |
 | 2026-12-31 | review             | QA and security review of the Node 24 trial by review agents before publishing, not a `consensus_vote`. Corrected the log-line count and a line reference, and added the other first-run security defaults.                                                                        |
+| 2026-12-31 | 0                  | Item 0.2: the dev pipeline traced by reading. It sequences seven stages in its own loop, and `run_pipeline` sequences the same stage list on the graph executor.                                                                                                                   |
+| 2026-12-31 | review             | QA and security review of the dev pipeline trace by review agents before publishing, not a `consensus_vote`. The draft called it the only engine with these stages; `run_pipeline` has the same list. Corrected, with the loops and the stage table.                               |
