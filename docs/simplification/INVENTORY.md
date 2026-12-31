@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                                                                                                           |
-| ---- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                          |
-| 0.2  | first pass  | From import edges, plus one traced path through `orchestrate`. No runtime tracing.                                                             |
-| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                           |
-| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                  |
-| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered. |
-| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                                                                                     |
-| 0.7  | not started | Epic and child issues not filed.                                                                                                               |
+| Item | Status      | Note                                                                                                                                                              |
+| ---- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                             |
+| 0.2  | mostly done | Import edges, the `orchestrate` and `run` paths traced by reading, and downstream consumers in the organization. No runtime tracing; the dev pipeline not traced. |
+| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                              |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                     |
+| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                    |
+| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                                                                                                        |
+| 0.7  | not started | Epic and child issues not filed.                                                                                                                                  |
 
 ## 0.1 Baseline metrics
 
@@ -198,6 +198,63 @@ not in the selection record, the outcome store or the hash-chained audit log.
 
 Not checked: `run` end to end; a caller that imports AFlow from the package
 root, where it is re-exported; the CLI's own commands.
+
+### Downstream consumers inside the organization
+
+Checked on 2026-12-31. Seventeen public repositories in the `nexus-substrate`
+organization were cloned at their default branch and searched for a dependency
+on `nexus-agents`, `nexus-council` or `nexus-memory`, for imports from them,
+and for calls to the CLI. Nothing in them was run.
+
+| Finding                            | Value                                             |
+| ---------------------------------- | ------------------------------------------------- |
+| Repositories that import a package | 7, all `nexus-eval-*`                             |
+| Package imported                   | `nexus-agents` only, always from the package root |
+| Distinct names imported            | 14                                                |
+| Exported symbols here              | 2,538, from the header of `api-surface.txt`       |
+| Their development dependency       | `^2.33.1`, `^2.72.1` or `^2.79.0`                 |
+| Their peer dependency              | `>=` the same versions                            |
+| Version in all seven lock files    | 2.178.1                                           |
+| Version here                       | 15.5.0                                            |
+| Repositories that call the CLI     | None                                              |
+
+The fourteen names are `runBenchmark`, `createOpenAIAdapter`,
+`createAgenticAdapter`, `ok`, `err`, and the types `IModelAdapter`, `Result`,
+`ContentBlock`, `BenchmarkAdapter`, `BenchmarkRunContext`,
+`BenchmarkRunSummary`, `AgentRunResult`, `AgenticToolCall` and
+`AgenticToolResult`. All fourteen are still exported.
+
+The seven are `nexus-eval-template`, `nexus-eval-swebench`,
+`nexus-eval-swebench-pro`, `nexus-eval-aider-polyglot`, `nexus-eval-atbench`,
+`nexus-eval-livecodebench` and `nexus-eval-tau-bench`. A caret range on major
+version 2 does not admit later majors, and every lock file resolves 2.178.1,
+so these repositories build against a release thirteen majors behind. Their
+peer range admits 15, and nothing in them tests it.
+
+Nothing found tests the current release against these consumers. The weekly
+Ecosystem Smoke workflow installs each target from the target's own lock
+file, so for these repositories it would exercise 2.178.1. Fixes shipped
+since major version 2, security fixes included, are not exercised there. In
+`nexus-eval-swebench` the dependency-update configuration ignores major
+updates, so it will not propose the move.
+
+Ten repositories import nothing: `codebase-intel`, `issue-sentinel`,
+`memory-bench`, `model-showdown`, `research-to-action`, `routing-oracle`,
+`spec-factory`, `workflow-runner`, `nexus-toolkit` and `repo-health-report`.
+Three files across the clones mention the CLI in a comment or a README; none
+calls it.
+
+Within the organization, known code depends on fourteen exported names. That
+is evidence about how wide the public surface needs to be. It does not make
+the rest removable: removing exported API is an owner decision, and consumers
+outside this search are invisible to it. This plan does not write to those
+repositories.
+
+Not checked: two private repositories, four other public ones
+(`secure-language-stacks`, `siteprobe`, `deterministic-agent-runtime`,
+`.github`), dependents on npm outside the organization, the owner's other
+organizations, anyone using the MCP server, who imports nothing, and which
+repositories carry the topic Ecosystem Smoke selects by.
 
 ## 0.3 Candidate dead code
 
