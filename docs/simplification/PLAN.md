@@ -108,7 +108,7 @@ size and credit cost are not stop conditions. For this plan they are.
 
 Read-only. No behavior change. Output: `docs/simplification/INVENTORY.md`.
 
-- [x] 0.1 Baseline metrics: non-test source lines per module, MCP tool count,
+- [ ] 0.1 Baseline metrics: non-test source lines per module, MCP tool count,
       strategy count, exported API surface, test count, CI wall time.
 - [ ] 0.2 Engine map. For `workflows/`, `pipeline/pipeline-runner`,
       `pipeline/graph-pipeline-runner`, `pipeline/dev-pipeline`,
