@@ -17,7 +17,7 @@ issue the moment work is named; this page exists because issues are public
 and notify watchers, and the session that wrote it was not asked to file them.
 
 - **Filing is owner-only.** A `consensus_vote` does not stand in for it, and
-  item 0.7 stays unticked until the owner files.
+  item 0.7 stays unchecked until the owner files.
 - **No row authorizes work.** "None" under "Unblocked by" means no technical
   dependency. It does not mean an agent may start.
 - **Security.** Every row restates something already public in this
