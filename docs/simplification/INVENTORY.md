@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                          |
-| ---- | ----------- | ------------------------------------------------------------- |
-| 0.1  | partial     | Baseline metrics below. Test count by case not measured.      |
-| 0.2  | first pass  | From import edges only. No runtime tracing.                   |
-| 0.3  | leads only  | `knip` counts. No item was traced to prove it is unreachable. |
-| 0.4  | not started | Needs the OutcomeStore and traces on the owner's machine.     |
-| 0.5  | partial     | Four top-level documents checked, not the whole tree.         |
-| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.    |
-| 0.7  | not started | Epic and child issues not filed.                              |
+| Item | Status      | Note                                                                          |
+| ---- | ----------- | ----------------------------------------------------------------------------- |
+| 0.1  | partial     | Baseline metrics below. Test count by case not measured.                      |
+| 0.2  | first pass  | From import edges only. No runtime tracing.                                   |
+| 0.3  | leads only  | `knip` counts. No item was traced to prove it is unreachable.                 |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data. |
+| 0.5  | partial     | Four top-level documents checked, not the whole tree.                         |
+| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                    |
+| 0.7  | not started | Epic and child issues not filed.                                              |
 
 ## 0.1 Baseline metrics
 
@@ -120,6 +120,105 @@ A case-insensitive search for `not on the live`, `never invoked`,
 `ARCHITECTURE.md`, `CLAUDE.md` and three files in `docs/architecture/`. They
 were counted, not reviewed.
 
+## 0.4 Usage evidence
+
+Read on 2026-12-31 from the owner's machine: the `learning`, `voting`,
+`mcp-telemetry` and `token-ledger` stores under `~/.nexus-agents`. The records
+run from 2026-12-22 to 2026-12-30, about a week, not the ninety days the plan
+asked for. The timeout store covers two of those days. Earlier records were not present. Only aggregate counts are published
+here.
+
+Not read: `sessions`, `audit`, `checkpoints`, `memory`, `research`,
+`governance`, `models-dev` and `auth`. Strategy runs may be recorded in those,
+so the absence of a strategy below is not proof it was unused.
+
+### What the stores show
+
+| Record                           | Count | Breakdown                                |
+| -------------------------------- | ----- | ---------------------------------------- |
+| Outcome records                  | 371   | 347 consensus, 20 manual, 4 delegate     |
+| Gate decisions with cost records | 244   | 177 `consensus_vote`, 67 `pr_review`     |
+| Vote proposals                   | 159   | 148 approved, 11 rejected                |
+| Timeout-mismatch events          | 19    | 17 `consensus_vote`, 2 `orchestrate`     |
+| Token-ledger entries             | 2     | both `context-retriever`                 |
+| Distilled routing rules          | 0     | `rules.json` reports 0 eligible outcomes |
+
+- **Consensus voting is nearly all of the recorded activity.** 347 of 371
+  outcome records are voter-seat rows from consensus votes. The 20 manual
+  records carry the `synthetic:warm-up` marker written by `cli/warm-up.ts`; they
+  are seeded priors, not use. Leaving them out, 347 of 351 records (99%) come
+  from votes.
+- **`orchestrate` ran once.** The four delegate records carry orchestrator and
+  worker labels that only the `orchestrate` tool writes, and fall within three
+  minutes on 2026-12-27. There is no evidence of `delegate_to_model` use.
+- **The learning loop had nothing eligible to learn from.** The distiller
+  accepts only outcomes routed by the composite router, and none of the 371
+  records has a `routedBy` field. `rules.json`, saved on 2026-12-25, holds no
+  rules.
+- **None of the strategy engines left a record.** `run_graph_workflow` and
+  `execute_spec` write outcome rows with their own model labels, and pipeline
+  votes write a `dev_pipeline_vote` gate to the cost records. None of those
+  appear, which is real evidence those three paths did not run in this window.
+  Whether `run_pipeline` and `run_workflow` write to these stores was not
+  checked.
+
+### What the votes look like
+
+| Measure                             | Value                              |
+| ----------------------------------- | ---------------------------------- |
+| Quick panel (3 voters)              | 123 of 159 proposals               |
+| Full panel (7 voters; 2 ran with 6) | 36 of 159 proposals                |
+| Unanimous                           | 91 of 159 (57%)                    |
+| Approved with at least one dissent  | 57 of 159 (36%)                    |
+| Rejected                            | 11 of 159 (7%)                     |
+| Individual votes                    | 512 approve, 102 reject, 5 abstain |
+
+A unanimous approval is the single most common result, 83 quick-panel
+proposals among them. Whether the dissenting votes on the 57 approved-with-dissent
+proposals changed what was built is not recorded here and was not examined.
+The cost records hold 177 `consensus_vote` decisions against 159 proposals
+here; the gap of 18 was not explained.
+
+### Configured and observed voter models differ
+
+Each vote records the model the seat was configured for and the model observed
+answering.
+
+| Configured           | Observed             | Votes |
+| -------------------- | -------------------- | ----- |
+| `gemini-4-neon-high` | `claude-fable-5`     | 110   |
+| `gemini-4-neon-high` | `gemini-4-neon-high` | 2     |
+| `gemini-3.8-flash`   | `gpt-6.1-sol`        | 14    |
+| `gemini-3.8-flash`   | `claude-fable-5`     | 13    |
+| all other seats      | same as configured   | 480   |
+
+137 of 139 Gemini-configured votes were answered by another vendor's model.
+As a result 139 proposals were decided by two vendors, 18 by one, and 2 by
+three. Why the Gemini seats fell back was not investigated. The effect is that
+the panel was less diverse than its configuration says, and the record does
+state it.
+
+### What the gates cost in tokens
+
+All 244 decisions ran in `plan` billing mode, so recorded cost is zero and the
+dollar cost is unmeasured. Token counts were recorded.
+
+| Gate             | Decisions | Voters each | Tokens, uncached | With retries | Cache tokens |
+| ---------------- | --------- | ----------- | ---------------- | ------------ | ------------ |
+| `consensus_vote` | 177       | 3 or 7      | 28.9 million     | 40.8 million | 63.3 million |
+| `pr_review`      | 67        | 5           | 19.8 million     | 21.8 million | 53.2 million |
+
+"Tokens, uncached" is the recorded per-decision total, a mean of 164 thousand
+per vote and 295 thousand per review. "With retries" is the recorded
+attempt-usage total; its exact meaning was not confirmed in source.
+
+### What this does and does not answer
+
+It answers part of Gate A question 3: in this window, about one week, the
+tools with recorded use were `consensus_vote`, `pr_review` and one run of
+`orchestrate`. It does not answer question 1. No engine has recorded use here,
+so usage data from these stores cannot choose between them.
+
 ## 0.5 Doc drift
 
 | Document                    | States                                      | Actual                |
@@ -150,8 +249,9 @@ before any conclusion about the current first-run path.
 ## Questions for Gate A
 
 1. Is `run_dev_pipeline` the engine to keep, or the one to port onto the graph
-   executor? The import graph does not settle it; item 0.4 should.
+   executor? Neither the import graph nor the usage data in 0.4 settles it,
+   because no engine recorded a run in the window read.
 2. Thirteen major versions in about six months is hard for outside users to
    follow. Should stability of the public surface be a stated goal?
-3. Which of the 47 tools does the owner use weekly? Item 0.4 answers this from
-   data.
+3. Which of the 47 tools does the owner use weekly? Item 0.4 found recorded use
+   of three in one week; the owner's own account is still needed.
