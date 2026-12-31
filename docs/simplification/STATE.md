@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                            |
-| ------------- | ---------------------------------------------------------------- |
-| Phase         | 0 — baseline and inventory                                       |
-| Next item     | Finish 0.1 test count, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                 |
-| Open plan PRs | #7897 (coordination trace, 0.3)                                  |
+| Field         | Value                                            |
+| ------------- | ------------------------------------------------ |
+| Phase         | 0 — baseline and inventory                       |
+| Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
+| Open plan PRs | #7898 (CI speed-up findings)                     |
 
 ## Gates
 
@@ -47,6 +47,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7894 | 0.1 to 0.6 first pass | 0         |
 | #7896 | 0.4 partial           | 0         |
 | #7897 | 0.3 partial           | 0         |
+| #7898 | CI findings, 0.1      | 0         |
 
 ## Log
 
@@ -60,3 +61,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of #7896 by review agents, not a `consensus_vote`. No data exposure; findings fixed in the PR.                            |
 | 2026-12-31 | 0.3                | Traced the `agents/coordination` lead: no importer outside its barrels.                                                                          |
 | 2026-12-31 | review             | QA and security review of #7897 by review agents, not a `consensus_vote`. The no-consumer claim survived an attempt to refute it; wording fixed. |
+| 2026-12-31 | CI                 | CI time measured and proposals written in CI_SPEEDUP.md. Test count for item 0.1: 38,003 tests in 1,665 files.                                   |
+| 2026-12-31 | review             | QA and security review of #7898 by review agents, not a `consensus_vote`. Corrected job totals and the sharding and retirement proposals.        |

@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                                          |
-| ---- | ----------- | ----------------------------------------------------------------------------- |
-| 0.1  | partial     | Baseline metrics below. Test count by case not measured.                      |
-| 0.2  | first pass  | From import edges only. No runtime tracing.                                   |
-| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                  |
-| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data. |
-| 0.5  | partial     | Four top-level documents checked, not the whole tree.                         |
-| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                    |
-| 0.7  | not started | Epic and child issues not filed.                                              |
+| Item | Status      | Note                                                                                  |
+| ---- | ----------- | ------------------------------------------------------------------------------------- |
+| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31). |
+| 0.2  | first pass  | From import edges only. No runtime tracing.                                           |
+| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                          |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.         |
+| 0.5  | partial     | Four top-level documents checked, not the whole tree.                                 |
+| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                            |
+| 0.7  | not started | Epic and child issues not filed.                                                      |
 
 ## 0.1 Baseline metrics
 
@@ -56,7 +56,8 @@ Largest modules in `nexus-agents`, by source lines: `mcp` 69,681; `agents`
 | Major versions published to npm                     | 13 (2 to 15; no 13.x release is on npm) |
 | Unpacked size of 15.5.0                             | 83 MB                                   |
 
-Not measured: test wall time, test count by case, coverage.
+Not measured here: coverage. Test count and wall time are in
+[CI_SPEEDUP.md](./CI_SPEEDUP.md).
 
 ## 0.2 Execution engines
 
