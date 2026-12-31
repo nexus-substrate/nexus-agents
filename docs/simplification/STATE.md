@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 0 — baseline and inventory                       |
 | Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
-| Open plan PRs | #7901 (draft, awaiting owner or vote)            |
+| Open plan PRs | #7902 (CI results write-up)                      |
 
 ## Gates
 
@@ -41,33 +41,37 @@ in every PR.
 
 Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 
-| PR    | Item                                    | Net lines |
-| ----- | --------------------------------------- | --------- |
-| #7892 | plan                                    | 0         |
-| #7894 | 0.1 to 0.6 first pass                   | 0         |
-| #7896 | 0.4 partial                             | 0         |
-| #7897 | 0.3 partial                             | 0         |
-| #7898 | CI findings, 0.1                        | 0         |
-| #7899 | Website split proposal                  | 0         |
-| #7900 | Timing test on a median (CI proposal 4) | 0         |
+| PR    | Item                                          | Net lines |
+| ----- | --------------------------------------------- | --------- |
+| #7892 | plan                                          | 0         |
+| #7894 | 0.1 to 0.6 first pass                         | 0         |
+| #7896 | 0.4 partial                                   | 0         |
+| #7897 | 0.3 partial                                   | 0         |
+| #7898 | CI findings, 0.1                              | 0         |
+| #7899 | Website split proposal                        | 0         |
+| #7900 | Timing test on a median (CI proposal 4)       | 0         |
+| #7901 | Core barrel re-export removed (CI proposal 2) | +1        |
 
 ## Log
 
-| Date       | Item               | What happened                                                                                                                                                                     |
-| ---------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-30 | plan               | Plan and state files added, no code.                                                                                                                                              |
-| 2026-12-30 | 0.1                | Baseline metrics recorded in INVENTORY.md, except test count by case.                                                                                                             |
-| 2026-12-30 | 0.2, 0.3, 0.5, 0.6 | First pass from a cloud checkout; see the coverage table in INVENTORY.md.                                                                                                         |
-| 2026-12-31 | review             | Independent QA and security review of #7894 by review agents, not a `consensus_vote`. Security clean; nine QA findings fixed in the PR.                                           |
-| 2026-12-31 | 0.4                | Usage evidence added from four local stores covering eight days. Partial: strategy-run stores not read.                                                                           |
-| 2026-12-31 | review             | QA and security review of #7896 by review agents, not a `consensus_vote`. No data exposure; findings fixed in the PR.                                                             |
-| 2026-12-31 | 0.3                | Traced the `agents/coordination` lead: no importer outside its barrels.                                                                                                           |
-| 2026-12-31 | review             | QA and security review of #7897 by review agents, not a `consensus_vote`. The no-consumer claim survived an attempt to refute it; wording fixed.                                  |
-| 2026-12-31 | CI                 | CI time measured and proposals written in CI_SPEEDUP.md. Test count for item 0.1: 38,003 tests in 1,665 files.                                                                    |
-| 2026-12-31 | review             | QA and security review of #7898 by review agents, not a `consensus_vote`. Corrected job totals and the sharding and retirement proposals.                                         |
-| 2026-12-31 | website            | Website split options written in WEBSITE_SPLIT.md. Recommends scoping the accessibility scan first. No repository, Pages or workflow change made.                                 |
-| 2026-12-31 | review             | QA and security review of #7899 by review agents, not a `consensus_vote`. Added missed couplings, security costs of each option, and an owner-only note on the migration steps.   |
-| 2026-12-31 | CI                 | #7900: timing assertion in `pipeline-eval.test.ts` judged on a median of 25 samples (CI proposal 4).                                                                              |
-| 2026-12-31 | review             | QA and security review of #7900 by review agents, not a `consensus_vote`. Narrowed the test comment to what the budget can catch.                                                 |
-| 2026-12-31 | CI                 | #7901 (draft): one value re-export made the core barrel load 247 modules; removing it leaves 72. Architecture change: needs the owner or a recorded `consensus_vote`; not merged. |
-| 2026-12-31 | review             | QA and security review of #7901 by review agents, not a `consensus_vote`. Guard test rewritten to assert on the import graph.                                                     |
+| Date       | Item               | What happened                                                                                                                                                                               |
+| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | plan               | Plan and state files added, no code.                                                                                                                                                        |
+| 2026-12-30 | 0.1                | Baseline metrics recorded in INVENTORY.md, except test count by case.                                                                                                                       |
+| 2026-12-30 | 0.2, 0.3, 0.5, 0.6 | First pass from a cloud checkout; see the coverage table in INVENTORY.md.                                                                                                                   |
+| 2026-12-31 | review             | Independent QA and security review of #7894 by review agents, not a `consensus_vote`. Security clean; nine QA findings fixed in the PR.                                                     |
+| 2026-12-31 | 0.4                | Usage evidence added from four local stores covering eight days. Partial: strategy-run stores not read.                                                                                     |
+| 2026-12-31 | review             | QA and security review of #7896 by review agents, not a `consensus_vote`. No data exposure; findings fixed in the PR.                                                                       |
+| 2026-12-31 | 0.3                | Traced the `agents/coordination` lead: no importer outside its barrels.                                                                                                                     |
+| 2026-12-31 | review             | QA and security review of #7897 by review agents, not a `consensus_vote`. The no-consumer claim survived an attempt to refute it; wording fixed.                                            |
+| 2026-12-31 | CI                 | CI time measured and proposals written in CI_SPEEDUP.md. Test count for item 0.1: 38,003 tests in 1,665 files.                                                                              |
+| 2026-12-31 | review             | QA and security review of #7898 by review agents, not a `consensus_vote`. Corrected job totals and the sharding and retirement proposals.                                                   |
+| 2026-12-31 | website            | Website split options written in WEBSITE_SPLIT.md. Recommends scoping the accessibility scan first. No repository, Pages or workflow change made.                                           |
+| 2026-12-31 | review             | QA and security review of #7899 by review agents, not a `consensus_vote`. Added missed couplings, security costs of each option, and an owner-only note on the migration steps.             |
+| 2026-12-31 | CI                 | #7900: timing assertion in `pipeline-eval.test.ts` judged on a median of 25 samples (CI proposal 4).                                                                                        |
+| 2026-12-31 | review             | QA and security review of #7900 by review agents, not a `consensus_vote`. Narrowed the test comment to what the budget can catch.                                                           |
+| 2026-12-31 | CI                 | #7901 (draft): one value re-export made the core barrel load 247 modules; removing it leaves 72. Architecture change: needs the owner or a recorded `consensus_vote`; not merged.           |
+| 2026-12-31 | review             | QA and security review of #7901 by review agents, not a `consensus_vote`. Guard test rewritten to assert on the import graph.                                                               |
+| 2026-12-31 | CI                 | #7901 merged on the owner's approval given in the working session; no `consensus_vote` was run. CI vitest import total 1,309.8 s to 736.8 s and wall time 717.0 s to 524.9 s, one run each. |
+| 2026-12-31 | CI                 | Results, the slow-file verdicts and the sharding blocker recorded in CI_SPEEDUP.md. Sharding needs an owner decision on `governance/required-jobs.json`.                                    |
+| 2026-12-31 | review             | QA and security review of #7902 by review agents, not a `consensus_vote`. Corrected a before-and-after job time that compared a four-run mean with one run.                                 |

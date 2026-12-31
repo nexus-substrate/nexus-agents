@@ -19,8 +19,9 @@ schedule. Each proposal needs its own reviewed pull request.
   (`4e34686`). Three heads were documentation-only (`fbeec07`, `6ae9ea2`,
   `2c07013`); one changed only dependency files (`0ef1230`).
 - **Not measured:** runs on `main`, runner CPU count, cache hit rates, and the
-  effect of any proposal below. Expected savings are arithmetic from the
-  measurements, not results.
+  effect of any proposal in the Proposals section. Expected savings there are
+  arithmetic from the measurements. Measured outcomes are under
+  [Results so far](#results-so-far).
 
 ## Where the time goes
 
@@ -85,7 +86,7 @@ sitemap URL in both themes", took 12.6. Installing Chromium took 0.6.
 `pipeline-eval.test.ts` asserts that classification "completes in < 5ms per
 task" using wall-clock time. On `4e34686` it measured 5.14 ms and failed the
 job; 1,658 other files passed and 6 were skipped. The change under test touched two Markdown
-files. A failure like this costs a full re-run.
+files. A failure like this costs a full re-run. Fixed in #7900.
 
 ### Scheduled workflows
 
@@ -138,7 +139,7 @@ Ranked by expected effect on the wait for merge.
    bound is the alternative. The replacement must still be able to fail.
 5. **Scope the accessibility scan on pull requests.** Scan every page in both
    themes on `main` and on a schedule. On a pull request, scan only pages built
-   from changed files, or all pages when `website/**` changes. A separate proposal will consider moving the site out of this repository.
+   from changed files, or all pages when `website/**` changes. [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md) considers moving the site out of this repository.
 6. **Repair the two unhealthy scheduled workflows.** Ecosystem Smoke is the
    public-API contract check and Registry Refresh feeds model and pricing
    data. A workflow that fails or is cancelled most weeks is not checking
@@ -162,13 +163,89 @@ are listed and not proposed for implementation.
 ### Not worth doing now
 
 Script Tests, CodeQL, Lint and semgrep take 2 to 4 minutes each. They do not
-set the wait while the test job takes 14, and would only matter after
+set the wait while the test job is the longest, and would only matter after
 proposals 1 to 3.
+
+## Results so far
+
+Recorded 2026-12-31, after the proposals above were tried.
+
+| Proposal                | Outcome                                                                   |
+| ----------------------- | ------------------------------------------------------------------------- |
+| 1. Shard the tests      | Blocked on an owner decision; see below                                   |
+| 2. Cut import cost      | Done in #7901; vitest wall time 717 s to 525 s, one run each              |
+| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                   |
+| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples             |
+| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md) |
+| 6. Scheduled workflows  | Not started                                                               |
+
+### Proposal 2: one re-export carried most of the import cost
+
+A static count of value imports showed that 1,156 of 1,683 test files loaded
+at least 200 modules, and that no module in the package had a closure between
+35 and 247. The cluster was entered through the core barrel, `src/core/index.ts`,
+which about 760 source files import. One value re-export of `createCompositeRouter`
+in `src/core/routing/index.ts` connected the barrel to the adapter and routing
+code.
+
+Pull request #7901 removed that re-export. No caller used it, and the package's public API
+is unchanged. A test now fails if any `cli-adapters` module becomes reachable
+from the barrel through value imports.
+
+| Measure                                | Before  | After |
+| -------------------------------------- | ------- | ----- |
+| Core barrel closure, modules           | 247     | 72    |
+| Test files loading 200 or more modules | 1,156   | 326   |
+| Median test-file closure, modules      | 250     | 79    |
+| CI vitest import total, seconds        | 1,309.8 | 736.8 |
+| CI vitest tests total, seconds         | 701.2   | 621.9 |
+| CI vitest wall time, seconds           | 717.0   | 524.9 |
+
+The vitest figures are one run on each side: `4e34686` before and `60d149e`
+after. The `Test` job as a whole took 9.6 minutes on `60d149e`; the four
+earlier heads took 11.1 to 16.3 minutes with a mean of 13.9. Run-to-run spread
+is large, so the job-level saving needs more runs before it is stated as a
+number. The owner approved the merge; no `consensus_vote` was run.
+
+No second edge of this kind was found. The test files that still load many
+modules enter through many different modules, each used by about twenty tests
+at most: the CLI entry, the MCP tool index, and the vote and pipeline tools.
+The next step of this kind would be replacing barrel imports with direct ones
+across those importers, which is a large mechanical change and is not
+proposed here.
+
+### Proposal 3: the slowest files are slow for what they prove
+
+| File                                 | CI time | Cause                                                     | Verdict                                                         |
+| ------------------------------------ | ------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| `cli-server-logging`                 | 38.3 s  | Starts the CLI from source five times, 6 to 8 s per start | No cache-based fix; see below                                   |
+| `process-tree-kill`                  | 21.8 s  | Real process trees                                        | The waits are the behavior under test                           |
+| `pipeline-authority-public-contract` | 21.7 s  | Type-checks the whole package root                        | Inherent                                                        |
+| `security-scan-probe`                | 20.1 s  | Two tests wait a 10 s timeout fixed in `security-scan.ts` | Would need a new option on shipped, exported code; not proposed |
+| `agent-executor-quality-gate-abort`  | 19.5 s  | A grandchild that ignores termination                     | The waits are the behavior under test                           |
+
+Starting the CLI from source loads about 1,500 modules. Cold, warm and
+cache-disabled starts all took 6.2 to 7.7 seconds on the measuring machine;
+the built CLI took 0.8 seconds. The `Test` job does not build the package, so
+using the built CLI would add a build of about 52 seconds or a dependency on
+the `build` job, and the test would then prove the bundle and not the source.
+At least four test files start the CLI from source.
+
+The ten slowest files total about 200 seconds of worker time, so removing all
+of it would save about 50 seconds of wall time with four workers.
+
+### Proposal 1: sharding needs a governor-path change
+
+`governance/required-jobs.json` pins the jobs `CI Success` needs and allows
+one dependency between them, `fitness-audit` on `build`.
+`scripts/check-required-jobs.ts` rejects any other. Keeping a single coverage
+threshold with shards needs a job that merges the shard reports, which is
+either a new dependency of `test` or a new required job. Both edit that file,
+so sharding waits for the owner. No way to shard and keep one global
+threshold without that edit was found.
 
 ## Suggested order
 
-Proposal 4 first, because it is small and removes random re-runs. Then
-proposal 1, the largest single reduction, once it is settled whether keeping
-the coverage gate needs an owner decision.
-Proposals 2 and 3 follow as measured experiments. Proposal 5 waits for the
-website decision.
+With proposals 2 and 4 done, the accessibility job is the longest wait on a
+documentation change at 10 to 15 minutes, so proposal 5 is next once the owner
+has reacted to the website proposal. Proposal 1 is less pressing if the test job stays near 10 minutes, and it stays blocked on the owner. Proposal 6 can be done at any time.
