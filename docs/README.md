@@ -374,14 +374,15 @@ Interface specs, generated references, the research loop's catalog, ADRs, and hi
 
 ### Strategy & alignment
 
-| Document                                                             | Description                                                                      | Status    |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------- |
-| [ALIGNMENT_ROADMAP.md](./ALIGNMENT_ROADMAP.md)                       | Strategic alignment, north star, gaps                                            | Canonical |
-| [simplification/PLAN.md](./simplification/PLAN.md)                   | Evidence-gated plan to collapse engines and prune features that are not wired in | Active    |
-| [simplification/STATE.md](./simplification/STATE.md)                 | Progress, gate sign-offs and budget for the simplification plan                  | Active    |
-| [simplification/INVENTORY.md](./simplification/INVENTORY.md)         | Phase 0 baseline: size, engines, candidate dead code, first-run trial            | Active    |
-| [simplification/CI_SPEEDUP.md](./simplification/CI_SPEEDUP.md)       | Measured pull-request CI time and ranked proposals to shorten it                 | Active    |
-| [simplification/WEBSITE_SPLIT.md](./simplification/WEBSITE_SPLIT.md) | Options and a recommendation for moving the website to its own repository        | Active    |
+| Document                                                               | Description                                                                      | Status    |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------- |
+| [ALIGNMENT_ROADMAP.md](./ALIGNMENT_ROADMAP.md)                         | Strategic alignment, north star, gaps                                            | Canonical |
+| [simplification/PLAN.md](./simplification/PLAN.md)                     | Evidence-gated plan to collapse engines and prune features that are not wired in | Active    |
+| [simplification/STATE.md](./simplification/STATE.md)                   | Progress, gate sign-offs and budget for the simplification plan                  | Active    |
+| [simplification/INVENTORY.md](./simplification/INVENTORY.md)           | Phase 0 baseline: size, engines, candidate dead code, first-run trial            | Active    |
+| [simplification/CI_SPEEDUP.md](./simplification/CI_SPEEDUP.md)         | Measured pull-request CI time and ranked proposals to shorten it                 | Active    |
+| [simplification/WEBSITE_SPLIT.md](./simplification/WEBSITE_SPLIT.md)   | Options and a recommendation for moving the website to its own repository        | Active    |
+| [simplification/TRACKING_DRAFT.md](./simplification/TRACKING_DRAFT.md) | Draft text for the plan's tracking epic and child issues, not yet filed          | Draft     |
 
 ### Maintainer reference (ADRs, V2 architecture, design proposals)
 
