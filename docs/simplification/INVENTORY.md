@@ -23,7 +23,7 @@ with no model credentials, so it covers static measurements only.
 | 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                              |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                     |
 | 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                    |
-| 0.6  | blocked     | One trial on Node 22 without credentials. A clean Node 24 environment with credentials is not available to this session.                                          |
+| 0.6  | partial     | One trial on Node 22 without credentials. A trial on Node 24 without credentials is possible from this session and not yet done; one with credentials is not.     |
 | 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                           |
 
 ## 0.1 Baseline metrics

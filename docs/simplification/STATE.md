@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                          |
-| ------------- | ------------------------------------------------------------------------------ |
-| Phase         | 0 — baseline and inventory                                                     |
-| Next item     | Gate A: owner answers its questions and signs; 0.6 blocked; 0.3 to 0.5 partial |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                               |
-| Open plan PRs | #7907 (0.7 tracking draft)                                                     |
+| Field         | Value                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| Phase         | 0 — baseline and inventory                                                                             |
+| Next item     | Finish 0.2 (dev pipeline), 0.3, 0.5, 0.6 (Node 24 trial); 0.7 waits for the owner to file; then Gate A |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                       |
+| Open plan PRs | #7907 (0.7 tracking draft)                                                                             |
 
 ## Gates
 
@@ -89,4 +89,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the `run` trace by review agents before publishing, not a `consensus_vote`. It refuted two claims in the draft: refusals happen in the selector, and a result can carry AFlow reasoning. The second was not reproduced here and is recorded as reported. |
 | 2026-12-31 | 0                  | Item 0.2: among 17 public repositories in the organization, seven import the package, using fourteen exported names, and build against major version 2.                                                                                                                            |
 | 2026-12-31 | review             | QA and security review of the downstream section by review agents before publishing, not a `consensus_vote`. Corrected the name count from ten to fourteen, removed a false claim that three repositories call the CLI, and corrected what Ecosystem Smoke covers.                 |
-| 2026-12-31 | 0                  | Item 0.7 drafted as text in TRACKING_DRAFT.md; nothing filed. Item 0.6 recorded as blocked. Everything in Phase 0 that this session can do is done; Gate A waits for the owner.                                                                                                    |
+| 2026-12-31 | 0                  | Item 0.7 drafted as text in TRACKING_DRAFT.md; nothing filed.                                                                                                                                                                                                                      |
+| 2026-12-31 | review             | QA and security review of the tracking draft by review agents before publishing, not a `consensus_vote`. Corrected which gate each phase waits on, removed a claim that Phase 0 was finished, added four missing items, and made filing owner-only.                                |
