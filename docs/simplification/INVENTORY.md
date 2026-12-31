@@ -850,3 +850,16 @@ needed before any conclusion about the path to a first useful result.
    follow. Should stability of the public surface be a stated goal?
 3. Which of the 47 tools does the owner use weekly? Item 0.4 found recorded use
    of three in one week; the owner's own account is still needed.
+
+### Owner's answers
+
+Given by the owner in chat on 2026-12-31.
+
+1. Build the retries on the graph.
+2. Yes: stability of the public surface is a goal.
+3. Open. The owner said this may need more review and discussion. He does not
+   call tools one by one; he typically instructs his main agent to use
+   research, planning, voting and iteration, and any other feature as needed.
+   Which tools that agent then calls is not recorded here.
+
+The owner then approved Gate A in chat the same day.

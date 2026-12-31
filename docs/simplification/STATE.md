@@ -15,20 +15,20 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                               |
-| ------------- | --------------------------------------------------------------------------------------------------- |
-| Phase         | 0 — baseline and inventory                                                                          |
-| Next item     | Gate A is ready for the owner. 0.6 needs a trial with a credential; 0.7 waits for the owner to file |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                    |
-| Open plan PRs | #7912 (0.3 unused-export sample)                                                                    |
+| Field         | Value                                                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase         | 1 — ablation. Gate A approved 2026-12-31                                                                                                                         |
+| Next item     | Phase 1 item 1.1. Item 1.3 waits for a dollar ceiling in the Budget table. Left from Phase 0: a first-run trial with a credential, and filing the drafted issues |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                 |
+| Open plan PRs | #7913 (Gate A approval and answers)                                                                                                                              |
 
 ## Gates
 
-| Gate | Covers            | Signed by | Vote or approval | Date |
-| ---- | ----------------- | --------- | ---------------- | ---- |
-| A    | Phase 0 inventory | unsigned  |                  |      |
-| B    | Phase 1 ablation  | unsigned  |                  |      |
-| C    | DECISIONS.md      | unsigned  |                  |      |
+| Gate | Covers            | Signed by | Vote or approval | Date       |
+| ---- | ----------------- | --------- | ---------------- | ---------- |
+| A    | Phase 0 inventory | owner     | Approval in chat | 2026-12-31 |
+| B    | Phase 1 ablation  | unsigned  |                  |            |
+| C    | DECISIONS.md      | unsigned  |                  |            |
 
 ## Budget
 
@@ -62,6 +62,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7910 | 0.2 pipeline comparison                       | 0         |
 | #7911 | 0.5 security documents                        | 0         |
 | #7912 | 0.3 unused-export sample                      | 0         |
+| #7913 | Gate A approval and answers                   | 0         |
 
 ## Log
 
@@ -106,3 +107,4 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the security-documents pass by review agents before publishing, not a `consensus_vote`. Corrected the rate-limit, resource-limit, sandbox-caller, redaction, timeout and RegExp-count rows. One further observation was reported to the owner privately.   |
 | 2026-12-31 | 0                  | Item 0.3: a sample of 20 of the 2,227 unused exports. For 14 the code is live and only a re-export line is unused; three are reached only by tests and three have no use at runtime. None of the 20 is in the public API list.                                                       |
 | 2026-12-31 | review             | QA and security review of the unused-export sample by review agents before publishing, not a `consensus_vote`. Corrected two classifications (an alias of a live constant; a schema loaded by name from a script) and the count of re-export lines.                                  |
+| 2026-12-31 | 0                  | The owner answered the Gate A questions in chat (retries on the graph; public-surface stability is a goal; weekly tool use left open) and approved Gate A. No dollar ceiling is set for Phase 1.                                                                                     |
