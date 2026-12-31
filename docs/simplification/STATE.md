@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| Phase         | 0 — baseline and inventory                                                                            |
-| Next item     | Finish 0.3 and 0.5; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                      |
-| Open plan PRs | #7910 (0.2 pipeline comparison)                                                                       |
+| Field         | Value                                                                                         |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| Phase         | 0 — baseline and inventory                                                                    |
+| Next item     | Finish 0.3; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                              |
+| Open plan PRs | #7911 (0.5 security documents)                                                                |
 
 ## Gates
 
@@ -60,6 +60,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7908 | 0.6 Node 24 trial                             | 0         |
 | #7909 | 0.2 dev pipeline trace                        | 0         |
 | #7910 | 0.2 pipeline comparison                       | 0         |
+| #7911 | 0.5 security documents                        | 0         |
 
 ## Log
 
@@ -100,3 +101,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the dev pipeline trace by review agents before publishing, not a `consensus_vote`. The draft called it the only engine with these stages; `run_pipeline` has the same list. Corrected, with the loops and the stage table.                                 |
 | 2026-12-31 | 0                  | Item 0.2: the legacy dev pipeline retries (re-plan, re-vote, re-implement); the graph templates run the same stages in one pass and stop on a failed stage. First Gate A question restated.                                                                                          |
 | 2026-12-31 | review             | QA and security review of the pipeline comparison by review agents before publishing, not a `consensus_vote`. Corrected the policy and no-quorum cells and the claim that edges alone would carry the retries. One difference between the paths was reported to the owner privately. |
+| 2026-12-31 | 0                  | Item 0.5: the four security documents read in full against the code. The older halves of two of them name classes, files, limits and workflows that are not in the repository.                                                                                                       |
+| 2026-12-31 | review             | QA and security review of the security-documents pass by review agents before publishing, not a `consensus_vote`. Corrected the rate-limit, resource-limit, sandbox-caller, redaction, timeout and RegExp-count rows. One further observation was reported to the owner privately.   |
