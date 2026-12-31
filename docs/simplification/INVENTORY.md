@@ -20,7 +20,7 @@ with no model credentials, so it covers static measurements only.
 | ---- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                                                                                                       |
 | 0.2  | mostly done | Import edges; the `orchestrate`, `run`, dev pipeline and graph pipeline paths read; downstream consumers in the organization. One difference between the pipeline paths was reported to the owner privately. Nothing was traced at runtime. |
-| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                                                                                                        |
+| 0.3  | mostly done | `knip` counts, one lead traced, six more directories found by import resolution, and a sample of 20 unused exports classified. The unused exported types are not sampled.                                                                   |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                                                                                               |
 | 0.5  | mostly done | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses. The four security documents are read in full against the code. Other prose is not covered.                                   |
 | 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.                                                                                         |
@@ -471,6 +471,51 @@ shape.
 
 Not checked: use by the other two packages, by scripts outside `src`, or by
 anything that loads a module from a computed path.
+
+### A sample of 20 unused exports
+
+`knip` lists its 2,227 unused exports in file-path order. Every 111th line was
+taken, starting at the 56th, which gives 20 names, all from
+`packages/nexus-agents/src`. Each was searched for by whole word in that
+package's source and tests, the other two packages, `scripts` and `website`.
+Nothing was run beyond `knip`.
+
+| What the search found                                                                           | Count | Names                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Live: another production file imports it directly, or it is an alias of a constant that is used | 11    | `SYSTEMD_BARE_METAL_MODULE`, `buildAgentStepOutput`, `TESTING_SKILLS`, `handleMemoryEvalCommand`, `modelSupportsAll`, `computeMajorityDirection`, `DEFAULT_EXTRACTION_CONFIG`, `sanitizeWorkerOutput`, `detectBackend`, `DEFAULT_EVALUATION_WEIGHTS`, `ISSUE_CATEGORY_DISPLAY_NAMES` |
+| Live in its own file; no other production file uses it                                          | 3     | `argmax`, `RATE_LIMIT_RETRY_DELAY_MS`, `SuggestResearchTasksInputSchema`                                                                                                                                                                                                             |
+| Referenced only by a test                                                                       | 3     | `AgentMessageRouter`, `RouterConfigSchema`, `safeJsonParseRecord`                                                                                                                                                                                                                    |
+| No use at runtime                                                                               | 3     | `CHARS_PER_TOKEN` (in `agents/context-manager-types.ts`), `UnsafeControlActionSchema`, `ScoreDistributionSchema`                                                                                                                                                                     |
+
+Notes on single names:
+
+- `ISSUE_CATEGORY_DISPLAY_NAMES` is only an alias made in `dogfooding/index.ts`.
+  The constant behind it is used.
+- `SuggestResearchTasksInputSchema` is also loaded by name from
+  `scripts/generate-tool-reference.ts`, which a word search finds and an
+  import search does not.
+- `ScoreDistributionSchema` is used once, to derive a type that nothing
+  consumes.
+- `CHARS_PER_TOKEN` appears in eight files, but five of them define their own
+  constant of the same name. The flagged export has no user.
+- `AgentMessageRouter` and its factory `createAgentMessageRouter` have no
+  caller outside their own 367-line file and its test.
+
+What the sample shows:
+
+- 18 of the 20 are reported at a re-export line and 2 at a definition. 15 of
+  the re-export lines are in an `index.ts` or `*-exports.ts` file.
+- For 14 of the 20 the code is live and only the re-export is unused.
+- Six of the 20 have no production use: three are reached only by tests and
+  three by nothing at runtime.
+- None of the 20 names appears in `api-surface.txt`, the generated list of
+  2,538 public symbols. The generator walks `src/index.ts`, and the package has
+  one entry point, so removing these re-exports would not change the published
+  API. That was checked for these 20 names only.
+
+A sample of 20 from 2,227 does not give a reliable percentage for the whole
+list. The list also holds entries from `eslint-rules` and `scripts`, which the
+sample did not hit. The 1,720 unused exported types were not sampled.
 
 ## 0.4 Usage evidence
 

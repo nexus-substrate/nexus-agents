@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                         |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| Phase         | 0 — baseline and inventory                                                                    |
-| Next item     | Finish 0.3; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                              |
-| Open plan PRs | #7911 (0.5 security documents)                                                                |
+| Field         | Value                                                                                               |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| Phase         | 0 — baseline and inventory                                                                          |
+| Next item     | Gate A is ready for the owner. 0.6 needs a trial with a credential; 0.7 waits for the owner to file |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                    |
+| Open plan PRs | #7912 (0.3 unused-export sample)                                                                    |
 
 ## Gates
 
@@ -61,6 +61,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7909 | 0.2 dev pipeline trace                        | 0         |
 | #7910 | 0.2 pipeline comparison                       | 0         |
 | #7911 | 0.5 security documents                        | 0         |
+| #7912 | 0.3 unused-export sample                      | 0         |
 
 ## Log
 
@@ -103,3 +104,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the pipeline comparison by review agents before publishing, not a `consensus_vote`. Corrected the policy and no-quorum cells and the claim that edges alone would carry the retries. One difference between the paths was reported to the owner privately. |
 | 2026-12-31 | 0                  | Item 0.5: the four security documents read in full against the code. The older halves of two of them name classes, files, limits and workflows that are not in the repository.                                                                                                       |
 | 2026-12-31 | review             | QA and security review of the security-documents pass by review agents before publishing, not a `consensus_vote`. Corrected the rate-limit, resource-limit, sandbox-caller, redaction, timeout and RegExp-count rows. One further observation was reported to the owner privately.   |
+| 2026-12-31 | 0                  | Item 0.3: a sample of 20 of the 2,227 unused exports. For 14 the code is live and only a re-export line is unused; three are reached only by tests and three have no use at runtime. None of the 20 is in the public API list.                                                       |
+| 2026-12-31 | review             | QA and security review of the unused-export sample by review agents before publishing, not a `consensus_vote`. Corrected two classifications (an alias of a live constant; a schema loaded by name from a script) and the count of re-export lines.                                  |
