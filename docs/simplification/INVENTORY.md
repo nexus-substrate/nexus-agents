@@ -206,45 +206,55 @@ organization were cloned at their default branch and searched for a dependency
 on `nexus-agents`, `nexus-council` or `nexus-memory`, for imports from them,
 and for calls to the CLI. Nothing in them was run.
 
-| Finding                            | Value                                                  |
-| ---------------------------------- | ------------------------------------------------------ |
-| Repositories that import a package | 7, all `nexus-eval-*`                                  |
-| Package imported                   | `nexus-agents` only, always from the package root      |
-| Distinct names imported            | 10                                                     |
-| Exported declarations here         | 2,539 in `api-surface.txt`                             |
-| Their development dependency       | `^2.33.1`, `^2.72.1` or `^2.79.0`                      |
-| Their peer dependency              | `>=` the same versions                                 |
-| Version in two lock files checked  | 2.178.1 (`nexus-eval-swebench`, `nexus-eval-template`) |
-| Version here                       | 15.5                                                   |
+| Finding                            | Value                                             |
+| ---------------------------------- | ------------------------------------------------- |
+| Repositories that import a package | 7, all `nexus-eval-*`                             |
+| Package imported                   | `nexus-agents` only, always from the package root |
+| Distinct names imported            | 14                                                |
+| Exported symbols here              | 2,538, from the header of `api-surface.txt`       |
+| Their development dependency       | `^2.33.1`, `^2.72.1` or `^2.79.0`                 |
+| Their peer dependency              | `>=` the same versions                            |
+| Version in all seven lock files    | 2.178.1                                           |
+| Version here                       | 15.5.0                                            |
+| Repositories that call the CLI     | None                                              |
 
-The ten names are `runBenchmark`, `createOpenAIAdapter`, `ok`, `err`, and the
-types `IModelAdapter`, `Result`, `ContentBlock`, `BenchmarkAdapter`,
-`BenchmarkRunContext` and `BenchmarkRunSummary`. All ten are still exported.
+The fourteen names are `runBenchmark`, `createOpenAIAdapter`,
+`createAgenticAdapter`, `ok`, `err`, and the types `IModelAdapter`, `Result`,
+`ContentBlock`, `BenchmarkAdapter`, `BenchmarkRunContext`,
+`BenchmarkRunSummary`, `AgentRunResult`, `AgenticToolCall` and
+`AgenticToolResult`. All fourteen are still exported.
 
 The seven are `nexus-eval-template`, `nexus-eval-swebench`,
 `nexus-eval-swebench-pro`, `nexus-eval-aider-polyglot`, `nexus-eval-atbench`,
 `nexus-eval-livecodebench` and `nexus-eval-tau-bench`. A caret range on major
-version 2 does not admit later majors, so these repositories are developed
-and tested against a release thirteen majors behind. Their peer range admits
-15, and nothing in them tests it. The weekly Ecosystem Smoke workflow is the
-check meant to cover that gap; four of its last five runs failed
-([CI_SPEEDUP.md](./CI_SPEEDUP.md)).
+version 2 does not admit later majors, and every lock file resolves 2.178.1,
+so these repositories build against a release thirteen majors behind. Their
+peer range admits 15, and nothing in them tests it.
+
+Nothing found tests the current release against these consumers. The weekly
+Ecosystem Smoke workflow installs each target from the target's own lock
+file, so for these repositories it would exercise 2.178.1. Fixes shipped
+since major version 2, security fixes included, are not exercised there. In
+`nexus-eval-swebench` the dependency-update configuration ignores major
+updates, so it will not propose the move.
 
 Ten repositories import nothing: `codebase-intel`, `issue-sentinel`,
 `memory-bench`, `model-showdown`, `research-to-action`, `routing-oracle`,
 `spec-factory`, `workflow-runner`, `nexus-toolkit` and `repo-health-report`.
-The last two each have one file that calls the CLI, as does
-`nexus-eval-atbench`.
+Three files across the clones mention the CLI in a comment or a README; none
+calls it.
 
-Within the organization, known code depends on ten exported names. That is
-evidence about how wide the public surface needs to be. It does not make the
-rest removable: removing exported API is an owner decision, and consumers
-outside this search are invisible to it.
+Within the organization, known code depends on fourteen exported names. That
+is evidence about how wide the public surface needs to be. It does not make
+the rest removable: removing exported API is an owner decision, and consumers
+outside this search are invisible to it. This plan does not write to those
+repositories.
 
 Not checked: two private repositories, four other public ones
 (`secure-language-stacks`, `siteprobe`, `deterministic-agent-runtime`,
 `.github`), dependents on npm outside the organization, the owner's other
-organizations, and anyone using the MCP server, who imports nothing.
+organizations, anyone using the MCP server, who imports nothing, and which
+repositories carry the topic Ecosystem Smoke selects by.
 
 ## 0.3 Candidate dead code
 
