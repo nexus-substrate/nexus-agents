@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                            |
-| ------------- | -------------------------------- |
-| Phase         | 0 — baseline and inventory       |
-| Next item     | 0.1                              |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0 |
-| Open plan PRs | none                             |
+| Field         | Value                                                                  |
+| ------------- | ---------------------------------------------------------------------- |
+| Phase         | 0 — baseline and inventory                                             |
+| Next item     | 0.4 (needs local data); finish 0.1 test count, 0.2, 0.3, 0.5, 0.6, 0.7 |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                       |
+| Open plan PRs | #7894 (inventory)                                                      |
 
 ## Gates
 
@@ -41,11 +41,16 @@ in every PR.
 
 Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 
-| PR  | Item | Net lines |
-| --- | ---- | --------- |
+| PR    | Item                  | Net lines |
+| ----- | --------------------- | --------- |
+| #7892 | plan                  | 0         |
+| #7894 | 0.1 to 0.6 first pass | 0         |
 
 ## Log
 
-| Date       | Item | What happened                        |
-| ---------- | ---- | ------------------------------------ |
-| 2026-12-30 | plan | Plan and state files added, no code. |
+| Date       | Item               | What happened                                                                                                                           |
+| ---------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | plan               | Plan and state files added, no code.                                                                                                    |
+| 2026-12-30 | 0.1                | Baseline metrics recorded in INVENTORY.md, except test count by case.                                                                   |
+| 2026-12-30 | 0.2, 0.3, 0.5, 0.6 | First pass from a cloud checkout; see the coverage table in INVENTORY.md.                                                               |
+| 2026-12-31 | review             | Independent QA and security review of #7894 by review agents, not a `consensus_vote`. Security clean; nine QA findings fixed in the PR. |
