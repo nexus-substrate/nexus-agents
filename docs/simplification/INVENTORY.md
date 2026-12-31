@@ -277,10 +277,15 @@ files.
 | `docs/getting-started/PLUGIN_INSTALL.md:3`                | 33 skills                                                        | 34                                                |
 | `docs/v2/01-as-is-architecture.md:133`, `:151`            | 21 tools, 13 skills, titled "as-is"                              | 47 and 34; indexed as Approved, not as historical |
 | `docs/v2/04-v2-architecture-pipeline-os.md:23`            | "20+ tools", indexed as Approved                                 | 47                                                |
-| `docs/architecture/system-map.md:19`                      | 29 MCP tools                                                     | 47                                                |
-| `docs/ALIGNMENT_ROADMAP.md:87`                            | 30 MCP tools registered                                          | 47                                                |
+| `docs/architecture/system-map.md:19`                      | An MCP tool count of 29                                          | 47                                                |
+| `docs/ALIGNMENT_ROADMAP.md:87`                            | An MCP tool count of 30                                          | 47                                                |
 | `docs/distribution/LISTING_SUBMISSIONS.md:23`             | 30 tools                                                         | 47                                                |
 | `docs/getting-started/YOUR_FIRST_RUN.md:38`, `TOUR.md:34` | Sample output shows `nexus-agents v11.1.3`                       | 15.5                                              |
+
+The `Docs Content Drift` gate checks stated tool counts, and it failed this
+page for quoting two of the stale ones. It does not catch them at their
+source: the stale lines are worded or laid out differently from the phrase it
+searches for.
 
 `docs/ALIGNMENT_ROADMAP.md` gives two different versions for the same package.
 Its lines 83 and 87 sit under a heading dated 2026-04-18, so they are a dated
