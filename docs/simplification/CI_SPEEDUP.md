@@ -198,20 +198,20 @@ from the barrel through value imports.
 | Test files loading 200 or more modules | 1,156  | 326   |
 | Median test-file closure, modules      | 250    | 79    |
 
-A second run after the change, on `290ecec`, was slower throughout, test time included:
+Two more runs after the change:
 
-| CI vitest, seconds | Before, `4e34686` | After, `60d149e` | After, `290ecec` |
-| ------------------ | ----------------- | ---------------- | ---------------- |
-| import             | 1,309.8           | 736.8            | 987.9            |
-| tests              | 701.2             | 621.9            | 787.2            |
-| wall time          | 717.0             | 524.9            | 667.2            |
-| import over tests  | 1.87              | 1.18             | 1.25             |
+| CI vitest, seconds | Before, `4e34686` | After, `60d149e` | After, `290ecec` | After, `f9f2412` |
+| ------------------ | ----------------- | ---------------- | ---------------- | ---------------- |
+| import             | 1,309.8           | 736.8            | 987.9            | 640.8            |
+| tests              | 701.2             | 621.9            | 787.2            | 566.9            |
+| wall time          | 717.0             | 524.9            | 667.2            | 461.3            |
+| import over tests  | 1.87              | 1.18             | 1.25             | 1.13             |
 
-Import time relative to test time fell by about a third in both runs. The
-wall-time saving was about 190 seconds in one run and about 50 in the other,
-so it is not settled. The `Test` job took 9.6 and 12.2 minutes on those two
-heads; four earlier heads took 11.1 to 16.3 minutes. The owner approved the
-merge; no `consensus_vote` was run.
+Import time relative to test time fell by a third or more in all three runs.
+The wall-time saving against the one run before the change was about 190, 50
+and 255 seconds, so it is a range and not a number. The `Test` job took 9.6,
+12.2 and 8.5 minutes on those heads; four earlier heads took 11.1 to 16.3
+minutes. The owner approved the merge; no `consensus_vote` was run.
 
 No second edge of this kind was found. The test files that still load many
 modules enter through many different modules, each used by about twenty tests

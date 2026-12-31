@@ -19,8 +19,8 @@ with no model credentials, so it covers static measurements only.
 | Item | Status      | Note                                                                                                                                           |
 | ---- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                          |
-| 0.2  | first pass  | From import edges only. No runtime tracing.                                                                                                    |
-| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                                                                                   |
+| 0.2  | first pass  | From import edges, plus one traced path through `orchestrate`. No runtime tracing.                                                             |
+| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                           |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                  |
 | 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered. |
 | 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                                                                                     |
@@ -96,6 +96,38 @@ Other observations, all from import edges:
 Not done: listing downstream consumers in the `nexus-eval-*` and toolkit
 repositories.
 
+### In `orchestrate`, six patterns reach two executors
+
+Traced on 2026-12-31 at `ba19b02`, by reading the code. Nothing was run.
+
+The workflow router returns one of six patterns: `sequential`, `wave`,
+`graph`, `consensus`, `aflow` and `puppeteer`
+(`orchestration/workflow-router-types.ts:18`). The `orchestrate` tool turns
+the pattern into an executor with `mapPatternToOrchestratorType`
+(`mcp/tools/orchestrate-types.ts:204`): `puppeteer` gets the puppeteer
+executor and every other pattern gets the generic orchestrator. The call that
+runs the task passes `{ type: 'task', task }` and an empty context
+(`mcp/tools/orchestrate.ts:724`, `:773`), so the pattern does not reach the
+executor. A test pins the mapping for `aflow`
+(`mcp/tools/orchestrate.test.ts:748`), so the mapping is deliberate.
+
+Three consequences for the plan:
+
+- **Five pattern names are one execution path in this tool.** They differ in
+  the record, not in what runs.
+- **The record can describe work that did not happen.** The router's rule for
+  a novel, complex task returns `aflow` with the reasoning "Novel complex task
+  — AFlow MCTS explores solution space" (`orchestration/workflow-router.ts:298`).
+  No non-test source branches on `aflow`, and the AFlow module has no importer
+  outside its re-export file.
+- **Outcomes are recorded per pattern** (`recordRouterOutcome` in
+  `mcp/tools/orchestrate.ts`), so the router keeps separate success rates for
+  names that run the same code.
+
+Not checked: whether the `run` entry point or the dev pipeline treats any of
+these patterns differently, and whether the generic orchestrator behaves
+differently by task shape in a way that matches a pattern by other means.
+
 ## 0.3 Candidate dead code
 
 `pnpm exec knip` with the repository configuration reports:
@@ -150,6 +182,41 @@ A case-insensitive search for `not on the live`, `never invoked`,
 `not yet wired`, `unwired` and the hourglass marker finds nine lines across
 `ARCHITECTURE.md`, `CLAUDE.md` and three files in `docs/architecture/`. They
 were counted, not reviewed.
+
+### More leads: directories with no importer outside a re-export file
+
+Found on 2026-12-31 at `ba19b02` by resolving every relative import in
+`packages/nexus-agents/src`, type-only and dynamic imports included. A
+directory is listed when no non-test file outside it imports from it, other
+than an `index.ts`, a `*-exports.ts` file or a file under `exports/`.
+
+| Directory                 | Source lines | Test lines | Value exports in `api-surface.txt` |
+| ------------------------- | ------------ | ---------- | ---------------------------------- |
+| `workflows/aflow`         | 2,758        | 5,244      | 0 of 61                            |
+| `agents/reasoning`        | 2,108        | 2,698      | 27 of 53                           |
+| `workflows/self-evolving` | 1,641        | 2,914      | 0 of 33                            |
+| `security/safety-bench`   | 1,408        | 2,037      | 31 of 31                           |
+| `agents/agentic`          | 951          | 668        | 3 of 3                             |
+| `agents/output-schemas`   | 167          | 192        | 0 of 7                             |
+
+`agents/coordination`, traced above, has the same shape. `agents/output-schemas`
+has no importer at all, re-export files included.
+
+These are candidates for the wire-or-delete decision in item 5.1, not
+deletions. The directories with entries in `api-surface.txt` are public API,
+so removing them is an owner decision whatever Gate C says.
+`security/safety-bench` is a benchmark inside the package; the operating rules
+place benchmark harnesses in separate repositories.
+
+Seven more directories have one or two importers outside themselves and more
+than 800 source lines: `agents/skills` (5,891 lines), `agents/orchestration`
+(5,795), `mcp/safety` (2,731), `cli/hooks` (2,208), `agents/self-improving`
+(2,046), `security/sandbox` (1,671) and `agents/resilience` (992). Each is
+reached from a CLI or server wiring file. They are wired, so they are not dead
+code; they are listed because each hangs from a single entry point.
+
+Not checked: use by the other two packages, by scripts outside `src`, or by
+anything that loads a module from a computed path.
 
 ## 0.4 Usage evidence
 
