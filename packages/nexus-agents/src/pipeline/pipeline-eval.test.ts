@@ -106,11 +106,23 @@ describe('Pipeline Eval — Classification Accuracy', () => {
     });
   }
 
-  it('classification completes in < 5ms per task', () => {
+  // The budget guards against classification gaining I/O or a model call. It
+  // is judged on the median of repeated samples: one sample measured 5.14 ms
+  // on a loaded CI runner while the function itself was unchanged.
+  it('classification stays under a 5ms median per task', () => {
+    const SAMPLES = 25;
+    const BUDGET_MS = 5;
+    expect(cases.length).toBeGreaterThan(0);
     for (const c of cases) {
-      const start = performance.now();
-      classifyTask(c.task);
-      expect(performance.now() - start).toBeLessThan(5);
+      const durations: number[] = [];
+      for (let i = 0; i < SAMPLES; i += 1) {
+        const start = performance.now();
+        classifyTask(c.task);
+        durations.push(performance.now() - start);
+      }
+      durations.sort((a, b) => a - b);
+      const median = durations[Math.floor(SAMPLES / 2)];
+      expect(median, `median for "${c.desc}"`).toBeLessThan(BUDGET_MS);
     }
   });
 });
