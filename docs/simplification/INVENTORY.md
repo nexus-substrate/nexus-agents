@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                          |
-| ---- | ----------- | ------------------------------------------------------------- |
-| 0.1  | partial     | Baseline metrics below. Test count by case not measured.      |
-| 0.2  | first pass  | From import edges only. No runtime tracing.                   |
-| 0.3  | leads only  | `knip` counts. No item was traced to prove it is unreachable. |
-| 0.4  | not started | Needs the OutcomeStore and traces on the owner's machine.     |
-| 0.5  | partial     | Four top-level documents checked, not the whole tree.         |
-| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.    |
-| 0.7  | not started | Epic and child issues not filed.                              |
+| Item | Status      | Note                                                                          |
+| ---- | ----------- | ----------------------------------------------------------------------------- |
+| 0.1  | partial     | Baseline metrics below. Test count by case not measured.                      |
+| 0.2  | first pass  | From import edges only. No runtime tracing.                                   |
+| 0.3  | leads only  | `knip` counts. No item was traced to prove it is unreachable.                 |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data. |
+| 0.5  | partial     | Four top-level documents checked, not the whole tree.                         |
+| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                    |
+| 0.7  | not started | Epic and child issues not filed.                                              |
 
 ## 0.1 Baseline metrics
 
@@ -119,6 +119,89 @@ A case-insensitive search for `not on the live`, `never invoked`,
 `not yet wired`, `unwired` and the hourglass marker finds nine lines across
 `ARCHITECTURE.md`, `CLAUDE.md` and three files in `docs/architecture/`. They
 were counted, not reviewed.
+
+## 0.4 Usage evidence
+
+Read on 2026-12-31 from the owner's machine: the `learning`, `voting`,
+`mcp-telemetry` and `token-ledger` stores under `~/.nexus-agents`. The records
+run from 2026-12-22 to 2026-12-30, eight days, not the ninety the plan asked
+for. Earlier records were not present. Only aggregate counts are published
+here.
+
+Not read: `sessions`, `audit`, `checkpoints`, `memory`, `research`,
+`governance`, `models-dev` and `auth`. Strategy runs may be recorded in those,
+so the absence of a strategy below is not proof it was unused.
+
+### What the stores show
+
+| Record                           | Count | Breakdown                                |
+| -------------------------------- | ----- | ---------------------------------------- |
+| Outcome records                  | 371   | 347 consensus, 20 manual, 4 delegate     |
+| Gate decisions with cost records | 244   | 177 `consensus_vote`, 67 `pr_review`     |
+| Vote proposals                   | 159   | 148 approved, 11 rejected                |
+| Timeout-mismatch events          | 19    | 17 `consensus_vote`, 2 `orchestrate`     |
+| Token-ledger entries             | 2     | both `context-retriever`                 |
+| Distilled routing rules          | 0     | `rules.json` reports 0 eligible outcomes |
+
+- **Consensus voting is nearly all of the recorded activity.** 94% of outcome
+  records come from votes. The 20 manual records share one timestamp and a zero
+  duration. Four records come from delegated work within three minutes on
+  2026-12-27.
+- **The learning loop had nothing to learn from.** With 0 eligible outcomes it
+  produced no rules in this window.
+- **No record in these four stores comes from `run_dev_pipeline`,
+  `run_pipeline`, `run_graph_workflow`, `run_workflow` or `execute_spec`.**
+
+### What the votes look like
+
+| Measure                             | Value                              |
+| ----------------------------------- | ---------------------------------- |
+| Quick panel (3 voters)              | 123 of 159 proposals               |
+| Full panel (7 voters; 2 ran with 6) | 36 of 159 proposals                |
+| Unanimous                           | 91 of 159 (57%)                    |
+| Approved with at least one dissent  | 57 of 159 (36%)                    |
+| Rejected                            | 11 of 159 (7%)                     |
+| Individual votes                    | 512 approve, 102 reject, 5 abstain |
+
+A unanimous approval is the single most common result, 83 quick-panel
+proposals among them. Whether the 57 dissents on approved proposals changed
+what was built is not recorded here and was not examined.
+
+### Configured and observed voter models differ
+
+Each vote records the model the seat was configured for and the model observed
+answering.
+
+| Configured           | Observed             | Votes |
+| -------------------- | -------------------- | ----- |
+| `gemini-4-neon-high` | `claude-fable-5`     | 110   |
+| `gemini-4-neon-high` | `gemini-4-neon-high` | 2     |
+| `gemini-3.8-flash`   | `gpt-6.1-sol`        | 14    |
+| `gemini-3.8-flash`   | `claude-fable-5`     | 13    |
+| all other seats      | same as configured   | 480   |
+
+137 of 139 Gemini-configured votes were answered by another vendor's model.
+As a result 139 proposals were decided by two vendors, 18 by one, and 2 by
+three. Why the Gemini seats fell back was not investigated. The effect is that
+the panel was less diverse than its configuration says, and the record does
+state it.
+
+### What the gates cost in tokens
+
+All 244 decisions ran in `plan` billing mode, so recorded cost is zero and the
+dollar cost is unmeasured. Token counts were recorded.
+
+| Gate             | Decisions | Tokens, uncached | Mean per decision | Cache tokens |
+| ---------------- | --------- | ---------------- | ----------------- | ------------ |
+| `consensus_vote` | 177       | 28.9 million     | 164 thousand      | 63.3 million |
+| `pr_review`      | 67        | 19.8 million     | 295 thousand      | 53.2 million |
+
+### What this does and does not answer
+
+It answers part of Gate A question 3: in this window the tools with recorded
+use were `consensus_vote`, `pr_review`, `orchestrate` and the delegate path.
+It does not answer question 1. No engine has recorded use here, so usage data
+from these stores cannot choose between them.
 
 ## 0.5 Doc drift
 
