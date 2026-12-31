@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 0 — baseline and inventory                                       |
 | Next item     | Finish 0.1 test count, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                 |
-| Open plan PRs | #7896 (usage evidence, 0.4)                                      |
+| Open plan PRs | coordination trace (0.3)                                         |
 
 ## Gates
 
@@ -57,3 +57,4 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | Independent QA and security review of #7894 by review agents, not a `consensus_vote`. Security clean; nine QA findings fixed in the PR. |
 | 2026-12-31 | 0.4                | Usage evidence added from four local stores covering eight days. Partial: strategy-run stores not read.                                 |
 | 2026-12-31 | review             | QA and security review of #7896 by review agents, not a `consensus_vote`. No data exposure; findings fixed in the PR.                   |
+| 2026-12-31 | 0.3                | Traced the `agents/coordination` lead: no importer outside its barrels.                                                                 |

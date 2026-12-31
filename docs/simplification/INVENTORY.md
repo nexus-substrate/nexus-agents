@@ -20,7 +20,7 @@ with no model credentials, so it covers static measurements only.
 | ---- | ----------- | ----------------------------------------------------------------------------- |
 | 0.1  | partial     | Baseline metrics below. Test count by case not measured.                      |
 | 0.2  | first pass  | From import edges only. No runtime tracing.                                   |
-| 0.3  | leads only  | `knip` counts. No item was traced to prove it is unreachable.                 |
+| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                  |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data. |
 | 0.5  | partial     | Four top-level documents checked, not the whole tree.                         |
 | 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                    |
@@ -114,6 +114,30 @@ These are leads, not findings. An export `knip` calls unused may be public API,
 may be used inside its own file, or may be reached dynamically. None was traced.
 The `agents` total is the place to start, and `agents/coordination` above is a
 concrete first case.
+
+### First traced lead: `agents/coordination`
+
+Traced on 2026-12-31 at `03eabc6`. The module is the scaling and coordination
+predictor described in `docs/design/scaling-coordination-predictor.md`.
+
+| Measure                                            | Value |
+| -------------------------------------------------- | ----- |
+| Source lines (five files)                          | 1,763 |
+| Test lines (four files)                            | 1,159 |
+| Exported symbols                                   | 50    |
+| Files importing the module, other than its barrels | 0     |
+| Its symbols listed in `api-surface.txt`            | 0     |
+
+The only importers are `agents/coordination-exports.ts` and, through it,
+`agents/index.ts`. No other file under `packages/nexus-agents/src` imports
+from the module or from that barrel by any of its names. Three of its export
+names (`ModelCapability`, `ModelCapabilitySchema`, `calculateConfidence`) also
+occur elsewhere, but those are separate declarations in `config/`, `agents/ictm`
+and `context/`, not imports of these.
+
+So the predictor is reached only by its own tests. It is a candidate for
+deletion under Phase 5 item 5.1, subject to Gate C. Not checked: dynamic
+imports by string, and use by the `nexus-eval-*` or toolkit repositories.
 
 A case-insensitive search for `not on the live`, `never invoked`,
 `not yet wired`, `unwired` and the hourglass marker finds nine lines across
