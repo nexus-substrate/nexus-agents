@@ -475,38 +475,47 @@ anything that loads a module from a computed path.
 ### A sample of 20 unused exports
 
 `knip` lists its 2,227 unused exports in file-path order. Every 111th line was
-taken, starting at the 56th, which gives 20 names from across the package.
-Each was searched for by whole word in the package's source and tests, the
-other two packages, `scripts` and `website`. Nothing was run beyond `knip`.
+taken, starting at the 56th, which gives 20 names, all from
+`packages/nexus-agents/src`. Each was searched for by whole word in that
+package's source and tests, the other two packages, `scripts` and `website`.
+Nothing was run beyond `knip`.
 
-| What the search found                                                            | Count | Names                                                                                                                                                                                                                                                |
-| -------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Another production file imports it directly; the unused part is a re-export line | 10    | `SYSTEMD_BARE_METAL_MODULE`, `buildAgentStepOutput`, `TESTING_SKILLS`, `handleMemoryEvalCommand`, `modelSupportsAll`, `computeMajorityDirection`, `DEFAULT_EXTRACTION_CONFIG`, `sanitizeWorkerOutput`, `detectBackend`, `DEFAULT_EVALUATION_WEIGHTS` |
-| Used only inside the file that defines it                                        | 4     | `argmax`, `RATE_LIMIT_RETRY_DELAY_MS`, `SuggestResearchTasksInputSchema`, `ScoreDistributionSchema`                                                                                                                                                  |
-| Referenced only by a test                                                        | 3     | `AgentMessageRouter`, `RouterConfigSchema`, `safeJsonParseRecord`                                                                                                                                                                                    |
-| No reference beyond the definition and re-exports                                | 3     | `CHARS_PER_TOKEN` (in `agents/context-manager-types.ts`), `ISSUE_CATEGORY_DISPLAY_NAMES`, `UnsafeControlActionSchema`                                                                                                                                |
+| What the search found                                                                           | Count | Names                                                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Live: another production file imports it directly, or it is an alias of a constant that is used | 11    | `SYSTEMD_BARE_METAL_MODULE`, `buildAgentStepOutput`, `TESTING_SKILLS`, `handleMemoryEvalCommand`, `modelSupportsAll`, `computeMajorityDirection`, `DEFAULT_EXTRACTION_CONFIG`, `sanitizeWorkerOutput`, `detectBackend`, `DEFAULT_EVALUATION_WEIGHTS`, `ISSUE_CATEGORY_DISPLAY_NAMES` |
+| Live in its own file; no other production file uses it                                          | 3     | `argmax`, `RATE_LIMIT_RETRY_DELAY_MS`, `SuggestResearchTasksInputSchema`                                                                                                                                                                                                             |
+| Referenced only by a test                                                                       | 3     | `AgentMessageRouter`, `RouterConfigSchema`, `safeJsonParseRecord`                                                                                                                                                                                                                    |
+| No use at runtime                                                                               | 3     | `CHARS_PER_TOKEN` (in `agents/context-manager-types.ts`), `UnsafeControlActionSchema`, `ScoreDistributionSchema`                                                                                                                                                                     |
 
-Three things follow for the sample.
+Notes on single names:
 
-- 16 of the 20 are reported at a re-export line in an `index.ts` or
-  `*-exports.ts` file, and 4 at the defining file. For half the sample the
-  code is live and only the re-export is unused. The count of 2,227 is mostly
-  a count of unused re-export lines, not of dead code.
-- None of the 20 names appears in `api-surface.txt`, the generated list of
-  2,538 public symbols. Removing these re-exports would not change the
-  published API. That was checked for these 20 names only.
+- `ISSUE_CATEGORY_DISPLAY_NAMES` is only an alias made in `dogfooding/index.ts`.
+  The constant behind it is used.
+- `SuggestResearchTasksInputSchema` is also loaded by name from
+  `scripts/generate-tool-reference.ts`, which a word search finds and an
+  import search does not.
+- `ScoreDistributionSchema` is used once, to derive a type that nothing
+  consumes.
+- `CHARS_PER_TOKEN` appears in eight files, but five of them define their own
+  constant of the same name. The flagged export has no user.
+- `AgentMessageRouter` and its factory `createAgentMessageRouter` have no
+  caller outside their own 367-line file and its test.
+
+What the sample shows:
+
+- 18 of the 20 are reported at a re-export line and 2 at a definition. 15 of
+  the re-export lines are in an `index.ts` or `*-exports.ts` file.
+- For 14 of the 20 the code is live and only the re-export is unused.
 - Six of the 20 have no production use: three are reached only by tests and
-  three by nothing. `AgentMessageRouter` is the largest of them: the class and
-  its factory `createAgentMessageRouter` have no caller outside their own file
-  and its test.
+  three by nothing at runtime.
+- None of the 20 names appears in `api-surface.txt`, the generated list of
+  2,538 public symbols. The generator walks `src/index.ts`, and the package has
+  one entry point, so removing these re-exports would not change the published
+  API. That was checked for these 20 names only.
 
-`CHARS_PER_TOKEN` shows why a name search alone is not enough: five other
-files define their own constant of the same name, so the word appears in eight
-files while the flagged export has no user.
-
-A sample of 20 from 2,227 supports "a large share are re-export lines". It does
-not give a reliable percentage. The 1,720 unused exported types were not
-sampled.
+A sample of 20 from 2,227 does not give a reliable percentage for the whole
+list. The list also holds entries from `eslint-rules` and `scripts`, which the
+sample did not hit. The 1,720 unused exported types were not sampled.
 
 ## 0.4 Usage evidence
 
