@@ -96,37 +96,47 @@ Other observations, all from import edges:
 Not done: listing downstream consumers in the `nexus-eval-*` and toolkit
 repositories.
 
-### In `orchestrate`, six patterns reach two executors
+### In `orchestrate`, the routed pattern does not choose the executor
 
 Traced on 2026-12-31 at `ba19b02`, by reading the code. Nothing was run.
 
-The workflow router returns one of six patterns: `sequential`, `wave`,
-`graph`, `consensus`, `aflow` and `puppeteer`
-(`orchestration/workflow-router-types.ts:18`). The `orchestrate` tool turns
-the pattern into an executor with `mapPatternToOrchestratorType`
-(`mcp/tools/orchestrate-types.ts:204`): `puppeteer` gets the puppeteer
-executor and every other pattern gets the generic orchestrator. The call that
-runs the task passes `{ type: 'task', task }` and an empty context
-(`mcp/tools/orchestrate.ts:724`, `:773`), so the pattern does not reach the
-executor. A test pins the mapping for `aflow`
-(`mcp/tools/orchestrate.test.ts:748`), so the mapping is deliberate.
+The workflow router's type has six patterns: `sequential`, `wave`, `graph`,
+`consensus`, `aflow` and `puppeteer` (`orchestration/workflow-router-types.ts:18`).
+The `orchestrate` tool calls the router with the task description only
+(`mcp/tools/orchestrate.ts:477`). From that call:
 
-Three consequences for the plan:
+- **Four patterns are reachable:** `sequential`, `wave`, `graph` and
+  `consensus`. `aflow` needs an `isNovel` signal
+  (`orchestration/workflow-router.ts:299`) that only the `run` tool sets
+  (`mcp/tools/run-tool.ts:211`). `puppeteer` is returned only when a caller
+  forces it (`workflow-router.ts:245`), and no non-test source does.
+- **All four reach one executor.** `mapPatternToOrchestratorType`
+  (`mcp/tools/orchestrate-types.ts:204`) sends `puppeteer` to the puppeteer
+  executor and everything else to the generic orchestrator. The call that runs
+  the task passes `{ type: 'task', task }` and an empty context
+  (`orchestrate.ts:724`, `:773`), so the pattern does not reach the executor.
+  It reaches logs, the tool's output and an outcome record.
+- **A simple task runs nothing.** When the analysis says `simple`, the tool
+  returns a canned analysis without calling an executor (`orchestrate.ts:606`).
+- **The outcome record is not used.** The router's own header says `route()`
+  never reads recorded outcomes (`workflow-router.ts:55`), and `orchestrate`
+  builds a new router on each call, so the per-pattern record is discarded.
 
-- **Five pattern names are one execution path in this tool.** They differ in
-  the record, not in what runs.
-- **The record can describe work that did not happen.** The router's rule for
-  a novel, complex task returns `aflow` with the reasoning "Novel complex task
-  — AFlow MCTS explores solution space" (`orchestration/workflow-router.ts:298`).
-  No non-test source branches on `aflow`, and the AFlow module has no importer
-  outside its re-export file.
-- **Outcomes are recorded per pattern** (`recordRouterOutcome` in
-  `mcp/tools/orchestrate.ts`), so the router keeps separate success rates for
-  names that run the same code.
+So in this tool the pattern is a label on the output. That is a
+simplification lead: four names, one path.
 
-Not checked: whether the `run` entry point or the dev pipeline treats any of
-these patterns differently, and whether the generic orchestrator behaves
-differently by task shape in a way that matches a pattern by other means.
+Not established: whether a record can name AFlow while other code runs. The
+router's rule for `aflow` carries the reasoning "Novel complex task — AFlow
+MCTS explores solution space" (`workflow-router.ts:305`), the AFlow module has
+no importer outside its re-export file, and
+`orchestration/strategy-manifest-registry.ts:166` maps `wave`, `aflow` and
+`puppeteer` to the `orchestrate` strategy for `run`. Whether `run` with
+`isNovel` then reports that reasoning for work the generic orchestrator does
+was not traced. If it does, that is a decision record that misdescribes what
+ran. Routing fields were not found in the hash-chained audit log.
+
+Not checked: the `run` path, the dev pipeline, and the generic orchestrator's
+internals.
 
 ## 0.3 Candidate dead code
 
@@ -206,14 +216,18 @@ These are candidates for the wire-or-delete decision in item 5.1, not
 deletions. The directories with entries in `api-surface.txt` are public API,
 so removing them is an owner decision whatever Gate C says.
 `security/safety-bench` is a benchmark inside the package; the operating rules
-place benchmark harnesses in separate repositories.
+place benchmark harnesses in separate repositories. Moving or removing it is
+an owner decision, because it is exported.
 
 Seven more directories have one or two importers outside themselves and more
 than 800 source lines: `agents/skills` (5,891 lines), `agents/orchestration`
 (5,795), `mcp/safety` (2,731), `cli/hooks` (2,208), `agents/self-improving`
-(2,046), `security/sandbox` (1,671) and `agents/resilience` (992). Each is
-reached from a CLI or server wiring file. They are wired, so they are not dead
-code; they are listed because each hangs from a single entry point.
+(2,046), `security/sandbox` (1,671) and `agents/resilience` (992). They are
+wired, so they are not dead code and not candidates for item 5.1. They are
+listed only because each has few entry points. `security/sandbox` (command
+allowlist and environment sanitizer) and `mcp/safety` (hazard analysis at
+tool registration) are security controls; few importers is their expected
+shape.
 
 Not checked: use by the other two packages, by scripts outside `src`, or by
 anything that loads a module from a computed path.
