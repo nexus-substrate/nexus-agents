@@ -170,14 +170,14 @@ proposals 1 to 3.
 
 Recorded 2026-12-31, after the proposals above were tried.
 
-| Proposal                | Outcome                                                                   |
-| ----------------------- | ------------------------------------------------------------------------- |
-| 1. Shard the tests      | Blocked on an owner decision; see below                                   |
-| 2. Cut import cost      | Done in #7901; vitest wall time 717 s to 525 s, one run each              |
-| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                   |
-| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples             |
-| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md) |
-| 6. Scheduled workflows  | Not started                                                               |
+| Proposal                | Outcome                                                                     |
+| ----------------------- | --------------------------------------------------------------------------- |
+| 1. Shard the tests      | Blocked on an owner decision; see below                                     |
+| 2. Cut import cost      | Done in #7901; about a third less import work; wall-time saving not settled |
+| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                     |
+| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples               |
+| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md)   |
+| 6. Scheduled workflows  | Not started                                                                 |
 
 ### Proposal 2: one re-export carried most of the import cost
 
@@ -192,14 +192,11 @@ Pull request #7901 removed that re-export. No caller used it, and the package's 
 is unchanged. A test now fails if any `cli-adapters` module becomes reachable
 from the barrel through value imports.
 
-| Measure                                | Before  | After |
-| -------------------------------------- | ------- | ----- |
-| Core barrel closure, modules           | 247     | 72    |
-| Test files loading 200 or more modules | 1,156   | 326   |
-| Median test-file closure, modules      | 250     | 79    |
-| CI vitest import total, seconds        | 1,309.8 | 736.8 |
-| CI vitest tests total, seconds         | 701.2   | 621.9 |
-| CI vitest wall time, seconds           | 717.0   | 524.9 |
+| Measure                                | Before | After |
+| -------------------------------------- | ------ | ----- |
+| Core barrel closure, modules           | 247    | 72    |
+| Test files loading 200 or more modules | 1,156  | 326   |
+| Median test-file closure, modules      | 250    | 79    |
 
 A second run after the change, on `290ecec`, was slower throughout, test time included:
 

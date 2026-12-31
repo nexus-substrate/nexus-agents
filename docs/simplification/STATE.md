@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                       |
-| ------------- | ------------------------------------------- |
-| Phase         | 0 — baseline and inventory                  |
-| Next item     | Finish 0.2, 0.3, 0.4, 0.6, 0.7; then Gate A |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0            |
-| Open plan PRs | 0.5 doc drift list                          |
+| Field         | Value                                            |
+| ------------- | ------------------------------------------------ |
+| Phase         | 0 — baseline and inventory                       |
+| Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
+| Open plan PRs | #7903 (0.5 doc drift list)                       |
 
 ## Gates
 
@@ -52,7 +52,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7900 | Timing test on a median (CI proposal 4)       | 0         |
 | #7901 | Core barrel re-export removed (CI proposal 2) | +1        |
 | #7902 | CI results write-up                           | 0         |
-| next  | 0.5 doc drift list                            | 0         |
+| #7903 | 0.5 doc drift list                            | 0         |
 
 ## Log
 
@@ -78,3 +78,4 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | CI                 | Results, the slow-file verdicts and the sharding blocker recorded in CI_SPEEDUP.md. Sharding needs an owner decision on `governance/required-jobs.json`.                                    |
 | 2026-12-31 | review             | QA and security review of #7902 by review agents, not a `consensus_vote`. Corrected a before-and-after job time that compared a four-run mean with one run.                                 |
 | 2026-12-31 | 0                  | Item 0.5: doc drift list extended to the whole docs tree. A second CI run after #7901 added to CI_SPEEDUP.md; the wall-time saving is not settled.                                          |
+| 2026-12-31 | review             | QA and security review of #7903 by review agents, not a `consensus_vote`. Added five missed count and version lines and five security-document findings; 0.5 stays partial.                 |

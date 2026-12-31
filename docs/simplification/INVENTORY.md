@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                                                                     |
-| ---- | ----------- | -------------------------------------------------------------------------------------------------------- |
-| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                    |
-| 0.2  | first pass  | From import edges only. No runtime tracing.                                                              |
-| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                                             |
-| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                            |
-| 0.5  | done        | Whole docs tree searched for versions, counts, stamps and six removed features; other prose not covered. |
-| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                                               |
-| 0.7  | not started | Epic and child issues not filed.                                                                         |
+| Item | Status      | Note                                                                                                                                           |
+| ---- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                          |
+| 0.2  | first pass  | From import edges only. No runtime tracing.                                                                                                    |
+| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                                                                                   |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                  |
+| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered. |
+| 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                                                                                     |
+| 0.7  | not started | Epic and child issues not filed.                                                                                                               |
 
 ## 0.1 Baseline metrics
 
@@ -255,28 +255,56 @@ so usage data from these stores cannot choose between them.
 Checked on `main` at `b1c3aa3`: `README.md`, `ARCHITECTURE.md` and everything
 under `docs/` except `docs/archive`, `docs/research`, the generated
 `docs/api` and this directory. The search covered version strings, tool and
-skill counts, "last updated" stamps, and the names of six removed features.
+skill counts, "last updated" stamps, and the names of four removed features:
+ClawGuard, `createEventBusBridge`, `NEXUS_WORKERS_*` and `NEXUS_AUTH_METHOD`.
 Every line below was read in place. Prose that is wrong without containing one
-of those patterns is not covered.
+of those patterns is not covered, and a review of this list found five version
+or count lines the first pass had missed, so more may remain.
 
 Current values: package 15.5, 47 MCP tools, 34 skills, 38,003 tests in 1,665
 files.
 
 ### Wrong statements
 
-| Location                                              | States                                                           | Actual                                            |
-| ----------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------- |
-| `ARCHITECTURE.md:3`                                   | Version 2.137.0                                                  | 15.5                                              |
-| `ARCHITECTURE.md:90-96`                               | Roadmap with "Current v2.0.1" and a standalone CLI still to come | Thirteen majors later; the CLI ships              |
-| `ARCHITECTURE.md:151`, `:185`                         | `security` contains ClawGuard                                    | Retired; no such file in `src/security`           |
-| `ARCHITECTURE.md` module tree                         | One consolidated package                                         | Three packages                                    |
-| `docs/ALIGNMENT_ROADMAP.md:16`                        | Current version v2.92.3                                          | 15.5                                              |
-| `docs/ALIGNMENT_ROADMAP.md:83`                        | Version v2.33.2; 24,200 tests in 924 files                       | 15.5; 38,003 tests in 1,665 files                 |
-| `docs/architecture/ORCHESTRATOR_WORKFLOW_ENGINE.md:8` | Version 2.1.0, status Canonical                                  | 15.5                                              |
-| `docs/getting-started/PLUGIN_INSTALL.md:3`            | 33 skills                                                        | 34                                                |
-| `docs/v2/01-as-is-architecture.md:133`, `:151`        | 21 tools, 13 skills, titled "as-is"                              | 47 and 34; indexed as Approved, not as historical |
+| Location                                                  | States                                                           | Actual                                            |
+| --------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------- |
+| `ARCHITECTURE.md:3`                                       | Version 2.137.0                                                  | 15.5                                              |
+| `ARCHITECTURE.md:90-96`                                   | Roadmap with "Current v2.0.1" and a standalone CLI still to come | Thirteen majors later; the CLI ships              |
+| `ARCHITECTURE.md:151`, `:185`                             | `security` contains ClawGuard                                    | Retired; no such file in `src/security`           |
+| `ARCHITECTURE.md:127`                                     | One consolidated package                                         | Three packages                                    |
+| `docs/ALIGNMENT_ROADMAP.md:16`                            | Current version v2.92.3                                          | 15.5                                              |
+| `docs/ALIGNMENT_ROADMAP.md:83`                            | Version v2.33.2; 24,200 tests in 924 files                       | 15.5; 38,003 tests in 1,665 files                 |
+| `docs/getting-started/PLUGIN_INSTALL.md:3`                | 33 skills                                                        | 34                                                |
+| `docs/v2/01-as-is-architecture.md:133`, `:151`            | 21 tools, 13 skills, titled "as-is"                              | 47 and 34; indexed as Approved, not as historical |
+| `docs/v2/04-v2-architecture-pipeline-os.md:23`            | "20+ tools", indexed as Approved                                 | 47                                                |
+| `docs/architecture/system-map.md:19`                      | 29 MCP tools                                                     | 47                                                |
+| `docs/ALIGNMENT_ROADMAP.md:87`                            | 30 MCP tools registered                                          | 47                                                |
+| `docs/distribution/LISTING_SUBMISSIONS.md:23`             | 30 tools                                                         | 47                                                |
+| `docs/getting-started/YOUR_FIRST_RUN.md:38`, `TOUR.md:34` | Sample output shows `nexus-agents v11.1.3`                       | 15.5                                              |
 
 `docs/ALIGNMENT_ROADMAP.md` gives two different versions for the same package.
+Its lines 83 and 87 sit under a heading dated 2026-04-18, so they are a dated
+snapshot inside a document that also claims a current version.
+
+`docs/architecture/ORCHESTRATOR_WORKFLOW_ENGINE.md:8` says "Version 2.1.0".
+Sibling documents carry 1.0.0 and 1.1.0 in the same position, so this is
+probably a document version and is not listed as drift.
+
+### Security documents
+
+These came from the security review of this list. They matter more than a
+stale version number, because they describe protections.
+
+| Location                                                     | States                                                                    | Actual                                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `ARCHITECTURE.md:151`, `:185`                                | ClawGuard is a current security component                                 | Retired                                                                                      |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:452`, `:465` | `src/security/action-validator.ts` and `mutation-gate.ts` are shipped     | Neither file exists in `src/security`                                                        |
+| `docs/architecture/UNTRUSTED_INPUT_HARDENING.md:468`         | Phase 2 "fails closed"; mutations without approval are blocked            | The same page's table at line 371 gives `NEXUS_FIREWALL_POLICY` a default of `off`           |
+| `docs/architecture/SECURITY.md:176`                          | "For real isolation, set `NEXUS_SANDBOX`" and run inside a Docker sandbox | The sandbox isolates; the variable restricts nothing. The sentence can be read the other way |
+| `docs/architecture/SECURITY.md:186`                          | An approval class for docker, kubectl, aws and gcloud                     | Not confirmed in code; needs a read of the sandbox allowlist                                 |
+
+Not read in full: the three security documents. `SECURITY.md:164`, which says
+all agent-executed code runs through the sandbox, was not checked.
 
 ### Stamps that disagree inside one document
 
@@ -316,7 +344,8 @@ lives in a separate repository. Its content was not checked against that.
 - `NEXUS_WORKERS_*` and `NEXUS_AUTH_METHOD` in
   `docs/getting-started/CONFIGURATION.md`: listed as removed.
 - "Version: 2.1.292 (supported)" in the installation and first-run guides: a
-  sample of another tool's version in `doctor` output.
+  sample of another tool's version in `doctor` output. The same sample is in
+  `docs/reference/cli-and-key-requirements.md`.
 
 This list records drift. Correcting the documents is Phase 5 and Phase 6 work.
 
