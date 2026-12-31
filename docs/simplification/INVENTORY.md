@@ -129,50 +129,69 @@ Not checked: the dev pipeline and the generic orchestrator's internals.
 
 ### `run` executes four of the eight strategies
 
-Traced on 2026-12-31 at `9604a40`, by reading the code. Nothing was run.
+Traced on 2026-12-31 at `9604a40` by reading the code, plus a probe that
+called the strategy selector directly. `run` itself was not executed.
 
 `run` selects one of eight strategies and, with `execute: true`, dispatches it.
-Executors are wired for four (`mcp/tools/run-tool-executors.ts:76`):
+Executors are wired for four (`mcp/tools/run-tool-executors.ts:78`), and only
+those four declare an execute envelope
+(`orchestration/strategy-manifest-registry.ts:96`, `:124`, `:184`, `:228`):
 
-| Strategy         | With `execute: true`                   |
-| ---------------- | -------------------------------------- |
-| `dev-pipeline`   | Runs                                   |
-| `pipeline`       | Runs                                   |
-| `research`       | Runs                                   |
-| `consensus`      | Runs                                   |
-| `orchestrate`    | No executor; the dispatch fails closed |
-| `graph-workflow` | No executor; the dispatch fails closed |
-| `spec`           | No executor; the dispatch fails closed |
-| `single-shot`    | No executor; the dispatch fails closed |
+| Strategy         | With `execute: true`           |
+| ---------------- | ------------------------------ |
+| `dev-pipeline`   | Runs                           |
+| `pipeline`       | Runs                           |
+| `research`       | Runs                           |
+| `consensus`      | Runs                           |
+| `orchestrate`    | Refused before anything starts |
+| `graph-workflow` | Refused before anything starts |
+| `spec`           | Refused before anything starts |
+| `single-shot`    | Refused before anything starts |
 
-The file's own comment gives the reasons at lines 24 to 37: graph workflows
-and specs need more than a goal, `orchestrate` needs dependencies the tool
-layer does not carry, and `single-shot` recommends a model without running
-it. The dispatcher records an outcome and throws `no_executor`
-(`orchestration/meta-dispatcher.ts:329`). Without `execute`, `run` returns the
-decision and the name of the tool to call.
+`run` asks the selector for an execute envelope (`mcp/tools/run-tool.ts:216`),
+so the other four are refused inside the selector with
+`ExecuteEnvelopeRefusalError` (`orchestration/meta-orchestrator.ts:368`). The
+probe reproduced the refusal for `graph-workflow`. No outcome is recorded for
+a refusal. Without `execute`, `run` returns the decision and the name of the
+tool to call.
 
-`CLAUDE.md:202` and `AGENTS.md:184` say `run` selects a strategy "and, with
-`execute: true`, runs it". That holds for four of the eight.
+The executors file gives the reasons at lines 24 to 37. The tool's own
+description (`run-tool.ts:555`) and `README.md:361` name the four that run.
+`CLAUDE.md:202`, `AGENTS.md:184` and `docs/ENTRYPOINTS.md:522` do not; the
+first two say `run` selects a strategy "and, with `execute: true`, runs it".
 
-### AFlow is not reachable from an entry point
+### The reasoning on a `run` result names a pattern that did not choose what ran
 
-This settles the question left open above. `run` with the `isNovel` hint can
-select the pattern `aflow`, whose reasoning reads "Novel complex task — AFlow
-MCTS explores solution space" (`orchestration/workflow-router.ts:305`). That
-pattern maps to the `orchestrate` strategy
-(`orchestration/strategy-manifest-registry.ts:166`), which `run` does not
-execute. The `orchestrate` tool it recommends routes again from the
-description alone and cannot select `aflow`. The AFlow module has no importer
-outside its re-export file.
+The selector builds its reasoning from the strategy and from the workflow
+router's reasoning for the pattern (`orchestration/meta-orchestrator-routing.ts:41`).
+Strategy rules rank pipeline type above pattern: `research` has priority 90
+(`strategy-manifest-registry.ts:237`) and the pattern rule for `wave`, `aflow`
+and `puppeteer` has 50 (`:166`). So a goal classified as research runs the
+research pipeline whatever the pattern is, and the pattern's reasoning is
+still attached.
 
-So no execution is recorded as AFlow while other code runs. What exists is a
-recommendation whose reasoning can cite AFlow and point at a tool that cannot
-run it, and 2,758 source lines that no entry point reaches. Both are for item
-5.1.
+The probe showed this for a research goal: strategy `research`, pattern
+`graph`, reasoning "pipeline template "research" → research (manifest
+research; No specific rule matched — using Graph DAG as the most general
+pattern)". The response carries that reasoning with `executed: true`
+(`run-tool.ts:423`).
 
-Not checked: a caller that imports AFlow from the package root, since it is
-re-exported there; the CLI's own commands.
+The QA review reported a stronger case from its own probe: with the `isNovel`
+hint and a research goal of complex difficulty, the result was strategy
+`research`, pattern `aflow`, with the reasoning "Novel complex task — AFlow
+MCTS explores solution space". Three attempts here did not reproduce it; they
+returned pattern `graph`. `aflow` needs complex or expert difficulty, no
+urgency, and no earlier rule matching (`orchestration/workflow-router.ts:99`,
+`:299`). If the reviewer's case stands, a `run` result can say AFlow explored
+the solution space when the research pipeline ran. The AFlow module has no
+importer outside its re-export file, so AFlow itself runs from no entry point.
+
+What is established: the pattern reasoning on a `run` result does not
+describe what executed, in at least the research case. Whether that reasoning
+is written to a durable record beyond the tool response was not traced.
+
+Not checked: `run` end to end; a caller that imports AFlow from the package
+root, where it is re-exported; the CLI's own commands.
 
 ## 0.3 Candidate dead code
 
