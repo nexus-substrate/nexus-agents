@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 0 — baseline and inventory                       |
 | Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
-| Open plan PRs | #7898 (CI speed-up findings)                     |
+| Open plan PRs | #7899 (website split proposal)                   |
 
 ## Gates
 
@@ -41,25 +41,28 @@ in every PR.
 
 Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 
-| PR    | Item                  | Net lines |
-| ----- | --------------------- | --------- |
-| #7892 | plan                  | 0         |
-| #7894 | 0.1 to 0.6 first pass | 0         |
-| #7896 | 0.4 partial           | 0         |
-| #7897 | 0.3 partial           | 0         |
-| #7898 | CI findings, 0.1      | 0         |
+| PR    | Item                   | Net lines |
+| ----- | ---------------------- | --------- |
+| #7892 | plan                   | 0         |
+| #7894 | 0.1 to 0.6 first pass  | 0         |
+| #7896 | 0.4 partial            | 0         |
+| #7897 | 0.3 partial            | 0         |
+| #7898 | CI findings, 0.1       | 0         |
+| #7899 | Website split proposal | 0         |
 
 ## Log
 
-| Date       | Item               | What happened                                                                                                                                    |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-12-30 | plan               | Plan and state files added, no code.                                                                                                             |
-| 2026-12-30 | 0.1                | Baseline metrics recorded in INVENTORY.md, except test count by case.                                                                            |
-| 2026-12-30 | 0.2, 0.3, 0.5, 0.6 | First pass from a cloud checkout; see the coverage table in INVENTORY.md.                                                                        |
-| 2026-12-31 | review             | Independent QA and security review of #7894 by review agents, not a `consensus_vote`. Security clean; nine QA findings fixed in the PR.          |
-| 2026-12-31 | 0.4                | Usage evidence added from four local stores covering eight days. Partial: strategy-run stores not read.                                          |
-| 2026-12-31 | review             | QA and security review of #7896 by review agents, not a `consensus_vote`. No data exposure; findings fixed in the PR.                            |
-| 2026-12-31 | 0.3                | Traced the `agents/coordination` lead: no importer outside its barrels.                                                                          |
-| 2026-12-31 | review             | QA and security review of #7897 by review agents, not a `consensus_vote`. The no-consumer claim survived an attempt to refute it; wording fixed. |
-| 2026-12-31 | CI                 | CI time measured and proposals written in CI_SPEEDUP.md. Test count for item 0.1: 38,003 tests in 1,665 files.                                   |
-| 2026-12-31 | review             | QA and security review of #7898 by review agents, not a `consensus_vote`. Corrected job totals and the sharding and retirement proposals.        |
+| Date       | Item               | What happened                                                                                                                                                                   |
+| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-30 | plan               | Plan and state files added, no code.                                                                                                                                            |
+| 2026-12-30 | 0.1                | Baseline metrics recorded in INVENTORY.md, except test count by case.                                                                                                           |
+| 2026-12-30 | 0.2, 0.3, 0.5, 0.6 | First pass from a cloud checkout; see the coverage table in INVENTORY.md.                                                                                                       |
+| 2026-12-31 | review             | Independent QA and security review of #7894 by review agents, not a `consensus_vote`. Security clean; nine QA findings fixed in the PR.                                         |
+| 2026-12-31 | 0.4                | Usage evidence added from four local stores covering eight days. Partial: strategy-run stores not read.                                                                         |
+| 2026-12-31 | review             | QA and security review of #7896 by review agents, not a `consensus_vote`. No data exposure; findings fixed in the PR.                                                           |
+| 2026-12-31 | 0.3                | Traced the `agents/coordination` lead: no importer outside its barrels.                                                                                                         |
+| 2026-12-31 | review             | QA and security review of #7897 by review agents, not a `consensus_vote`. The no-consumer claim survived an attempt to refute it; wording fixed.                                |
+| 2026-12-31 | CI                 | CI time measured and proposals written in CI_SPEEDUP.md. Test count for item 0.1: 38,003 tests in 1,665 files.                                                                  |
+| 2026-12-31 | review             | QA and security review of #7898 by review agents, not a `consensus_vote`. Corrected job totals and the sharding and retirement proposals.                                       |
+| 2026-12-31 | website            | Website split options written in WEBSITE_SPLIT.md. Recommends scoping the accessibility scan first. No repository, Pages or workflow change made.                               |
+| 2026-12-31 | review             | QA and security review of #7899 by review agents, not a `consensus_vote`. Added missed couplings, security costs of each option, and an owner-only note on the migration steps. |
