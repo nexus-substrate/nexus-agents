@@ -238,13 +238,26 @@ The stages are built by `createAgentStages` (`pipeline/agent-executor.ts:156`,
   (`:681`).
 - **Policy checks.** Each stage entry runs a stage policy check
   (`agent-executor.ts:76`), and a further check sits between the vote and
-  decomposition, in warn mode unless `NEXUS_POLICY_GATE_MODE` says otherwise.
-  The graph gates do not apply.
+  decomposition. Both run in warn mode by default: violations are recorded
+  and nothing is stopped unless `NEXUS_POLICY_GATE_MODE=block`. The graph
+  gates do not apply.
 - **The local quality gate is off by default** at the library and at the tool
   (`dev-pipeline.ts:691`). When asked for, it is refused for untrusted content
-  without an isolated workspace.
+  without an isolated workspace; the security scan is then skipped too and
+  the run ends blocked after implementation.
+- **The security stage fails closed.** With no scanner installed, or with
+  incomplete coverage, the scan reports a skip, and only a pass counts as
+  passed (`pipeline/security-gate.ts:101`).
+- **Implementation edits files in a scratch checkout.** The implement stage
+  may edit files and may not run commands, fetch, or call MCP tools.
 
-This bears on the first Gate A question, and changes it. The choice is not
+This bears on the first Gate A question, and changes it. It is an observation
+for that gate, not a finding that the legacy loop is redundant, and nothing
+here authorizes removing either path. The loop carries its own policy check,
+the quality-gate refusal and the scratch workspace; whether `run_pipeline`
+has equivalents is untraced.
+
+The choice is not
 whether to port seven stages onto the graph executor, because a graph version
 of the same stage list already ships as `run_pipeline`. The open question is
 what the legacy loop does that the graph version does not. The three loops
