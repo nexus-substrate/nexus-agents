@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| Phase         | 0 — baseline and inventory                                                                            |
-| Next item     | Finish 0.3 and 0.5; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                      |
-| Open plan PRs | #7910 (0.2 pipeline comparison)                                                                       |
+| Field         | Value                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phase         | 0 — baseline and inventory                                                                                                                                         |
+| Next item     | 0.2: implementation working directory on each pipeline path; finish 0.3 and 0.5; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                   |
+| Open plan PRs | #7910 (0.2 pipeline comparison)                                                                                                                                    |
 
 ## Gates
 
