@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| Phase         | 0 — baseline and inventory                                                                             |
-| Next item     | Finish 0.2 (dev pipeline), 0.3, 0.5, 0.6 (Node 24 trial); 0.7 waits for the owner to file; then Gate A |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                       |
-| Open plan PRs | #7907 (0.7 tracking draft)                                                                             |
+| Field         | Value                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Phase         | 0 — baseline and inventory                                                                                             |
+| Next item     | Finish 0.2 (dev pipeline), 0.3, 0.5; 0.6 needs a trial with a credential; 0.7 waits for the owner to file; then Gate A |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                       |
+| Open plan PRs | #7908 (0.6 Node 24 trial)                                                                                              |
 
 ## Gates
 
@@ -57,6 +57,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7905 | 0.2 `run` trace                               | 0         |
 | #7906 | 0.2 downstream consumers                      | 0         |
 | #7907 | 0.7 tracking draft                            | 0         |
+| #7908 | 0.6 Node 24 trial                             | 0         |
 
 ## Log
 
@@ -91,3 +92,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the downstream section by review agents before publishing, not a `consensus_vote`. Corrected the name count from ten to fourteen, removed a false claim that three repositories call the CLI, and corrected what Ecosystem Smoke covers.                 |
 | 2026-12-31 | 0                  | Item 0.7 drafted as text in TRACKING_DRAFT.md; nothing filed.                                                                                                                                                                                                                      |
 | 2026-12-31 | review             | QA and security review of the tracking draft by review agents before publishing, not a `consensus_vote`. Corrected which gate each phase waits on, removed a claim that Phase 0 was finished, added four missing items, and made filing owner-only.                                |
+| 2026-12-31 | 0                  | Item 0.6: first-run trial on Node 24 without credentials. The install selects 15.5.0 and the server starts; `doctor` exits with an error; audit logging is off until a configuration file exists.                                                                                  |
+| 2026-12-31 | review             | QA and security review of the Node 24 trial by review agents before publishing, not a `consensus_vote`. Corrected the log-line count and a line reference, and added the other first-run security defaults.                                                                        |
