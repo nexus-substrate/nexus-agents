@@ -32,8 +32,10 @@ export type { IZeroRouter } from '../../cli-adapters/zero-router.js';
 export type { ILatencyTracker } from '../../cli-adapters/latency-tracker.js';
 export type { IRoutingMemory } from '../../context/routing-memory.js';
 
-// Re-export factory for creating routers
-export { createCompositeRouter } from '../../cli-adapters/composite-router.js';
+// The router factory is deliberately NOT re-exported here. A value re-export
+// made every importer of the core barrel load the adapter and routing graph
+// (247 modules against 72 without it). Import `createCompositeRouter` from
+// `cli-adapters/composite-router.js`; the types above stay type-only.
 
 // Unified Routing Context Store (ADR-0008)
 export type {
