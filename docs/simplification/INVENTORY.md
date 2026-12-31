@@ -591,24 +591,31 @@ What a newcomer sees:
 - **`--version` writes one JSON log line to stderr.** The note above says the
   line came before the version string; that describes a terminal, where the
   two streams interleave. Stdout carries only the version.
-- **`doctor` exits with an error on an install whose server works.** It
+- **`doctor` exits with an error on an install whose server starts and lists
+  its tools.** It
   reports no API keys, no configuration file, none of the four agent CLIs,
   "Models available: 0 of 30" with all thirty listed, and "MCP Server mode:
   Ready". It suggests `nexus-agents config init`.
 - **The server starts and stays quiet on stdout.** Stdout carried only the
-  two JSON-RPC replies. Stderr carried 139 log lines during start.
+  two JSON-RPC replies. Stderr carried 130 log lines at start and 9 at
+  shutdown.
 - **Audit logging is off until a configuration file exists.** The server
   warned "Audit logging is disabled — no tamper-evident event chain is being
   written". A configuration with no `audit` block is audit-off
-  (`config/schemas-security.ts:163`), and `config init` writes the block with
+  (`config/schemas-security.ts:166`), and `config init` writes the block with
   auditing on. So a user who starts the server straight after installing has
   no audit chain, and one who follows `doctor`'s suggestion gets it.
   `config init` was not run in this trial.
 - **The bundled model data is about six months old.** `doctor` printed "Model
   registry: 181 days old" with a pass mark. The staleness warning is
   suppressed on a fresh install on purpose (`cli/doctor.ts:697`).
-- **The first run creates `~/.nexus-agents`** with nine subdirectories, and
-  the server writes an auth token file there.
+- **By the end of the trial `~/.nexus-agents` existed** with nine
+  subdirectories, a memory database, and an auth token file the server wrote
+  with owner-only permissions.
+- **The other security defaults in the same start-up log:** the policy
+  firewall is in warn mode, so denials are logged and not applied; the default
+  execution mode is read-write; token auth and a rate limit are on. With
+  auditing off, that is the whole first-run posture.
 
 Not tried: `config init`, any tool call, anything that needs a model, a real
 MCP client, or another operating system. A trial with one credential is still
