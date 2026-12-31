@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 0 — baseline and inventory                       |
 | Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
-| Open plan PRs | #7899 (website split proposal)                   |
+| Open plan PRs | CI proposal 4 (timing test)                      |
 
 ## Gates
 
@@ -41,14 +41,15 @@ in every PR.
 
 Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 
-| PR    | Item                   | Net lines |
-| ----- | ---------------------- | --------- |
-| #7892 | plan                   | 0         |
-| #7894 | 0.1 to 0.6 first pass  | 0         |
-| #7896 | 0.4 partial            | 0         |
-| #7897 | 0.3 partial            | 0         |
-| #7898 | CI findings, 0.1       | 0         |
-| #7899 | Website split proposal | 0         |
+| PR    | Item                                    | Net lines |
+| ----- | --------------------------------------- | --------- |
+| #7892 | plan                                    | 0         |
+| #7894 | 0.1 to 0.6 first pass                   | 0         |
+| #7896 | 0.4 partial                             | 0         |
+| #7897 | 0.3 partial                             | 0         |
+| #7898 | CI findings, 0.1                        | 0         |
+| #7899 | Website split proposal                  | 0         |
+| next  | Timing test on a median (CI proposal 4) | 0         |
 
 ## Log
 
