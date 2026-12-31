@@ -1,8 +1,8 @@
 /**
  * Core Routing Interfaces
  *
- * Re-exports router interfaces for use by MCP and other layers.
- * Provides a stable abstraction layer over cli-adapters implementations.
+ * Re-exports router TYPES for use by MCP and other layers, so they can name
+ * the router contract without loading cli-adapters. Values are not re-exported.
  *
  * @module core/routing
  * (Source: Issue #588 - Layer separation)
@@ -33,8 +33,8 @@ export type { ILatencyTracker } from '../../cli-adapters/latency-tracker.js';
 export type { IRoutingMemory } from '../../context/routing-memory.js';
 
 // The router factory is deliberately NOT re-exported here. A value re-export
-// made every importer of the core barrel load the adapter and routing graph
-// (247 modules against 72 without it). Import `createCompositeRouter` from
+// made every importer of the core barrel load the adapter and routing graph;
+// core-barrel-import-graph.test.ts guards against its return. Import `createCompositeRouter` from
 // `cli-adapters/composite-router.js`; the types above stay type-only.
 
 // Unified Routing Context Store (ADR-0008)
