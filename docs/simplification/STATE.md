@@ -67,3 +67,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of #7898 by review agents, not a `consensus_vote`. Corrected job totals and the sharding and retirement proposals.                                       |
 | 2026-12-31 | website            | Website split options written in WEBSITE_SPLIT.md. Recommends scoping the accessibility scan first. No repository, Pages or workflow change made.                               |
 | 2026-12-31 | review             | QA and security review of #7899 by review agents, not a `consensus_vote`. Added missed couplings, security costs of each option, and an owner-only note on the migration steps. |
+| 2026-12-31 | CI                 | #7900: timing assertion in `pipeline-eval.test.ts` judged on a median of 25 samples (CI proposal 4).                                                                            |
+| 2026-12-31 | review             | QA and security review of #7900 by review agents, not a `consensus_vote`. Narrowed the test comment to what the budget can catch.                                               |

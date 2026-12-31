@@ -106,9 +106,10 @@ describe('Pipeline Eval — Classification Accuracy', () => {
     });
   }
 
-  // The budget guards against classification gaining I/O or a model call. It
-  // is judged on the median of repeated samples: one sample measured 5.14 ms
-  // on a loaded CI runner while the function itself was unchanged.
+  // The budget guards against a sustained synchronous slowdown. It does not
+  // catch a one-off cost or the function becoming async. It is judged on the
+  // median of repeated samples: one sample measured 5.14 ms on a loaded CI
+  // runner while the function itself was unchanged.
   it('classification stays under a 5ms median per task', () => {
     const SAMPLES = 25;
     const BUDGET_MS = 5;
