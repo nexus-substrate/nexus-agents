@@ -151,8 +151,13 @@ those four declare an execute envelope
 `run` asks the selector for an execute envelope (`mcp/tools/run-tool.ts:216`),
 so the other four are refused inside the selector with
 `ExecuteEnvelopeRefusalError` (`orchestration/meta-orchestrator.ts:368`). The
-probe reproduced the refusal for `graph-workflow`. No outcome is recorded for
-a refusal. Without `execute`, `run` returns the decision and the name of the
+probe reproduced the refusal for `graph-workflow`. No selection or outcome
+record names the refused strategy; the security review found only a generic
+tool-invocation audit event and, on the async path, the stored job failure.
+
+This refusal is the ADR-0017 execute-envelope precondition, a deliberate
+fail-closed authority control. Wiring an executor or declaring an envelope is
+an authority change that needs review, not a cleanup. Without `execute`, `run` returns the decision and the name of the
 tool to call.
 
 The executors file gives the reasons at lines 24 to 37. The tool's own
@@ -187,8 +192,9 @@ the solution space when the research pipeline ran. The AFlow module has no
 importer outside its re-export file, so AFlow itself runs from no entry point.
 
 What is established: the pattern reasoning on a `run` result does not
-describe what executed, in at least the research case. Whether that reasoning
-is written to a durable record beyond the tool response was not traced.
+describe what executed, in at least the research case. The security review
+found the reasoning stored in one durable place, the async job result, and
+not in the selection record, the outcome store or the hash-chained audit log.
 
 Not checked: `run` end to end; a caller that imports AFlow from the package
 root, where it is re-exported; the CLI's own commands.
