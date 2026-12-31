@@ -23,7 +23,7 @@ with no model credentials, so it covers static measurements only.
 | 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                              |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                     |
 | 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                    |
-| 0.6  | partial     | One trial on Node 22 without credentials. A trial on Node 24 without credentials is possible from this session and not yet done; one with credentials is not.     |
+| 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.               |
 | 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                           |
 
 ## 0.1 Baseline metrics
@@ -555,6 +555,8 @@ This list records drift. Correcting the documents is Phase 5 and Phase 6 work.
 
 ## 0.6 First-run trial
 
+### First trial: Node 22
+
 Run on Node 22.24.0 with npm 10.9.9, no credentials, not a clean container.
 
 - `npm install -g nexus-agents` completed in about 12 seconds and installed
@@ -565,8 +567,52 @@ Run on Node 22.24.0 with npm 10.9.9, no credentials, not a clean container.
 - `nexus-agents --version` printed a JSON log line before the version string.
 
 A newcomer on Node 22 therefore gets a release seven majors old without being
-told. This needs repeating in a clean container on Node 24 with one credential
-before any conclusion about the current first-run path.
+told.
+
+### Second trial: Node 24, no credentials
+
+Run on 2026-12-31 with Node 24.24.0 and npm 10.9.9, against the package
+published on npm. The install prefix, home directory and npm cache were new
+and empty, and the commands ran with only `HOME` and `PATH` set. No API key
+was set and no agent CLI was on the path. It was not a container.
+
+| Step                          | Result                                                             |
+| ----------------------------- | ------------------------------------------------------------------ |
+| `npm install -g nexus-agents` | Exit 0 in 13 seconds; installed 15.5.0; 318 MB under the prefix    |
+| `nexus-agents --version`      | Exit 0 in about a second; `nexus-agents v15.5.0` on stdout         |
+| `nexus-agents --help`         | Exit 0; 63 lines                                                   |
+| `nexus-agents doctor`         | Exit 1; 122 lines                                                  |
+| `nexus-agents --mode=server`  | Answered `initialize` and `tools/list` over stdio; listed 47 tools |
+
+What a newcomer sees:
+
+- **The install is right on Node 24.** It selects the current release, where
+  the Node 22 trial got 8.134.0.
+- **`--version` writes one JSON log line to stderr.** The note above says the
+  line came before the version string; that describes a terminal, where the
+  two streams interleave. Stdout carries only the version.
+- **`doctor` exits with an error on an install whose server works.** It
+  reports no API keys, no configuration file, none of the four agent CLIs,
+  "Models available: 0 of 30" with all thirty listed, and "MCP Server mode:
+  Ready". It suggests `nexus-agents config init`.
+- **The server starts and stays quiet on stdout.** Stdout carried only the
+  two JSON-RPC replies. Stderr carried 139 log lines during start.
+- **Audit logging is off until a configuration file exists.** The server
+  warned "Audit logging is disabled — no tamper-evident event chain is being
+  written". A configuration with no `audit` block is audit-off
+  (`config/schemas-security.ts:163`), and `config init` writes the block with
+  auditing on. So a user who starts the server straight after installing has
+  no audit chain, and one who follows `doctor`'s suggestion gets it.
+  `config init` was not run in this trial.
+- **The bundled model data is about six months old.** `doctor` printed "Model
+  registry: 181 days old" with a pass mark. The staleness warning is
+  suppressed on a fresh install on purpose (`cli/doctor.ts:697`).
+- **The first run creates `~/.nexus-agents`** with nine subdirectories, and
+  the server writes an auth token file there.
+
+Not tried: `config init`, any tool call, anything that needs a model, a real
+MCP client, or another operating system. A trial with one credential is still
+needed before any conclusion about the path to a first useful result.
 
 ## Questions for Gate A
 
