@@ -19,8 +19,8 @@ with no model credentials, so it covers static measurements only.
 | Item | Status      | Note                                                                                                                                           |
 | ---- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                          |
-| 0.2  | first pass  | From import edges only. No runtime tracing.                                                                                                    |
-| 0.3  | partial     | `knip` counts, plus one lead traced (`agents/coordination`).                                                                                   |
+| 0.2  | first pass  | From import edges, plus one traced path through `orchestrate`. No runtime tracing.                                                             |
+| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                           |
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                  |
 | 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered. |
 | 0.6  | partial     | No clean container, no credentials, Node 22 instead of 24.                                                                                     |
@@ -96,6 +96,48 @@ Other observations, all from import edges:
 Not done: listing downstream consumers in the `nexus-eval-*` and toolkit
 repositories.
 
+### In `orchestrate`, the routed pattern does not choose the executor
+
+Traced on 2026-12-31 at `ba19b02`, by reading the code. Nothing was run.
+
+The workflow router's type has six patterns: `sequential`, `wave`, `graph`,
+`consensus`, `aflow` and `puppeteer` (`orchestration/workflow-router-types.ts:18`).
+The `orchestrate` tool calls the router with the task description only
+(`mcp/tools/orchestrate.ts:477`). From that call:
+
+- **Four patterns are reachable:** `sequential`, `wave`, `graph` and
+  `consensus`. `aflow` needs an `isNovel` signal
+  (`orchestration/workflow-router.ts:299`) that only the `run` tool sets
+  (`mcp/tools/run-tool.ts:211`). `puppeteer` is returned only when a caller
+  forces it (`workflow-router.ts:245`), and no non-test source does.
+- **All four reach one executor.** `mapPatternToOrchestratorType`
+  (`mcp/tools/orchestrate-types.ts:204`) sends `puppeteer` to the puppeteer
+  executor and everything else to the generic orchestrator. The call that runs
+  the task passes `{ type: 'task', task }` and an empty context
+  (`orchestrate.ts:724`, `:773`), so the pattern does not reach the executor.
+  It reaches logs, the tool's output and an outcome record.
+- **A simple task runs nothing.** When the analysis says `simple`, the tool
+  returns a canned analysis without calling an executor (`orchestrate.ts:606`).
+- **The outcome record is not used.** The router's own header says `route()`
+  never reads recorded outcomes (`workflow-router.ts:55`), and `orchestrate`
+  builds a new router on each call, so the per-pattern record is discarded.
+
+So in this tool the pattern is a label on the output. That is a
+simplification lead: four names, one path.
+
+Not established: whether a record can name AFlow while other code runs. The
+router's rule for `aflow` carries the reasoning "Novel complex task — AFlow
+MCTS explores solution space" (`workflow-router.ts:305`), the AFlow module has
+no importer outside its re-export file, and
+`orchestration/strategy-manifest-registry.ts:166` maps `wave`, `aflow` and
+`puppeteer` to the `orchestrate` strategy for `run`. Whether `run` with
+`isNovel` then reports that reasoning for work the generic orchestrator does
+was not traced. If it does, that is a decision record that wrongly describes what
+ran. Routing fields were not found in the hash-chained audit log.
+
+Not checked: the `run` path, the dev pipeline, and the generic orchestrator's
+internals.
+
 ## 0.3 Candidate dead code
 
 `pnpm exec knip` with the repository configuration reports:
@@ -150,6 +192,45 @@ A case-insensitive search for `not on the live`, `never invoked`,
 `not yet wired`, `unwired` and the hourglass marker finds nine lines across
 `ARCHITECTURE.md`, `CLAUDE.md` and three files in `docs/architecture/`. They
 were counted, not reviewed.
+
+### More leads: directories with no importer outside a re-export file
+
+Found on 2026-12-31 at `ba19b02` by resolving every relative import in
+`packages/nexus-agents/src`, type-only and dynamic imports included. A
+directory is listed when no non-test file outside it imports from it, other
+than an `index.ts`, a `*-exports.ts` file or a file under `exports/`.
+
+| Directory                 | Source lines | Test lines | Value exports in `api-surface.txt` |
+| ------------------------- | ------------ | ---------- | ---------------------------------- |
+| `workflows/aflow`         | 2,758        | 5,244      | 0 of 61                            |
+| `agents/reasoning`        | 2,108        | 2,698      | 27 of 53                           |
+| `workflows/self-evolving` | 1,641        | 2,914      | 0 of 33                            |
+| `security/safety-bench`   | 1,408        | 2,037      | 31 of 31                           |
+| `agents/agentic`          | 951          | 668        | 3 of 3                             |
+| `agents/output-schemas`   | 167          | 192        | 0 of 7                             |
+
+`agents/coordination`, traced above, has the same shape. `agents/output-schemas`
+has no importer at all, re-export files included.
+
+These are candidates for the wire-or-delete decision in item 5.1, not
+deletions. The directories with entries in `api-surface.txt` are public API,
+so removing them is an owner decision whatever Gate C says.
+`security/safety-bench` is a benchmark inside the package; the operating rules
+place benchmark harnesses in separate repositories. Moving or removing it is
+an owner decision, because it is exported.
+
+Seven more directories have one or two importers outside themselves and more
+than 800 source lines: `agents/skills` (5,891 lines), `agents/orchestration`
+(5,795), `mcp/safety` (2,731), `cli/hooks` (2,208), `agents/self-improving`
+(2,046), `security/sandbox` (1,671) and `agents/resilience` (992). They are
+wired, so they are not dead code and not candidates for item 5.1. They are
+listed only because each has few entry points. `security/sandbox` (command
+allowlist and environment sanitizer) and `mcp/safety` (hazard analysis at
+tool registration) are security controls; few importers is their expected
+shape.
+
+Not checked: use by the other two packages, by scripts outside `src`, or by
+anything that loads a module from a computed path.
 
 ## 0.4 Usage evidence
 

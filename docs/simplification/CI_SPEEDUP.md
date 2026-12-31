@@ -170,14 +170,14 @@ proposals 1 to 3.
 
 Recorded 2026-12-31, after the proposals above were tried.
 
-| Proposal                | Outcome                                                                     |
-| ----------------------- | --------------------------------------------------------------------------- |
-| 1. Shard the tests      | Blocked on an owner decision; see below                                     |
-| 2. Cut import cost      | Done in #7901; about a third less import work; wall-time saving not settled |
-| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                     |
-| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples               |
-| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md)   |
-| 6. Scheduled workflows  | Not started                                                                 |
+| Proposal                | Outcome                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------- |
+| 1. Shard the tests      | Blocked on an owner decision; see below                                         |
+| 2. Cut import cost      | Done in #7901; less import work in every run since; wall-time saving is a range |
+| 3. Ten slowest files    | Examined five; no cheap, safe fix found                                         |
+| 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples                   |
+| 5. Scope the a11y scan  | Waiting on the owner's reaction to [WEBSITE_SPLIT.md](./WEBSITE_SPLIT.md)       |
+| 6. Scheduled workflows  | Not started                                                                     |
 
 ### Proposal 2: one re-export carried most of the import cost
 
@@ -198,20 +198,20 @@ from the barrel through value imports.
 | Test files loading 200 or more modules | 1,156  | 326   |
 | Median test-file closure, modules      | 250    | 79    |
 
-A second run after the change, on `290ecec`, was slower throughout, test time included:
+Three runs after the change, against the one before:
 
-| CI vitest, seconds | Before, `4e34686` | After, `60d149e` | After, `290ecec` |
-| ------------------ | ----------------- | ---------------- | ---------------- |
-| import             | 1,309.8           | 736.8            | 987.9            |
-| tests              | 701.2             | 621.9            | 787.2            |
-| wall time          | 717.0             | 524.9            | 667.2            |
-| import over tests  | 1.87              | 1.18             | 1.25             |
+| CI vitest, seconds | Before, `4e34686` | After, `60d149e` | After, `290ecec` | After, `f9f2412` |
+| ------------------ | ----------------- | ---------------- | ---------------- | ---------------- |
+| import             | 1,309.8           | 736.8            | 987.9            | 640.8            |
+| tests              | 701.2             | 621.9            | 787.2            | 566.9            |
+| wall time          | 717.0             | 524.9            | 667.2            | 461.3            |
+| import over tests  | 1.87              | 1.18             | 1.25             | 1.13             |
 
-Import time relative to test time fell by about a third in both runs. The
-wall-time saving was about 190 seconds in one run and about 50 in the other,
-so it is not settled. The `Test` job took 9.6 and 12.2 minutes on those two
-heads; four earlier heads took 11.1 to 16.3 minutes. The owner approved the
-merge; no `consensus_vote` was run.
+Import time relative to test time fell by a third or more in all three runs.
+The wall-time saving against the one run before the change was about 190, 50
+and 255 seconds, so it is a range and not a number. The `Test` job took 9.6,
+12.2 and 8.5 minutes on those heads; four earlier heads took 11.1 to 16.3
+minutes. The owner approved the merge; no `consensus_vote` was run.
 
 No second edge of this kind was found. The test files that still load many
 modules enter through many different modules, each used by about twenty tests
