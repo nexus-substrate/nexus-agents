@@ -16,15 +16,15 @@ with no model credentials, so it covers static measurements only.
 
 ## Coverage
 
-| Item | Status      | Note                                                                                                                                                                                                                                 |
-| ---- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                                                                                                |
-| 0.2  | mostly done | Import edges; the `orchestrate`, `run`, dev pipeline and graph pipeline paths read; downstream consumers in the organization. Open: how each pipeline path sets the implementation working directory. Nothing was traced at runtime. |
-| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                                                                                                 |
-| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                                                                                        |
-| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                                                                                       |
-| 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.                                                                                  |
-| 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                                                                                              |
+| Item | Status      | Note                                                                                                                                                                                                                                        |
+| ---- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1  | done        | Baseline metrics below. Test count: 38,003 tests in 1,665 files (CI log, 2026-12-31).                                                                                                                                                       |
+| 0.2  | mostly done | Import edges; the `orchestrate`, `run`, dev pipeline and graph pipeline paths read; downstream consumers in the organization. One difference between the pipeline paths was reported to the owner privately. Nothing was traced at runtime. |
+| 0.3  | partial     | `knip` counts, one lead traced, and six more directories found by import resolution.                                                                                                                                                        |
+| 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                                                                                               |
+| 0.5  | partial     | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses, and other prose is not covered.                                                                                              |
+| 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.                                                                                         |
+| 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                                                                                                     |
 
 ## 0.1 Baseline metrics
 
@@ -315,9 +315,11 @@ would have to report a rejection as a routable result, and something would
 have to write the feedback the plan stage already reads. The first Gate A
 question is whether to do that work or keep the legacy loop for the retries.
 
-Not checked: what the adaptive orchestrator adds around the graph run, how
-the implementation stage's working directory is set on each path, and any
-behavior at runtime.
+A difference in workspace handling between the two paths was reported to the
+owner privately and is not described here.
+
+Not checked: what the adaptive orchestrator adds around the graph run, and
+any behavior at runtime.
 
 ### Downstream consumers inside the organization
 
