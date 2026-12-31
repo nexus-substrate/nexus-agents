@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 0 — baseline and inventory                       |
 | Next item     | Finish 0.2, 0.3, 0.4, 0.5, 0.6, 0.7; then Gate A |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                 |
-| Open plan PRs | #7899 (website split proposal)                   |
+| Open plan PRs | #7900 (CI proposal 4, timing test)               |
 
 ## Gates
 
@@ -41,14 +41,15 @@ in every PR.
 
 Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 
-| PR    | Item                   | Net lines |
-| ----- | ---------------------- | --------- |
-| #7892 | plan                   | 0         |
-| #7894 | 0.1 to 0.6 first pass  | 0         |
-| #7896 | 0.4 partial            | 0         |
-| #7897 | 0.3 partial            | 0         |
-| #7898 | CI findings, 0.1       | 0         |
-| #7899 | Website split proposal | 0         |
+| PR    | Item                                    | Net lines |
+| ----- | --------------------------------------- | --------- |
+| #7892 | plan                                    | 0         |
+| #7894 | 0.1 to 0.6 first pass                   | 0         |
+| #7896 | 0.4 partial                             | 0         |
+| #7897 | 0.3 partial                             | 0         |
+| #7898 | CI findings, 0.1                        | 0         |
+| #7899 | Website split proposal                  | 0         |
+| #7900 | Timing test on a median (CI proposal 4) | 0         |
 
 ## Log
 
@@ -66,3 +67,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of #7898 by review agents, not a `consensus_vote`. Corrected job totals and the sharding and retirement proposals.                                       |
 | 2026-12-31 | website            | Website split options written in WEBSITE_SPLIT.md. Recommends scoping the accessibility scan first. No repository, Pages or workflow change made.                               |
 | 2026-12-31 | review             | QA and security review of #7899 by review agents, not a `consensus_vote`. Added missed couplings, security costs of each option, and an owner-only note on the migration steps. |
+| 2026-12-31 | CI                 | #7900: timing assertion in `pipeline-eval.test.ts` judged on a median of 25 samples (CI proposal 4).                                                                            |
+| 2026-12-31 | review             | QA and security review of #7900 by review agents, not a `consensus_vote`. Narrowed the test comment to what the budget can catch.                                               |
