@@ -162,7 +162,8 @@ and counts a non-empty patch as a pass. It runs no agent loop and no tests.
       per [CONSOLIDATION.md](./CONSOLIDATION.md). Start with the pipeline
       family and the V1 to V2 migration plan in `docs/v2`.
 - [ ] 2.1 Draft `docs/simplification/DECISIONS.md`. For each engine, stage,
-      strategy and tool: finish, merge, keep, demote to opt-in, or deprecate.
+      strategy and tool: finish, merge, keep or remove, as CONSOLIDATION.md
+      defines them. A tool that is kept may also be demoted to opt-in.
       Each line cites Phase 0 or Phase 1 evidence and its intent record.
 - [ ] 2.2 Propose numeric targets for the section 1 criteria.
 - [ ] 2.3 State how this work relates to the planned clean rewrite.
