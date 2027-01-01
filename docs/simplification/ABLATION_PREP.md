@@ -315,6 +315,74 @@ Two gaps follow, neither closed:
   versions and their default models in the batch manifest by hand, and the
   release-date rule rests on that note.
 
+## Ready for a pilot, later on 2027-01-01
+
+This section records what changed after the two above were written. Where it
+differs from them, this section is the later one. **No run has been made and
+no model has been called.**
+
+**What the dataset page showed.** The agent read the page of
+`nebius/SWE-rebench-leaderboard` on 2027-01-01, after the owner approved
+reading it. It has one split per month from `2025_01` to `2026_03`, 860 tasks
+in all, under the CC BY 4.0 license; the newest split has 110 tasks. Each row
+carries the fix, the tests and the lists of tests that must pass, beside the
+problem statement. A review agent later downloaded the newest split through
+the Hugging Face rows service: 110 rows, none with a field cut short.
+
+**The release-date rule is relaxed for the pilot only.** The newest split is
+March 2026, older than every model the pilot would use, so the rule above
+leaves no task. Asked which way to go, the owner wrote "I approve and you can
+pick"; the agent picked relaxing the rule for the pilot only. The models may
+have seen the later history of these repositories, and every pilot record has
+to be read with that in mind. What the larger run does about it is not
+decided.
+
+**Where it runs.** The owner asked whether the virtual machines of another
+project of his could host the run. The agent read that project's documents and
+advised against it: they are built for small, fixed jobs and hold other
+sign-ins. Asked to choose, the owner chose the separate one: a new virtual machine on
+his laptop, made for this and kept apart from the others. This replaces decision 6 below. The container recipe exists as an
+alternative and has never been built.
+
+**What the owner approved.** On 2027-01-01 he approved the pilot, and then
+"the extended autonomous run needed to do all the testing". The agent reads
+the second as covering the larger run after the pilot, on the subscription
+CLIs only, since nothing he wrote lifts the limit on metered use. The agent
+committed to run the pilot first and to tell him the sizes of the larger run
+before it starts. A run still starts only on the machine that hosts it, by
+whoever is there; the agent cannot start one.
+
+**What the pilot is**, fixed before any task was looked at: three tasks from
+the `2026_03` split, one per repository, picked by the seed `pilot-2027-01-01`
+with no filter; the full arm and the minus QA arm; Claude Code and Codex on
+subscriptions, with the metered slot and the Antigravity slot switched off; no
+acceptance binding.
+
+**What was built since**, all merged in `nexus-eval-swebench` (its pull
+requests 66 to 76) after a QA review and a security review of each by review
+agents, not a `consensus_vote`. In most, the fixes made after the reviews were
+not reviewed again.
+
+| Part               | What it does                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Switched-off slots | A run can switch CLI slots off, and may be given no API key, token or API address. Closes the first gap above      |
+| Command line       | Runs a file of tasks through arms. Without a confirming flag it prints the plan and runs nothing                   |
+| Checkout           | Holds only the base commit: no later history, branch or tag                                                        |
+| Result files       | Only plain files are read or written; a fingerprint of the results shows a change made during or after a run       |
+| Task picker        | Picks tasks in an order fixed by a seed and writes a task file without the fix, the tests or hints                 |
+| Local mirror       | Repositories can come from a local copy that holds only each base commit, for a host that cannot reach GitHub      |
+| Isolation kinds    | A run states a container or a virtual machine; the second needs a marker file made by whoever set the machine up   |
+| Container recipe   | An image recipe and a run script. Never built                                                                      |
+| Runbook            | The steps for the pilot in a virtual machine. Apart from the task download and pick, no command in it has been run |
+
+**What the pilot cannot show.** Whether a patch is right: the step that runs a
+task's tests is not built. Any difference between arms: three tasks cannot
+separate them. Which models ran or what they cost: the record has neither.
+
+**Still not built:** the step that scores a patch, and the single-shot, worker
+plus verifier and minus decompose arms. The second gap above stands: the
+record does not name the models.
+
 ## Not checked
 
 - What the research stage's tools call, and how many contrarian calls the
@@ -334,8 +402,9 @@ Two gaps follow, neither closed:
 4. The task set. The agent reads the owner's answer about the models as
    covering the choice of newer set too; see the selection above. The pilot and full sizes above are still his to change.
 5. Which panel size the vote arms use: 7 or 3.
-6. Answered on 2027-01-01: a container, combined with accepted login exposure,
-   for now. The owner first wrote "container and explicit approval"; the agent
+6. Answered twice on 2027-01-01. Later answer, which stands: a new, separate
+   virtual machine on his laptop; see the section above. Earlier answer: a
+   container, combined with accepted login exposure, for now. The owner first wrote "container and explicit approval"; the agent
    asked which of two readings he meant, and he answered with this one. So a
    run happens inside a container, and he accepts for now that the CLI logins
    the run needs can be read by what runs in that container. The container
