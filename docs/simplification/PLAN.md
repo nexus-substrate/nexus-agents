@@ -83,7 +83,7 @@ size and credit cost are not stop conditions. For this plan they are.
   security changes, `simple_majority` for routine PRs. Never `simulateVotes`.
   Record the vote id in [STATE.md](./STATE.md) and on the PR.
 - **Owner only.** A vote cannot stand in for the owner on:
-  - the Phase 1 spending ceiling;
+  - the Phase 1 run limit;
   - governor paths (the `CODEOWNERS` governor section, `.rules/`,
     `AGENTS.md`, `CLAUDE.md`), which the ratification gate already enforces;
   - removal of exported API;
@@ -91,7 +91,8 @@ size and credit cost are not stop conditions. For this plan they are.
   - the Phase 4 decision on the panel's own role, because the panel would be
     voting on itself.
 - **Budget.** Phase 1 spends model tokens. Do not start item 1.3 until the
-  owner has written a dollar ceiling into STATE.md. Stop at 80% of it.
+  Budget table in STATE.md holds a run limit the owner has set, and stay
+  inside it. If the limit is a dollar ceiling, stop at 80% of it.
 - **Intent before change.** Nothing that looks vestigial or redundant is
   removed or merged until its intent record exists, per
   [CONSOLIDATION.md](./CONSOLIDATION.md). Candidates are judged as families.
@@ -154,7 +155,7 @@ and counts a non-empty patch as a pass. It runs no agent loop and no tests.
 - [ ] 1.5 Write `docs/simplification/ABLATION.md`. State sample size and
       uncertainty, and what was not measured.
 
-**Gate B: sign-off on the ablation. Owner budget required before 1.3.**
+**Gate B: sign-off on the ablation. Owner run limit required before 1.3.**
 
 ### Phase 2. Decide
 
@@ -250,7 +251,7 @@ Follow section 6 (loop protocol) and section 4 (guardrails) without
 exception; where they differ from .rules/autonomous.md, the plan wins.
 One checklist item per iteration, as a PR. Keep STATE.md current.
 Stop at an unsigned gate you cannot sign by live consensus_vote, at any
-owner-only item, when spend reaches 80% of the ceiling in STATE.md, or
+owner-only item, at the run limit in STATE.md, or
 after two iterations without reviewable progress.
 Done means every section 1 criterion holds and Phase 7 is complete.
 ```

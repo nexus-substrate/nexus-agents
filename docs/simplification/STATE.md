@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                                                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase         | 1 — ablation. Gate A approved 2026-12-31                                                                                                                                                                                                                            |
-| Next item     | Phase 1 item 1.1: the harness, in a `nexus-eval-*` repository. It waits for the owner to say who builds it. No paid model run before a dollar ceiling is in the Budget table. Left from Phase 0: a first-run trial with a credential, and filing the drafted issues |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                                                                                                                    |
-| Open plan PRs | #7917 (consolidation method)                                                                                                                                                                                                                                        |
+| Field         | Value                                                                                                                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase         | 1 — ablation. Gate A approved 2026-12-31                                                                                                                                                                                                                  |
+| Next item     | Phase 1 item 1.1: the harness, in a `nexus-eval-*` repository. It waits for the owner to say who builds it. No model run outside the run limit in the Budget table. Left from Phase 0: a first-run trial with a credential, and filing the drafted issues |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                                                                                                          |
+| Open plan PRs | #7918 (run limit)                                                                                                                                                                                                                                         |
 
 ## Gates
 
@@ -32,10 +32,24 @@ in every PR.
 
 ## Budget
 
-| Field                        | Value   |
-| ---------------------------- | ------- |
-| Phase 1 ceiling (owner sets) | not set |
-| Spend to date                | 0       |
+| Field                 | Value                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| Phase 1 run limit     | Subscription CLIs only (Codex, Antigravity, Claude Code). Nothing through OpenRouter, so 0 metered spend |
+| First run             | A pilot of 3 tasks on 2 arms. Anything larger waits for the owner to see the pilot                       |
+| Set by                | Owner, in chat, 2026-12-31. See the note below                                                           |
+| Metered spend to date | 0                                                                                                        |
+| Model runs to date    | None                                                                                                     |
+
+The plan first asked for a dollar ceiling. The owner said on 2026-12-31 that
+Codex, Antigravity and Claude Code are subscriptions and that OpenCode bills
+through OpenRouter's API. A dollar ceiling does not describe subscription use,
+so the agent proposed the run limit above in its place. The owner's reply was:
+"I approve the merges and your recommendations". He did not restate the limit
+in his own words; this table is the agent's wording of what it proposed.
+
+A subscription has a weekly allowance, not a price per run. Before the pilot,
+someone with a shell on the owner's machine checks that each subscription has
+allowance left. The agent that writes these pages cannot run that check.
 
 ## Net source lines
 

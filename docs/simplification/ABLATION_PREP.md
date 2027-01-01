@@ -118,6 +118,11 @@ stage makes no model call (`pipeline/agent-executor-stages.ts:455`).
 
 ## How to size the cost
 
+Since this page was written the owner has set a run limit in place of a dollar
+ceiling: subscription CLIs only, and a pilot of 3 tasks on 2 arms first. It is
+in the Budget table of [STATE.md](./STATE.md). Where this section says
+"ceiling", read that limit.
+
 No dollar figure is given here. The owner sets the ceiling, and a figure
 invented without a run would not be a measurement. The cost can be sized in
 units that a first small run will fill in.
