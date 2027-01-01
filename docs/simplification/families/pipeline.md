@@ -124,7 +124,8 @@ limit its scope, and the deferred part was not picked up again.
   comment at `pipeline/dev-pipeline.ts:666` says the dev pipeline "does not run
   through the graph PipelineRunner".
 - **What happened after?** `run_pipeline` became the home of the templates.
-  `research-pipeline.ts` was later removed and `research` became a template.
+  `research-pipeline.ts` was later removed. A `research` template existed and
+  was retired in #3488; research tasks now use the general or dev template.
   The templates declare no custom edges, so a rejected vote ends the run.
 - **What does it do that nothing else does?** Template selection by task
   classification; a stage list as data that runs real stages.
@@ -187,6 +188,78 @@ panel under `absolute_quorum`, a ledger record and owner ratification. It is
 never auto-merged.
 
 This is an architecture decision for Gate C, and the work is Phase 3.
+
+## What finishing on the graph path takes
+
+Added on 2027-01-01 from a second reading of the graph executor and the stage
+wrappers. Nothing was run. It narrows the proposed outcome; it does not start
+it.
+
+**The engine can loop.** The graph builder has conditional edges
+(`orchestration/graph/graph-builder.ts`, `addConditionalEdge`). Its cycle check
+covers fixed edges only, and the executor keeps no set of visited nodes, so a
+conditional edge may route back to an earlier node and that node runs again.
+No existing test loops this way. The executor stops with an error at a step
+limit (`maxSteps` in `orchestration/graph/graph-executor.ts`). The limit counts
+node runs, and `run_pipeline` sets it to 20
+(`pipeline/graph-pipeline-runner.ts`), which a dev run with its retries would
+reach. A pipeline template may declare `edges`, fixed or conditional, and
+`pipeline/pipeline-graph.ts` routes a conditional edge by a key in the run's
+state. No built-in template in `pipeline/templates.ts` declares any, so each
+compiles to a straight line.
+
+**Why the templates stop where the dev pipeline retries.** The stage wrappers
+report a rejection as a failed stage. The vote wrapper returns success only
+when the plan is approved, and the QA wrapper only when every review passes
+(`pipeline/stage-wrappers.ts`). A failed stage throws `StageFailureError` in
+`pipeline/pipeline-graph.ts`, its output is kept as error evidence and not as
+state, and routers run only after a node that succeeded. So there is nothing
+for an edge to route on. This was chosen: the panel on #4362 voted 7 to 0 for
+one failure channel through the executor, not a second one in graph state.
+
+**What would have to change, in order.**
+
+1. A rejected vote, a vote without quorum and a failed review become verdicts
+   written to state, not stage failures. This reverses part of #4362 for
+   these stages, so it needs its own decision. It needs more than a changed
+   return value:
+   - The vote wrapper must first tell a voter error and a vote without quorum
+     from a rejection. Today all three read as rejected on the graph path,
+     while the dev pipeline lets a voter error stop the run.
+   - A stage writes one state key today. Routing needs a second, holding the
+     name of the next node, and the feedback has to be written where the plan
+     and implement stages read it. Today nothing writes the key the plan
+     wrapper reads for vote feedback, and the implement wrapper does not read
+     review feedback.
+   - Only an approved vote or a passing review advances.
+2. The dev template declares its edges: back to plan on a rejected vote, back
+   to the vote on no quorum, back to implement on a failed review.
+   - Each loop needs its own cap, kept as a counter in state that routes to a
+     failing end. The graph's own per-edge limit does not do this: when it is
+     reached the edge is skipped and the run ends as a success.
+   - The step limit for the template has to be raised above 20 and stays the
+     outer bound.
+   - Retrying a failed review is not like for like. The dev pipeline retries
+     each task on its own and drops a task whose implementation throws. The
+     graph stages handle all tasks in one node.
+3. Checkpoint and resume, harness mode, the quality gate, the policy check
+   before execution and the rest of the dev pipeline's run setup move over,
+   each with its tests.
+4. `runDevPipeline` runs the template behind a switch and is compared with
+   the current loop before the loop is retired.
+
+**Parity is already testable.** The dev pipeline takes its stages as an
+argument, and its behavior is pinned by tests that pass in fake stages: 80
+tests and 5 tables in `pipeline/dev-pipeline.test.ts`, and more in six sibling
+files. They cover plan revision on a rejected vote, the separate retry on no
+quorum, the caps, review iteration, the task-status results, dry run, harness
+mode, the quality gate modes, the policy gate, cancellation and checkpoint
+resume. Because they call `runDevPipeline`, the switch in step 4 lets the same
+suite run against the graph-backed path.
+
+All steps wait on Gate C and are Phase 3. Step 1 also needs a `supermajority`
+panel, because it changes what a failed stage means for the three templates
+that have a vote or a review: dev, greenfield and general.
 
 ## What is missing for the decision
 

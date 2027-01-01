@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 1 — ablation. Gate A approved 2026-12-31                                                                                                                                                                                                         |
 | Next item     | Phase 1 item 1.1: the harness, in a `nexus-eval-*` repository. It waits for the owner to say who builds it. No model run outside the run limit in the Budget table. Left from Phase 0: a first-run trial with a credential. Tracking epic: #7920 |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                                                                                                 |
-| Open plan PRs | #7962 (model registry family)                                                                                                                                                                                                                    |
+| Open plan PRs | #7964 (pipeline: what finishing takes)                                                                                                                                                                                                           |
 
 ## Gates
 
@@ -66,35 +66,37 @@ which the agent that writes these pages does not have.
 
 Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 
-| PR    | Item                                          | Net lines |
-| ----- | --------------------------------------------- | --------- |
-| #7892 | plan                                          | 0         |
-| #7894 | 0.1 to 0.6 first pass                         | 0         |
-| #7896 | 0.4 partial                                   | 0         |
-| #7897 | 0.3 partial                                   | 0         |
-| #7898 | CI findings, 0.1                              | 0         |
-| #7899 | Website split proposal                        | 0         |
-| #7900 | Timing test on a median (CI proposal 4)       | 0         |
-| #7901 | Core barrel re-export removed (CI proposal 2) | +1        |
-| #7902 | CI results write-up                           | 0         |
-| #7903 | 0.5 doc drift list                            | 0         |
-| #7904 | 0.2 pattern mapping, 0.3 leads                | 0         |
-| #7905 | 0.2 `run` trace                               | 0         |
-| #7906 | 0.2 downstream consumers                      | 0         |
-| #7907 | 0.7 tracking draft                            | 0         |
-| #7908 | 0.6 Node 24 trial                             | 0         |
-| #7909 | 0.2 dev pipeline trace                        | 0         |
-| #7910 | 0.2 pipeline comparison                       | 0         |
-| #7911 | 0.5 security documents                        | 0         |
-| #7912 | 0.3 unused-export sample                      | 0         |
-| #7913 | Gate A approval and answers                   | 0         |
-| #7914 | 1.1 ablation preparation                      | 0         |
-| #7917 | consolidation method                          | 0         |
-| #7918 | Run limit recorded                            | 0         |
-| #7919 | Tracking draft refresh                        | 0         |
-| #7939 | 2.0 pipeline family                           | 0         |
-| #7957 | Tracking issues recorded                      | 0         |
-| #7958 | Dependabot split for tsx and changesets       | 0         |
+| PR    | Item                                                     | Net lines |
+| ----- | -------------------------------------------------------- | --------- |
+| #7892 | plan                                                     | 0         |
+| #7894 | 0.1 to 0.6 first pass                                    | 0         |
+| #7896 | 0.4 partial                                              | 0         |
+| #7897 | 0.3 partial                                              | 0         |
+| #7898 | CI findings, 0.1                                         | 0         |
+| #7899 | Website split proposal                                   | 0         |
+| #7900 | Timing test on a median (CI proposal 4)                  | 0         |
+| #7901 | Core barrel re-export removed (CI proposal 2)            | +1        |
+| #7902 | CI results write-up                                      | 0         |
+| #7903 | 0.5 doc drift list                                       | 0         |
+| #7904 | 0.2 pattern mapping, 0.3 leads                           | 0         |
+| #7905 | 0.2 `run` trace                                          | 0         |
+| #7906 | 0.2 downstream consumers                                 | 0         |
+| #7907 | 0.7 tracking draft                                       | 0         |
+| #7908 | 0.6 Node 24 trial                                        | 0         |
+| #7909 | 0.2 dev pipeline trace                                   | 0         |
+| #7910 | 0.2 pipeline comparison                                  | 0         |
+| #7911 | 0.5 security documents                                   | 0         |
+| #7912 | 0.3 unused-export sample                                 | 0         |
+| #7913 | Gate A approval and answers                              | 0         |
+| #7914 | 1.1 ablation preparation                                 | 0         |
+| #7917 | consolidation method                                     | 0         |
+| #7918 | Run limit recorded                                       | 0         |
+| #7919 | Tracking draft refresh                                   | 0         |
+| #7939 | 2.0 pipeline family                                      | 0         |
+| #7957 | Tracking issues recorded                                 | 0         |
+| #7958 | Dependabot split for tsx and changesets                  | 0         |
+| #7962 | 2.0 model registry family                                | 0         |
+| #7963 | Scoped accessibility scan (website scripts, not counted) | 0         |
 
 ## Log
 
@@ -152,6 +154,8 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2027-01-01 | review             | QA and security review of this record by review agents before publishing, not a `consensus_vote`. The issue numbers were checked against GitHub. Three wordings were tightened, and one note from the removed draft page was moved to CONSOLIDATION.md. The edits made after the review were not reviewed again.                                                                                                                                                                                                                           |
 | 2027-01-01 | 2                  | Item 2.0, second family: knowing which models exist (#7962, tracked in #7961). Six pieces; the newer ones shipped behind switches that are off by default, and the step that turns live discovery on was named in a code comment in June and not found done. Proposed outcome: finish. The owner's two messages of 2027-01-01 support making discovery the normal source and renaming the Gemini adapter for Antigravity.                                                                                                                  |
 | 2027-01-01 | review             | QA and security review of the model registry family by review agents before publishing, not a `consensus_vote`. The QA review corrected four dates or issue numbers in the summary table, one count, the account of the owner's `doctor` run and what the owner's messages support, and found a piece the draft had missed. The security review added the conditions a default-on change must meet. The corrections were not reviewed again.                                                                                               |
+| 2027-01-01 | 2                  | Pipeline family, second reading (#7964): the graph executor can already loop through conditional edges and the template format can declare them, but no built-in template does. The graph stages report a rejection as a failed stage, which ends the run; that was a 7 to 0 panel decision on #4362. Finishing on the graph path therefore starts with a decision to reverse part of it. The dev pipeline's tests can serve as the parity suite. The scoped accessibility scan merged as #7963.                                           |
+| 2027-01-01 | review             | QA and security review of that section by review agents before publishing, not a `consensus_vote`. The QA review confirmed that a routed node runs again and added six things the first draft left out, among them the step limit of 20, the single state key a stage writes and the #4362 decision. The security review had one step reworded and the fail-closed conditions added. The rewritten section was not reviewed again.                                                                                                         |
 | 2026-12-31 | 1                  | Item 1.1, preparation by reading: there is no stage-skip option and the pipeline-eval files are unit tests. Stages are passed by the caller through public API, but a stub for the implement, review or scan stage is dropped unless the harness also wraps the workspace binding. Cost is sized in dispatches, not dollars.                                                                                                                                                                                                               |
 | 2026-12-31 | review             | QA and security review of the ablation preparation by review agents before publishing, not a `consensus_vote`. Three arm descriptions were wrong and are corrected, the dispatch counts were redone, and a section on running untrusted input was added.                                                                                                                                                                                                                                                                                   |
 | 2026-12-31 | plan               | The owner asked that anything that looks vestigial or redundant be investigated for its original intent before it is changed, and that consolidation come before removal. Added CONSOLIDATION.md, a guardrail, item 2.0 and new wording for Phases 3 and 5.                                                                                                                                                                                                                                                                                |
