@@ -1,0 +1,195 @@
+---
+title: Ablation Preparation
+description: What exists for the Phase 1 ablation, what each arm still needs, and how to size its cost before a budget is set
+diataxis: reference
+audience: project
+tier: 3
+keywords: [simplification, ablation, harness, swe-bench, pipeline, budget]
+related_files: [PLAN.md, STATE.md, INVENTORY.md]
+---
+
+# Ablation Preparation
+
+This page prepares Phase 1 item 1.1 of [PLAN.md](./PLAN.md). The plan says to
+check first what the existing stage-skip and pipeline-eval code already covers.
+Everything here was read from source. Nothing was run and no model was called.
+
+Paths are under `packages/nexus-agents/src` unless they name another
+repository. The two benchmark repositories were read from public clones made
+on 2026-12-31.
+
+## What exists
+
+| Thing                                                                     | What it is                                                                                                                         | Use for the ablation                                                |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `pipeline/pipeline-eval*.test.ts` (three files)                           | Unit tests of classification, the stage registry, vote cascade logic and template routing                                          | None directly. They call no model and score no task                 |
+| A stage-skip option                                                       | Not found. A search for skip-stage and ablation option names in source that is not a test found none                               | Not needed; see the next row                                        |
+| `runDevPipeline(task, stages, options)`                                   | The legacy dev pipeline takes its stages as an argument                                                                            | A harness can pass its own stages                                   |
+| `createAgentStages(config)`                                               | Builds the real stages                                                                                                             | A harness can build the real set and replace one member with a stub |
+| `maxVoteIterations`, `maxQaIterations`                                    | Options on `runDevPipeline`; both default to 3 (`pipeline/dev-pipeline.ts:433`)                                                    | Caps the retry loops per arm                                        |
+| `PIPELINE_TEMPLATES`, `runGraphPipeline(task, template, stages, options)` | Four built-in stage lists for `run_pipeline`, with no register function; the graph runner takes a template and stages as arguments | A caller can pass its own stage list on the graph path too          |
+| `BenchmarkAdapter`, `runBenchmark`                                        | The benchmark contract the `nexus-eval-*` repositories implement                                                                   | The harness implements it                                           |
+
+`runDevPipeline`, `createAgentStages`, `DevPipelineStages`, `BenchmarkAdapter`,
+`runBenchmark` and `runGraphPipeline` are all in `api-surface.txt`. So stage
+skipping needs no new option in this repository: the caller passes the stages.
+It is not as simple as replacing one member, though. See "What each arm needs".
+
+## What the existing benchmark repository does
+
+`nexus-eval-swebench` 0.2.2 is a 147-line adapter. Its own header says it runs
+no agent loop, clones no workspace and runs no Docker evaluation. It counts an
+instance as passed when the model returned a patch that is not empty
+(`src/adapter.ts:98`). Its peer dependency is `nexus-agents >=2.33.1`, and its
+lock file resolves 2.178.1 (see the downstream section of
+[INVENTORY.md](./INVENTORY.md)).
+
+That matches the plan's description. It cannot measure resolution as it stands.
+
+## What has to be built, and where
+
+The harness belongs in a `nexus-eval-*` repository under the harness-extraction
+rule, not in this tree. In order:
+
+1. Move the repository to the current `nexus-agents` major. The stage
+   injection API above is read from 15.5.0; whether 2.178.1 has it was not
+   checked.
+2. Per instance: check out the target repository at its base commit, and run
+   `runDevPipeline` with the workspace bound there.
+3. Collect the resulting diff as the prediction and write the predictions file.
+4. Run the upstream SWE-bench Docker evaluation on that file and read the
+   resolved instance ids. This is the score; a patch that is not empty is not.
+5. Record, per instance and arm: resolved or not, model calls made, tokens
+   reported by the adapters, and which stages ran.
+
+The legacy path binds a scratch checkout through `withWorkspace`
+(`pipeline/dev-pipeline-workspace.ts`). What that needs on the host was not
+checked.
+
+## Running on untrusted input
+
+SWE-bench issue text and repository contents are untrusted input. Under the
+Rule of Two in `.rules/untrusted-input.md`, the harness must not combine them
+with write access to any real repository and with secrets. For the harness:
+
+- Each instance runs in a disposable container or virtual machine whose only
+  writable tree is the scratch checkout, with no host mounts, no GitHub token
+  and no push credentials.
+- The only secret present is a model credential scoped to this experiment,
+  with a spend cap. Outbound network is limited to the model endpoints.
+- The pipeline runs beside the SWE-bench evaluation containers, never inside
+  them, and hands over only the predictions file. Evaluation runs with no
+  credentials.
+
+## What each arm needs
+
+The arms are the ones in plan item 1.3. Two facts from the source shape them.
+
+First, `runDevPipeline` runs the implement and review stages on the set that
+`stages.withWorkspace(...)` returns (`pipeline/dev-pipeline.ts:688`), and the
+built-in `withWorkspace` rebuilds every stage from its own dependencies
+(`pipeline/agent-executor.ts:163`). A stub put in place of `implement`,
+`qaReview` or `securityScan` is therefore replaced by the real stage unless the
+harness also wraps `withWorkspace` to put the stub back. Stubs for `research`,
+`vote` and `decompose` run before that rebinding and survive.
+
+Second, a modified stage set is not recognized as the built-in one, so the
+acceptance binding is not applied and acceptance is reported as unmeasured.
+Every arm except the full pipeline will carry that.
+
+| Arm                      | How to build it                                                                           | Missing today                                                                                                                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Full pipeline            | Real stages from `createAgentStages`                                                      | The harness steps above                                                                                                                                                                                                                                                    |
+| Minus research           | Replace `research` with a stub that returns an empty context                              | The stub; confirm the plan stage accepts an empty context                                                                                                                                                                                                                  |
+| Minus plan vote          | Replace `vote` with a stub that approves                                                  | The stub. The result then carries a stub approval and no real vote record                                                                                                                                                                                                  |
+| Minus PM decompose       | Replace `decompose`                                                                       | A design decision, not just a stub. The real implement stage throws when a task has no declared write targets and dispatches nothing when the targets are `none` (`pipeline/agent-executor-stages.ts:256`, `:301`). A stub cannot name the files to change without a model |
+| Minus QA review          | Replace `qaReview` with a stub that passes, and wrap `withWorkspace` so the stub survives | The stub and the wrapper                                                                                                                                                                                                                                                   |
+| Single-shot worker       | One model call, no pipeline                                                               | The current adapter makes one call; it needs the same workspace and scoring as the other arms                                                                                                                                                                              |
+| Worker plus one verifier | One worker call, one review call, one retry at most                                       | New, small: two calls and a loop bound                                                                                                                                                                                                                                     |
+
+The minus-vote and minus-QA arms are measurement arms only. Their stubs live in
+the harness repository, are never shipped or reported as a shipping
+configuration, and each record marks the stage as stubbed, not as approved or
+passed.
+
+Plan item 1.4 stays as written: the security scan is measured separately and is
+never skipped in an arm that is reported as a shipping configuration. The scan
+stage makes no model call (`pipeline/agent-executor-stages.ts:455`).
+
+## How to size the cost
+
+No dollar figure is given here. The owner sets the ceiling, and a figure
+invented without a run would not be a measurement. The cost can be sized in
+units that a first small run will fill in.
+
+Dispatches in one pass of the full pipeline, read from the stage builders. A
+dispatch is one routed call to an expert or voter. For the implement stage it
+is an agent session with write access, whose length is unknown, not one model
+request.
+
+| Stage         | Dispatches per pass                                             | Source                                  |
+| ------------- | --------------------------------------------------------------- | --------------------------------------- |
+| Research      | No expert dispatch; the research tools it calls were not traced | `pipeline/agent-executor-stages.ts:107` |
+| Plan          | 1                                                               | `:188`                                  |
+| Vote          | One per voter: 7 by default, 3 in quick mode                    | `pipeline/agent-executor-vote.ts:126`   |
+| Decompose     | 1                                                               | `:229`                                  |
+| Implement     | 1 per task that declares write targets                          | `:267`                                  |
+| QA review     | 1 per task                                                      | `pipeline/agent-executor-qa.ts:68`      |
+| Security scan | 0                                                               | `:455`                                  |
+
+With a panel of `V` voters and `T` tasks that all declare write targets, one
+pass is `2 + V + 2T` dispatches. Retries add to that and are not bounded by
+three times the pass:
+
+- up to 3 plan and vote rounds, and up to 3 implement and review rounds, at
+  the defaults;
+- up to 2 more panel runs in a round when a vote has no quorum;
+- up to 3 attempts for an expert call that is rate limited;
+- any contrarian escalation under the default voting strategy, which was not
+  counted.
+
+The single-shot arm is one call per instance. These counts size the shape of
+the cost. They do not give a total, because the length of an implement session
+is not known until one is run.
+
+A way to turn this into dollars without guessing:
+
+1. Run the full arm and the single-shot arm on 3 instances. Record the calls
+   and tokens actually used.
+2. Multiply by the planned `N` and by the number of arms.
+3. Set the ceiling from that, with the plan's rule to stop at 80%.
+
+Step 1 spends money, so it also waits for a ceiling. A small one is enough for
+it.
+
+## Task set
+
+The plan asks for a fixed task set and seeds (item 1.2). A proposal, for the
+owner to change:
+
+- One fixed list of instance ids from SWE-bench Verified, committed in the
+  harness repository, the same for every arm.
+- Start with a pilot of 3 instances for sizing, then a set of about 30.
+- 30 is enough to see a large difference between arms and not a small one. The
+  write-up in item 1.5 has to state the sample size and the uncertainty either
+  way.
+
+## Not checked
+
+- Whether the stage injection API exists in the 2.x line the benchmark
+  repositories resolve today.
+- What the research stage's tools call, and how many contrarian calls the
+  default voting strategy adds.
+- What the scratch checkout needs on the host.
+- Whether the benchmark tests call models, and the single-shot path beyond
+  the adapter's one call.
+
+## Decisions for the owner
+
+1. The dollar ceiling for Phase 1, or a small ceiling for the 3-instance
+   sizing run first.
+2. Who builds the harness. It lives in another repository.
+3. What the minus-decompose arm should be, given that a stub cannot name
+   write targets.
+4. The task set: SWE-bench Verified, and the pilot and full sizes above.
+5. Which panel size the vote arms use: 7 or 3.

@@ -15,12 +15,12 @@ in every PR.
 
 ## Current
 
-| Field         | Value                                                                                                                                                                                                                              |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase         | 1 — ablation. Gate A approved 2026-12-31                                                                                                                                                                                           |
-| Next item     | Phase 1 item 1.1, harness build only; no paid model run before a dollar ceiling is in the Budget table. Item 1.3 waits for the same ceiling. Left from Phase 0: a first-run trial with a credential, and filing the drafted issues |
-| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                                                                                   |
-| Open plan PRs | #7913 (Gate A approval and answers)                                                                                                                                                                                                |
+| Field         | Value                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phase         | 1 — ablation. Gate A approved 2026-12-31                                                                                                                                                                                                                            |
+| Next item     | Phase 1 item 1.1: the harness, in a `nexus-eval-*` repository. It waits for the owner to say who builds it. No paid model run before a dollar ceiling is in the Budget table. Left from Phase 0: a first-run trial with a credential, and filing the drafted issues |
+| Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                                                                                                                    |
+| Open plan PRs | #7914 (ablation preparation)                                                                                                                                                                                                                                        |
 
 ## Gates
 
@@ -63,6 +63,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7911 | 0.5 security documents                        | 0         |
 | #7912 | 0.3 unused-export sample                      | 0         |
 | #7913 | Gate A approval and answers                   | 0         |
+| #7914 | 1.1 ablation preparation                      | 0         |
 
 ## Log
 
@@ -109,3 +110,5 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the unused-export sample by review agents before publishing, not a `consensus_vote`. Corrected two classifications (an alias of a live constant; a schema loaded by name from a script) and the count of re-export lines.                                                                                 |
 | 2026-12-31 | 0                  | The owner answered the Gate A questions in chat (the retries can be built on the graph; public-surface stability is a goal; weekly tool use left open) and approved Gate A. He also said he approves the budget and agrees with the recommendations; no dollar figure was proposed or stated, so the Phase 1 ceiling stays not set. |
 | 2026-12-31 | review             | QA and security review of this record by review agents before publishing, not a `consensus_vote`. Three wordings were changed to stay within the owner's words.                                                                                                                                                                     |
+| 2026-12-31 | 1                  | Item 1.1, preparation by reading: there is no stage-skip option and the pipeline-eval files are unit tests. Stages are passed by the caller through public API, but a stub for the implement, review or scan stage is dropped unless the harness also wraps the workspace binding. Cost is sized in dispatches, not dollars.        |
+| 2026-12-31 | review             | QA and security review of the ablation preparation by review agents before publishing, not a `consensus_vote`. Three arm descriptions were wrong and are corrected, the dispatch counts were redone, and a section on running untrusted input was added.                                                                            |
