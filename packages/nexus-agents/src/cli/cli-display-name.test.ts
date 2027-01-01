@@ -15,7 +15,7 @@ describe('cliToolLabel', () => {
     expect(cliToolLabel('opencode')).toBe('Opencode CLI');
   });
 
-  it('gives every known tool a label that is not empty', () => {
-    for (const cli of CLI_NAMES) expect(cliToolLabel(cli).length).toBeGreaterThan(0);
+  it('never labels a tool Gemini CLI', () => {
+    expect(CLI_NAMES.map((cli) => cliToolLabel(cli))).not.toContain('Gemini CLI');
   });
 });

@@ -480,7 +480,7 @@ Checking CLI installations...
   Capacity: unknown (no usage observed this session)
   Auth evidence: artifact (claude credentials file)
 
-⚠ Gemini CLI
+⚠ Antigravity (agy)
   Version: 1.3.1 (supported)
   Auth: unverified (no non-interactive auth check)
   Capacity: unknown (no usage observed this session)
@@ -508,7 +508,7 @@ Checking MCP configuration...
 Summary: 1 issue(s) found (CLI gemini)
 ```
 
-The `Gemini CLI` row reports the `agy` binary, which serves the Gemini arm.
+The `Antigravity (agy)` row reports the `agy` binary, which serves the Gemini arm.
 `agy` offers no non-interactive auth check, so doctor reports its auth as
 `unverified` and counts the row as an issue even when `agy` is signed in.
 

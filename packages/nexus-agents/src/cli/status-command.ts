@@ -20,7 +20,6 @@ import { CLI_SUBPROCESS_TIMEOUTS } from '../config/timeouts.js';
 import { createCliAdapter } from '../cli-adapters/factory.js';
 import { getCliAdapterDiagnostics } from '../cli-adapters/cli-adapter-diagnostics.js';
 import type { CliName } from '../cli-adapters/types.js';
-
 import { cliToolLabel } from './cli-display-name.js';
 
 // ============================================================================

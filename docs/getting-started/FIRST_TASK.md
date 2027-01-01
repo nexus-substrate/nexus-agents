@@ -58,7 +58,7 @@ Checking CLI installations...
 
 ✓ Claude CLI    Version: 2.x  Auth: CLI auth
 ✓ Codex CLI     Version: 0.x  Auth: CLI auth
-⚠ Gemini CLI    Auth: Not authenticated   Fix: gemini
+⚠ Antigravity (agy)  Auth: Not authenticated   Fix: gemini
 ```
 
 Read-only; safe to run any time. To try a walkthrough before configuring CLI authentication:

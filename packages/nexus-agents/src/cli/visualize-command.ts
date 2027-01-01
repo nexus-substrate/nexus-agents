@@ -119,10 +119,10 @@ const NEXUS_ARCHITECTURE: ArchitectureComponent[] = [
   {
     name: 'Model Adapter',
     layer: 'Adapters',
-    connections: ['Claude CLI', 'Antigravity (agy)', 'Codex CLI'],
+    connections: ['Claude CLI', 'Antigravity CLI', 'Codex CLI'],
   },
   { name: 'Claude CLI', layer: 'Adapters', connections: [] },
-  { name: 'Antigravity (agy)', layer: 'Adapters', connections: [] },
+  { name: 'Antigravity CLI', layer: 'Adapters', connections: [] },
   { name: 'Codex CLI', layer: 'Adapters', connections: [] },
 ];
 

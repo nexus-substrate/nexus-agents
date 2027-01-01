@@ -26,7 +26,6 @@ import type {
 } from './doctor.js';
 import { colors, symbols, writeLine } from './ansi-output.js';
 import { capitalize } from '../utils/text-utils.js';
-
 import { cliToolLabel } from './cli-display-name.js';
 import { allOf } from '../utils/verdict-aggregation.js';
 import * as installFreshness from './doctor-install-freshness.js';

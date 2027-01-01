@@ -184,3 +184,11 @@ describe('handleLoginCommand exit codes (#2953 truth table)', () => {
     expect(printed).not.toContain('login is now');
   });
 });
+
+describe('CLI_DISPLAY', () => {
+  it('labels the gemini slot with the tool it runs, at the same width as the others', async () => {
+    const { CLI_DISPLAY } = await import('./login-command.js');
+    expect(CLI_DISPLAY['gemini']?.trim()).toBe('Antigravity');
+    expect(new Set(Object.values(CLI_DISPLAY).map((label) => label.length)).size).toBe(1);
+  });
+});
