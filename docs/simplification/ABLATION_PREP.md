@@ -142,8 +142,8 @@ What the harness now does toward this, and what it leaves to the operator:
   is not a complete list of such names.
 - The subscription logins of the coding CLIs live in the operator's home
   directory. A run therefore needs a home that holds those logins and nothing
-  else, inside a container or under a dedicated user. The owner's answer on 2027-01-01 names a container; see the decisions
-  list.
+  else, inside a container or under a dedicated user. The owner chose a container on 2027-01-01 and accepted, for now, that
+  the logins are readable inside it; see the decisions list.
 - An instance whose repository carries agent settings files at its top level
   is refused and recorded, because the coding CLIs run with the checkout as
   their working directory. Instruction files such as `AGENTS.md` are recorded
@@ -334,10 +334,11 @@ Two gaps follow, neither closed:
 4. The task set. The agent reads the owner's answer about the models as
    covering the choice of newer set too; see the selection above. The pilot and full sizes above are still his to change.
 5. Which panel size the vote arms use: 7 or 3.
-6. Answered on 2027-01-01 with "container and explicit approval". The agent
-   reads this as a container, plus the owner's approval before a run starts.
-   The other reading, a container together with login exposure accepted by
-   name, was not ruled out and the agent has asked. The container recipe is
-   not written.
+6. Answered on 2027-01-01: a container, combined with accepted login exposure,
+   for now. The owner first wrote "container and explicit approval"; the agent
+   asked which of two readings he meant, and he answered with this one. So a
+   run happens inside a container, and he accepts for now that the CLI logins
+   the run needs can be read by what runs in that container. The container
+   recipe is not written.
 7. Which models the pilot uses: the owner said on 2027-01-01 that the agent
    would need to research and select them; see the selection above.
