@@ -24,7 +24,7 @@ with no model credentials, so it covers static measurements only.
 | 0.4  | partial     | Eight days of records from four of twelve local stores. No strategy-run data.                                                                                                                                                               |
 | 0.5  | mostly done | Pattern pass over the docs tree for versions, counts, stamps and four removed features; a review found misses. The four security documents are read in full against the code. Other prose is not covered.                                   |
 | 0.6  | partial     | Two trials without credentials, on Node 22 and on Node 24. Not a container; no trial with a credential, so nothing past server start was exercised.                                                                                         |
-| 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed; filing waits for the owner.                                                                                                                     |
+| 0.7  | drafted     | Epic and child issue text is in [TRACKING_DRAFT.md](./TRACKING_DRAFT.md). Nothing is filed yet. The owner approved filing the drafts as they stood on 2026-12-31; rows added since wait for him.                                            |
 
 ## 0.1 Baseline metrics
 
