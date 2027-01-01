@@ -201,6 +201,43 @@ describe('sandbox-exec', () => {
       );
     });
 
+    it.each([
+      ["git log ''", ['log', '']],
+      ['git log "a\\nb"', ['log', 'a\\nb']],
+      ['git log a"b"\'c\'', ['log', 'abc']],
+      ["gh issue create --title 'it'\\''s'", ['issue', 'create', '--title', "it's"]],
+      ['gh issue list --json number,title', ['issue', 'list', '--json', 'number,title']],
+      ['git log -1 --format=%ci -- "a b.ts"', ['log', '-1', '--format=%ci', '--', 'a b.ts']],
+    ])('should pass %s as the argv it validated', (command, args) => {
+      vi.mocked(execFileSync).mockReturnValue('ok');
+
+      safeExecSandboxed(command, { context: 'gh' });
+
+      expect(vi.mocked(execFileSync).mock.calls[0]?.[1]).toEqual(args);
+    });
+
+    it.each(['git log "unterminated', "git log 'unterminated", 'git log a\\'])(
+      'should refuse the malformed command %s without running it',
+      (command) => {
+        expect(safeExecSandboxed(command, { context: 'git' })).toBeNull();
+        expect(validateCommandWithPolicy(command, { context: 'git' })).not.toBeNull();
+        expect(execFileSync).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should deny a quoted spelling of a denied command', () => {
+      expect(safeExecSandboxed('"r"m -rf x', { context: 'write' })).toBeNull();
+      expect(execFileSync).not.toHaveBeenCalled();
+    });
+
+    it('should return null when the program cannot be started', () => {
+      vi.mocked(execFileSync).mockImplementation(() => {
+        throw Object.assign(new Error('spawnSync git ENOENT'), { code: 'ENOENT' });
+      });
+
+      expect(safeExecSandboxed('git status', { context: 'git' })).toBeNull();
+    });
+
     it('should omit the input option when no stdin is given', () => {
       vi.mocked(execFileSync).mockReturnValue('ok');
 

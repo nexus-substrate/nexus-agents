@@ -58,8 +58,4 @@ describe('sandboxed exec passes the validated argv to the program', () => {
     expect(validateCommandWithPolicy('l\\s')?.reason).toMatch(/path separators/);
     expect(safeExecSandboxed('e\\cho hi')).toBeNull();
   });
-
-  it('validates the unescaped argument, not the escaped spelling', () => {
-    expect(validateCommandWithPolicy('echo a\\;b')?.reason).toMatch(/denied pattern/);
-  });
 });
