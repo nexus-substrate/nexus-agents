@@ -66,6 +66,48 @@ The legacy path binds a scratch checkout through `withWorkspace`
 (`pipeline/dev-pipeline-workspace.ts`). What that needs on the host was not
 checked.
 
+## What is built, as of 2027-01-01
+
+Six parts of the harness are merged in `nexus-eval-swebench` (its pull requests
+59, 64 and 65). Each was read by a QA review and a security review before it
+merged; the reviews were by review agents, not a `consensus_vote`. Their unit
+tests use stand-ins. No part has been run on a real instance and no model has
+been called.
+
+| Part            | What it does                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Package         | Moved to `nexus-agents` 15.5.1 and Node 24. Step 1 above is done                                                     |
+| Arms            | Builds the stage set for the full, minus research, minus vote and minus QA arms, with one stage stubbed              |
+| Record          | Turns one pipeline result into a prediction and a record of what ran                                                 |
+| Runner          | Runs one instance through one arm. The task text is the problem statement only                                       |
+| Checkout        | Clones a repository at its base commit into its own directory                                                        |
+| Process per run | Starts one child process per instance in that checkout, with its own home, data and temp directories                 |
+| Batch           | Runs instances through arms one at a time and keeps results on disk; a batch larger than the pilot needs a named yes |
+
+Four things the work found change what this page said.
+
+- **Every arm is a copy of the real stage set, the full arm included.** The
+  pipeline recognizes its built-in set by identity and binds acceptance
+  requirements only to that. With the full arm as the built-in set and the
+  others as copies, the arms would have differed by more than one stage. The
+  owner agreed on 2027-01-01 to run the pilot with no arm bound, and to add an
+  arm for the shipping configuration later.
+- **The stage target does not move the whole pipeline.** Setting the target
+  directory binds the implement, review, quality gate and security scan stages
+  to the checkout. The plan, decompose and vote stages, and the memory the
+  pipeline reads, follow the working and data directories of the process. So
+  each instance runs in a process of its own. Step 2 above is done that way.
+- **The record does not carry model calls or tokens.** The pipeline result has
+  neither, so the record marks both as unmeasured. Step 5 above needs another
+  source for them before any cost can be reported.
+- **A run will not start without a stated isolation**: a container, a dedicated
+  user, or login exposure accepted by name. The statement is written into every
+  record. The harness records it and cannot verify it. See the next section.
+
+Not built: a loader for a newer task set, a command-line entry, the step that
+runs the SWE-bench evaluation, and the single-shot, worker plus verifier and
+minus decompose arms.
+
 ## Running on untrusted input
 
 SWE-bench issue text and repository contents are untrusted input. Under the
@@ -83,6 +125,22 @@ with write access to any real repository and with secrets. For the harness:
 - The pipeline runs beside the SWE-bench evaluation containers, never inside
   them, and hands over only the predictions file. Evaluation runs with no
   credentials.
+
+What the harness now does toward this, and what it leaves to the operator:
+
+- The child process gets an empty home directory unless the operator names
+  one, and only the environment names the operator lists. Names that carry
+  push access or change how programs load are refused.
+- The subscription logins of the coding CLIs live in the operator's home
+  directory. A run therefore needs a home that holds those logins and nothing
+  else, inside a container or under a dedicated user. Which of these the pilot
+  uses is the owner's decision and is open.
+- An instance whose repository carries agent settings files is refused and
+  recorded, because the coding CLIs run with the checkout as their working
+  directory. Whether that list of files is complete was not tested against
+  the CLIs.
+- A program that leaves the child's process group on purpose is not stopped by
+  the harness. Only a container stops that.
 
 ## What each arm needs
 
