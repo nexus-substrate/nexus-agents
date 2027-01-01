@@ -21,12 +21,18 @@ updates:
       production-dependencies:
         patterns:
           - '*'
-        # tsx gets its own pull request. scripts/fixtures/script-entry-fixture.ts
-        # pins tsx's internal loader files by name, hash and position (#7684),
-        # so a tsx update needs those pins re-measured by hand. In the group it
-        # failed the script tests for every other update (#7895).
+        # These get their own pull requests because tests pin them on purpose,
+        # and an update needs the pin re-measured by hand:
+        # - tsx: scripts/fixtures/script-entry-fixture.ts pins its internal
+        #   loader files by name, hash and position (#7684).
+        # - @changesets/*: scripts/publish-diagnostics-pnpm.test.ts asserts the
+        #   installed version, and scripts/release-publish.test.ts loads one of
+        #   its internal modules.
+        # Inside the group they failed the script tests for every other
+        # update (#7895).
         exclude-patterns:
           - 'tsx'
+          - '@changesets/*'
         update-types:
           - 'minor'
           - 'patch'
