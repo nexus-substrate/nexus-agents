@@ -20,7 +20,7 @@ in every PR.
 | Phase         | 1 — ablation. Gate A approved 2026-12-31                                                                                                                                                                                                                            |
 | Next item     | Phase 1 item 1.1: the harness, in a `nexus-eval-*` repository. It waits for the owner to say who builds it. No paid model run before a dollar ceiling is in the Budget table. Left from Phase 0: a first-run trial with a credential, and filing the drafted issues |
 | Baseline      | `91d51dc`, `nexus-agents` 15.5.0                                                                                                                                                                                                                                    |
-| Open plan PRs | #7914 (ablation preparation)                                                                                                                                                                                                                                        |
+| Open plan PRs | #7916 (consolidation method)                                                                                                                                                                                                                                        |
 
 ## Gates
 
@@ -64,6 +64,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | #7912 | 0.3 unused-export sample                      | 0         |
 | #7913 | Gate A approval and answers                   | 0         |
 | #7914 | 1.1 ablation preparation                      | 0         |
+| #7916 | consolidation method                          | 0         |
 
 ## Log
 
@@ -112,3 +113,4 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of this record by review agents before publishing, not a `consensus_vote`. Three wordings were changed to stay within the owner's words.                                                                                                                                                                     |
 | 2026-12-31 | 1                  | Item 1.1, preparation by reading: there is no stage-skip option and the pipeline-eval files are unit tests. Stages are passed by the caller through public API, but a stub for the implement, review or scan stage is dropped unless the harness also wraps the workspace binding. Cost is sized in dispatches, not dollars.        |
 | 2026-12-31 | review             | QA and security review of the ablation preparation by review agents before publishing, not a `consensus_vote`. Three arm descriptions were wrong and are corrected, the dispatch counts were redone, and a section on running untrusted input was added.                                                                            |
+| 2026-12-31 | plan               | The owner asked that anything that looks vestigial or redundant be investigated for its original intent before it is changed, and that consolidation come before removal. Added CONSOLIDATION.md, a guardrail, item 2.0 and new wording for Phases 3 and 5.                                                                         |

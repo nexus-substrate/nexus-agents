@@ -384,6 +384,7 @@ Interface specs, generated references, the research loop's catalog, ADRs, and hi
 | [simplification/WEBSITE_SPLIT.md](./simplification/WEBSITE_SPLIT.md)   | Options and a recommendation for moving the website to its own repository           | Active    |
 | [simplification/TRACKING_DRAFT.md](./simplification/TRACKING_DRAFT.md) | Draft text for the plan's tracking epic and child issues, not yet filed             | Draft     |
 | [simplification/ABLATION_PREP.md](./simplification/ABLATION_PREP.md)   | What exists for the Phase 1 ablation, what each arm needs, and how to size its cost | Draft     |
+| [simplification/CONSOLIDATION.md](./simplification/CONSOLIDATION.md)   | How to look up a thing's intent before deciding to finish, merge, keep or remove it | Active    |
 
 ### Maintainer reference (ADRs, V2 architecture, design proposals)
 
