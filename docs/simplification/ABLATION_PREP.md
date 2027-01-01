@@ -249,11 +249,58 @@ owner to change:
 - One fixed list of instance ids, committed in the harness repository, the
   same for every arm. The first proposal was SWE-bench Verified. On
   2027-01-01 the owner chose newer tasks, so that research cannot simply find
-  the published fix; which newer set is open.
+  the published fix, and left the choice of set and models to the agent. The
+  choice is in the next section.
 - Start with a pilot of 3 instances for sizing, then a set of about 30.
 - 30 is enough to see a large difference between arms and not a small one. The
   write-up in item 1.5 has to state the sample size and the uncertainty either
   way.
+
+## Selected task source and models
+
+The owner asked the agent on 2027-01-01 to research and select these. The
+selection below was made from web search results on that day. No dataset page
+was opened in full and nothing was downloaded, so each fact marked unverified
+has to be checked when the loader is written.
+
+**Task source: the SWE-rebench leaderboard set** (`nebius/SWE-rebench-leaderboard`
+on Hugging Face, from the SWE-rebench project at swe-rebench.com).
+
+- It is published in monthly splits, with a pre-built Docker image for each
+  task. Unverified: the newest split available, the exact fields, the license.
+- Its maintainers evaluate it with a fork of the SWE-bench evaluation that
+  takes a predictions file, which is the file the harness writes. Unverified
+  against their repository.
+- SWE-bench-Live was the other candidate. Its tasks start in 2024, which is
+  older than the models to be measured, so it would need the same date filter
+  with no monthly split to make it simple.
+
+**Rule for which tasks count: a task counts only if it was created after the
+release date of every model the run uses.** A model cannot have been trained
+on a task that did not exist when it shipped. Release dates are public.
+Training cutoffs are published for the Claude models (June 2026 for the
+current ones, per Anthropic's support page) and were not found for the models
+behind the other two CLIs. The loader is to refuse a task that fails the rule.
+This removes what the model could have memorized. It does not remove what the
+research stage could find on the web during a run, for a task whose fix is
+already public; that stays a difference between arms with and without
+research, to be stated in the write-up.
+
+**Pilot models: whatever the pipeline routes to on Claude Code and Codex.**
+
+- Antigravity is left out of the pilot. The owner's `doctor` run on
+  2027-01-01 showed its serve check failing on the model name, and the fix
+  waits for the list of model names from his machine.
+- OpenCode is left out by the run limit: it is metered.
+
+Two gaps follow, neither closed:
+
+- The harness has no setting to switch a CLI slot off for a run. It refuses to
+  pass `NEXUS_` names through, by design, so it needs a setting of its own.
+- The record does not say which model ids a run used, because the pipeline
+  result does not carry them. Until it does, the operator has to note the CLI
+  versions and their default models in the batch manifest by hand, and the
+  release-date rule rests on that note.
 
 ## Not checked
 
@@ -271,9 +318,11 @@ owner to change:
    `nexus-eval-swebench`.
 3. What the minus-decompose arm should be, given that a stub cannot name
    write targets.
-4. The task set: which newer set, and the pilot and full sizes above.
+4. The task set. The owner left the choice of newer set to the agent; see the
+   selection above. The pilot and full sizes above are still his to change.
 5. Which panel size the vote arms use: 7 or 3.
-6. How a run is isolated from the operator's logins: a container, a dedicated
-   user, or login exposure accepted by name.
-7. Which models the pilot uses. Their training cutoffs decide which newer
-   tasks count.
+6. Answered on 2027-01-01: a run is isolated in a container, and a run needs
+   the owner's explicit approval before it starts. The container recipe is
+   not written.
+7. Which models the pilot uses: left to the agent on 2027-01-01; see the
+   selection above.
