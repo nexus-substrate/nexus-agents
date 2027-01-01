@@ -132,7 +132,7 @@ Read-only. No behavior change. Output: `docs/simplification/INVENTORY.md`.
       June 2026. List every stale or contradictory statement.
 - [ ] 0.6 First-run trial. In a clean container, follow the README exactly and
       record where a newcomer gets stuck.
-- [ ] 0.7 File the tracking epic and one child issue per phase.
+- [x] 0.7 File the tracking epic and one child issue per phase. Epic #7920.
 
 **Gate A: sign-off on the inventory.**
 
