@@ -38,8 +38,8 @@ const STATE_LABEL: Record<AuthProbeResult['state'], string> = {
   error: 'error',
 };
 
-/** Labels for the login report, padded to one width. Exported for its test. */
-export const CLI_DISPLAY: Record<string, string> = {
+/** Labels for the login report, padded to one width. */
+const CLI_DISPLAY: Record<string, string> = {
   claude: 'Claude Code   ',
   gemini: 'Antigravity   ',
   codex: 'Codex CLI     ',
