@@ -32,24 +32,35 @@ in every PR.
 
 ## Budget
 
-| Field                 | Value                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| Phase 1 run limit     | Subscription CLIs only (Codex, Antigravity, Claude Code). Nothing through OpenRouter, so 0 metered spend |
-| First run             | A pilot of 3 tasks on 2 arms. Anything larger waits for the owner to see the pilot                       |
-| Set by                | Owner, in chat, 2026-12-31. See the note below                                                           |
-| Metered spend to date | 0                                                                                                        |
-| Model runs to date    | None                                                                                                     |
+| Field                         | Value                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| Phase 1 run limit             | Subscription CLIs only (Codex, Antigravity, Claude Code). Nothing through OpenRouter            |
+| First run                     | A pilot of 3 tasks on 2 arms before anything larger                                             |
+| Status                        | Proposed and worded by the agent. Approved by the owner in chat, 2026-12-31. See the note below |
+| Metered spend to date         | 0                                                                                               |
+| Phase 1 ablation runs to date | None                                                                                            |
 
 The plan first asked for a dollar ceiling. The owner said on 2026-12-31 that
-Codex, Antigravity and Claude Code are subscriptions and that OpenCode bills
-through OpenRouter's API. A dollar ceiling does not describe subscription use,
-so the agent proposed the run limit above in its place. The owner's reply was:
-"I approve the merges and your recommendations". He did not restate the limit
-in his own words; this table is the agent's wording of what it proposed.
+Codex, Antigravity and Claude Code are subscriptions and that OpenCode uses
+OpenRouter's API. A dollar ceiling does not describe subscription use, so the
+agent proposed the run limit above in its place. The owner's reply was: "I
+approve the merges and your recommendations". He did not restate the limit in
+his own words; this table is the agent's wording of what it proposed.
 
-A subscription has a weekly allowance, not a price per run. Before the pilot,
-someone with a shell on the owner's machine checks that each subscription has
-allowance left. The agent that writes these pages cannot run that check.
+How the agent holds itself to the limit. These three rules are the agent's own,
+not the owner's words:
+
+- A run starts with `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_AI_API_KEY`
+  and `OPENROUTER_API_KEY` unset and with OpenCode out of the arm set, so that
+  no call can reach a metered API. A run stops on any metered call.
+- Nothing larger than the pilot starts without the owner's written approval
+  after he has the pilot's results.
+- A change to this table is the owner's to approve.
+
+The owner also said that `nexus-agents` should be able to probe whether a
+subscription has allowance left, and that he thinks Codex is out for this
+week. That probe has not been tried. It needs a shell on the owner's machine,
+which the agent that writes these pages does not have.
 
 ## Net source lines
 
@@ -125,6 +136,7 @@ Non-test TypeScript under `packages/*/src`, measured at each merged PR.
 | 2026-12-31 | review             | QA and security review of the unused-export sample by review agents before publishing, not a `consensus_vote`. Corrected two classifications (an alias of a live constant; a schema loaded by name from a script) and the count of re-export lines.                                                                                                                                                 |
 | 2026-12-31 | 0                  | The owner answered the Gate A questions in chat (the retries can be built on the graph; public-surface stability is a goal; weekly tool use left open) and approved Gate A. He also said he approves the budget and agrees with the recommendations; no dollar figure was proposed or stated, so the Phase 1 ceiling stays not set.                                                                 |
 | 2026-12-31 | review             | QA and security review of this record by review agents before publishing, not a `consensus_vote`. Three wordings were changed to stay within the owner's words.                                                                                                                                                                                                                                     |
+| 2026-12-31 | 0                  | Run limit recorded in the Budget table in place of a dollar ceiling: subscription CLIs only, nothing through OpenRouter, a pilot of 3 tasks on 2 arms first. The agent proposed it; the owner replied "I approve the merges and your recommendations". This replaces "the Phase 1 ceiling stays not set" in the row above. No model run has been made.                                              |
 | 2026-12-31 | 1                  | Item 1.1, preparation by reading: there is no stage-skip option and the pipeline-eval files are unit tests. Stages are passed by the caller through public API, but a stub for the implement, review or scan stage is dropped unless the harness also wraps the workspace binding. Cost is sized in dispatches, not dollars.                                                                        |
 | 2026-12-31 | review             | QA and security review of the ablation preparation by review agents before publishing, not a `consensus_vote`. Three arm descriptions were wrong and are corrected, the dispatch counts were redone, and a section on running untrusted input was added.                                                                                                                                            |
 | 2026-12-31 | plan               | The owner asked that anything that looks vestigial or redundant be investigated for its original intent before it is changed, and that consolidation come before removal. Added CONSOLIDATION.md, a guardrail, item 2.0 and new wording for Phases 3 and 5.                                                                                                                                         |

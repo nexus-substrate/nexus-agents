@@ -237,10 +237,10 @@ Each iteration:
 4. Do it on a branch, test first.
 5. Run the required checks and open the PR.
 6. Update STATE.md in the same PR: tick the item, log what happened, record
-   spend and net source lines.
+   spend, model runs and net source lines.
 7. Close with `Done this iteration` and `Up next`.
 
-Stop conditions: an unsigned gate; the budget line; the stall rule; an
+Stop conditions: an unsigned gate; the run limit in STATE.md; the stall rule; an
 owner-only item; or every item ticked.
 
 ## 7. Goal prompt
@@ -251,7 +251,7 @@ Follow section 6 (loop protocol) and section 4 (guardrails) without
 exception; where they differ from .rules/autonomous.md, the plan wins.
 One checklist item per iteration, as a PR. Keep STATE.md current.
 Stop at an unsigned gate you cannot sign by live consensus_vote, at any
-owner-only item, at the run limit in STATE.md, or
+owner-only item, at the run limit in STATE.md or on any metered spend, or
 after two iterations without reviewable progress.
 Done means every section 1 criterion holds and Phase 7 is complete.
 ```

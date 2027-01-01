@@ -39,16 +39,16 @@ Children are listed below.
 
 ## Children that follow the plan's phases
 
-| Title                                        | Why                                                                                         | Evidence                      | Unblocked by                                |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------- |
-| Phase 0: finish the baseline and sign Gate A | Items 0.2 to 0.6 are not complete; the gate needs the owner's answers                       | `INVENTORY.md` coverage table | Owner answers the Gate A questions          |
-| Phase 1: ablation                            | Measures which dev-pipeline stages earn their cost before anything is removed               | `PLAN.md` Phase 1             | Gate A; owner sets a spending limit for 1.3 |
-| Phase 2: decide what to keep                 | Turns Phase 0 and Phase 1 evidence into keep, merge, demote or deprecate                    | `PLAN.md` Phase 2             | Gate B                                      |
-| Phase 3: collapse to one engine              | Three engines run their own loops beside the graph executor                                 | `INVENTORY.md` section 0.2    | Gate C                                      |
-| Phase 4: reviewer                            | The decision on the panel's own role is the owner's, because the panel would vote on itself | `PLAN.md` Phase 4             | Gate C; owner                               |
-| Phase 5: prune                               | Candidates are listed and none is traced at runtime                                         | `INVENTORY.md` section 0.3    | Gate C; owner for any exported API          |
-| Phase 6: adoption                            | One first-run trial found a silent install of an old release; the trial was not clean       | `INVENTORY.md` section 0.6    | Gate C                                      |
-| Phase 7: release and look back               | Publishing is an owner action                                                               | `PLAN.md` Phase 7             | Phase 6; owner                              |
+| Title                                        | Why                                                                                         | Evidence                      | Unblocked by                                         |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------- |
+| Phase 0: finish the baseline and sign Gate A | Items 0.2 to 0.6 are not complete; the gate needs the owner's answers                       | `INVENTORY.md` coverage table | Owner answers the Gate A questions                   |
+| Phase 1: ablation                            | Measures which dev-pipeline stages earn their cost before anything is removed               | `PLAN.md` Phase 1             | Gate A; run limit for 1.3 (approved, see `STATE.md`) |
+| Phase 2: decide what to keep                 | Turns Phase 0 and Phase 1 evidence into keep, merge, demote or deprecate                    | `PLAN.md` Phase 2             | Gate B                                               |
+| Phase 3: collapse to one engine              | Three engines run their own loops beside the graph executor                                 | `INVENTORY.md` section 0.2    | Gate C                                               |
+| Phase 4: reviewer                            | The decision on the panel's own role is the owner's, because the panel would vote on itself | `PLAN.md` Phase 4             | Gate C; owner                                        |
+| Phase 5: prune                               | Candidates are listed and none is traced at runtime                                         | `INVENTORY.md` section 0.3    | Gate C; owner for any exported API                   |
+| Phase 6: adoption                            | One first-run trial found a silent install of an old release; the trial was not clean       | `INVENTORY.md` section 0.6    | Gate C                                               |
+| Phase 7: release and look back               | Publishing is an owner action                                                               | `PLAN.md` Phase 7             | Phase 6; owner                                       |
 
 ## Children from Phase 0 findings
 
@@ -78,5 +78,5 @@ Children are listed below.
 
 ## Not drafted
 
-- Child issues inside Phase 1. They depend on the spending limit.
+- Child issues inside Phase 1. They depend on the run limit in `STATE.md`.
 - Issues in other repositories. This plan does not write to them.
