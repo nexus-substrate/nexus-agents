@@ -142,9 +142,11 @@ describe('status-command', () => {
         throw new Error('not found');
       });
 
-      const row = statusModule.collectStatus().cliTools.find((tool) => tool.name === 'Gemini CLI');
+      const row = statusModule
+        .collectStatus()
+        .cliTools.find((tool) => tool.name === 'Antigravity (agy)');
 
-      expect(row).toEqual({ name: 'Gemini CLI', binary, installed: true, version: '1.2.3' });
+      expect(row).toEqual({ name: 'Antigravity (agy)', binary, installed: true, version: '1.2.3' });
     }
   );
 
@@ -154,10 +156,12 @@ describe('status-command', () => {
       throw new Error('not found');
     });
 
-    const row = statusModule.collectStatus().cliTools.find((tool) => tool.name === 'Gemini CLI');
+    const row = statusModule
+      .collectStatus()
+      .cliTools.find((tool) => tool.name === 'Antigravity (agy)');
 
     expect(row).toEqual({
-      name: 'Gemini CLI',
+      name: 'Antigravity (agy)',
       binary: 'missing-cli',
       installed: false,
       version: null,

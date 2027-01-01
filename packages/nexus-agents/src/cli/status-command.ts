@@ -21,6 +21,8 @@ import { createCliAdapter } from '../cli-adapters/factory.js';
 import { getCliAdapterDiagnostics } from '../cli-adapters/cli-adapter-diagnostics.js';
 import type { CliName } from '../cli-adapters/types.js';
 
+import { cliToolLabel } from './cli-display-name.js';
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -62,9 +64,9 @@ const API_ADAPTER_CHECKS: ReadonlyArray<{ name: string; envVar: string }> = [
 ];
 
 const CLI_TOOL_CHECKS: ReadonlyArray<{ name: string; cli: CliName }> = [
-  { name: 'Claude CLI', cli: 'claude' },
-  { name: 'Gemini CLI', cli: 'gemini' },
-  { name: 'Codex CLI', cli: 'codex' },
+  { name: cliToolLabel('claude'), cli: 'claude' },
+  { name: cliToolLabel('gemini'), cli: 'gemini' },
+  { name: cliToolLabel('codex'), cli: 'codex' },
 ];
 
 // ============================================================================

@@ -26,6 +26,8 @@ import type {
 } from './doctor.js';
 import { colors, symbols, writeLine } from './ansi-output.js';
 import { capitalize } from '../utils/text-utils.js';
+
+import { cliToolLabel } from './cli-display-name.js';
 import { allOf } from '../utils/verdict-aggregation.js';
 import * as installFreshness from './doctor-install-freshness.js';
 import type { CliReadiness } from './cli-readiness.js';
@@ -104,9 +106,7 @@ function printInstalledCliDetails(cli: CliCheckResult): void {
 function printCliResult(cli: CliCheckResult, gatewayCovered: boolean): void {
   const { status, warn } = cliHeaderState(cli, gatewayCovered);
 
-  writeLine(
-    `${formatStatus(status, warn)} ${colors.bold}${capitalize(cli.name)} CLI${colors.reset}`
-  );
+  writeLine(`${formatStatus(status, warn)} ${colors.bold}${cliToolLabel(cli.name)}${colors.reset}`);
 
   if (cli.installed) {
     printInstalledCliDetails(cli);

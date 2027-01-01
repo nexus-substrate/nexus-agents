@@ -40,7 +40,7 @@ const STATE_LABEL: Record<AuthProbeResult['state'], string> = {
 
 const CLI_DISPLAY: Record<string, string> = {
   claude: 'Claude Code   ',
-  gemini: 'Gemini CLI    ',
+  gemini: 'Antigravity   ',
   codex: 'Codex CLI     ',
   opencode: 'OpenCode CLI  ',
 };

@@ -698,6 +698,17 @@ describe('doctor-formatting', () => {
       }
     });
 
+    it('heads the gemini slot with the tool it runs, not with Gemini CLI', () => {
+      const result = createDoctorResult({
+        clis: [createCliCheckResult('gemini', true, true, 'supported', { version: '1.6.7' })],
+      });
+      printDoctorResults(result);
+
+      const calls = getCalls();
+      expect(calls.some((call) => call.includes('Antigravity (agy)'))).toBe(true);
+      expect(calls.some((call) => call.includes('Gemini CLI'))).toBe(false);
+    });
+
     it('should print installed CLI with green status', () => {
       const result = createDoctorResult({
         clis: [
