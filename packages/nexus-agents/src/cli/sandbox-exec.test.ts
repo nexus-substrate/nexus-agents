@@ -19,11 +19,11 @@ vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>();
   return {
     ...actual,
-    execSync: vi.fn(),
+    execFileSync: vi.fn(),
   };
 });
 
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 
 describe('sandbox-exec', () => {
   beforeEach(() => {
@@ -128,20 +128,20 @@ describe('sandbox-exec', () => {
     it('should return null for denied commands', () => {
       const result = safeExecSandboxed('rm -rf /', { context: 'read' });
       expect(result).toBeNull();
-      expect(execSync).not.toHaveBeenCalled();
+      expect(execFileSync).not.toHaveBeenCalled();
     });
 
     it('should execute allowed commands', () => {
-      vi.mocked(execSync).mockReturnValue('output text');
+      vi.mocked(execFileSync).mockReturnValue('output text');
 
       const result = safeExecSandboxed('git status', { context: 'git' });
 
       expect(result).toBe('output text');
-      expect(execSync).toHaveBeenCalledWith('git status', expect.any(Object));
+      expect(execFileSync).toHaveBeenCalledWith('git', ['status'], expect.any(Object));
     });
 
     it('should return null on execution error', () => {
-      vi.mocked(execSync).mockImplementation(() => {
+      vi.mocked(execFileSync).mockImplementation(() => {
         throw new Error('Command failed');
       });
 
@@ -151,15 +151,15 @@ describe('sandbox-exec', () => {
     });
 
     it('should pass cwd option', () => {
-      vi.mocked(execSync).mockReturnValue('output');
+      vi.mocked(execFileSync).mockReturnValue('output');
 
       safeExecSandboxed('ls', { context: 'read', cwd: '/tmp' });
 
-      expect(execSync).toHaveBeenCalledWith('ls', expect.objectContaining({ cwd: '/tmp' }));
+      expect(execFileSync).toHaveBeenCalledWith('ls', [], expect.objectContaining({ cwd: '/tmp' }));
     });
 
     it('should trim output', () => {
-      vi.mocked(execSync).mockReturnValue('  output with whitespace  \n');
+      vi.mocked(execFileSync).mockReturnValue('  output with whitespace  \n');
 
       const result = safeExecSandboxed('ls', { context: 'read' });
 
@@ -167,33 +167,83 @@ describe('sandbox-exec', () => {
     });
 
     it('should handle Buffer output', () => {
-      vi.mocked(execSync).mockReturnValue(Buffer.from('buffer output'));
+      vi.mocked(execFileSync).mockReturnValue(Buffer.from('buffer output'));
 
       const result = safeExecSandboxed('ls', { context: 'read' });
 
       expect(result).toBe('buffer output');
     });
 
-    it('should pass stdin as the execSync input option (#2863)', () => {
-      vi.mocked(execSync).mockReturnValue('commented');
+    it('should pass stdin as the input option (#2863)', () => {
+      vi.mocked(execFileSync).mockReturnValue('commented');
 
       safeExecSandboxed('gh issue comment 1 --body-file -', {
         context: 'gh',
         stdin: 'multi-line\nbody | with | pipes',
       });
 
-      expect(execSync).toHaveBeenCalledWith(
-        'gh issue comment 1 --body-file -',
+      expect(execFileSync).toHaveBeenCalledWith(
+        'gh',
+        ['issue', 'comment', '1', '--body-file', '-'],
         expect.objectContaining({ input: 'multi-line\nbody | with | pipes' })
       );
     });
 
-    it('should omit the input option when no stdin is given', () => {
-      vi.mocked(execSync).mockReturnValue('ok');
+    it('should start the program without a shell', () => {
+      vi.mocked(execFileSync).mockReturnValue('ok');
 
       safeExecSandboxed('git status', { context: 'git' });
 
-      const passedOptions = vi.mocked(execSync).mock.calls[0]?.[1];
+      expect(execFileSync).toHaveBeenCalledWith(
+        'git',
+        ['status'],
+        expect.objectContaining({ shell: false })
+      );
+    });
+
+    it.each([
+      ["git log ''", ['log', '']],
+      ['git log "a\\nb"', ['log', 'a\\nb']],
+      ['git log a"b"\'c\'', ['log', 'abc']],
+      ["gh issue create --title 'it'\\''s'", ['issue', 'create', '--title', "it's"]],
+      ['gh issue list --json number,title', ['issue', 'list', '--json', 'number,title']],
+      ['git log -1 --format=%ci -- "a b.ts"', ['log', '-1', '--format=%ci', '--', 'a b.ts']],
+    ])('should pass %s as the argv it validated', (command, args) => {
+      vi.mocked(execFileSync).mockReturnValue('ok');
+
+      safeExecSandboxed(command, { context: 'gh' });
+
+      expect(vi.mocked(execFileSync).mock.calls[0]?.[1]).toEqual(args);
+    });
+
+    it.each(['git log "unterminated', "git log 'unterminated", 'git log a\\'])(
+      'should refuse the malformed command %s without running it',
+      (command) => {
+        expect(safeExecSandboxed(command, { context: 'git' })).toBeNull();
+        expect(validateCommandWithPolicy(command, { context: 'git' })).not.toBeNull();
+        expect(execFileSync).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should deny a quoted spelling of a denied command', () => {
+      expect(safeExecSandboxed('"r"m -rf x', { context: 'write' })).toBeNull();
+      expect(execFileSync).not.toHaveBeenCalled();
+    });
+
+    it('should return null when the program cannot be started', () => {
+      vi.mocked(execFileSync).mockImplementation(() => {
+        throw Object.assign(new Error('spawnSync git ENOENT'), { code: 'ENOENT' });
+      });
+
+      expect(safeExecSandboxed('git status', { context: 'git' })).toBeNull();
+    });
+
+    it('should omit the input option when no stdin is given', () => {
+      vi.mocked(execFileSync).mockReturnValue('ok');
+
+      safeExecSandboxed('git status', { context: 'git' });
+
+      const passedOptions = vi.mocked(execFileSync).mock.calls[0]?.[2];
       expect(passedOptions).not.toHaveProperty('input');
     });
   });
@@ -234,7 +284,7 @@ describe('sandbox-exec', () => {
     });
 
     it('should return output for allowed commands', () => {
-      vi.mocked(execSync).mockReturnValue('output');
+      vi.mocked(execFileSync).mockReturnValue('output');
 
       const result = execSandboxed('git status', { context: 'git' });
 
@@ -242,7 +292,7 @@ describe('sandbox-exec', () => {
     });
 
     it('should propagate execution errors', () => {
-      vi.mocked(execSync).mockImplementation(() => {
+      vi.mocked(execFileSync).mockImplementation(() => {
         throw new Error('Command failed');
       });
 

@@ -8,7 +8,7 @@
  * (Source: Issue #295 - Security: Wrap execSync calls with sandbox execution)
  */
 
-import { execSync, type ExecSyncOptions } from 'node:child_process';
+import { execFileSync, type ExecFileSyncOptions } from 'node:child_process';
 import { createLogger, getErrorMessage } from '../core/index.js';
 import {
   validateCommand,
@@ -62,6 +62,10 @@ interface ParserState {
   inQuote: boolean;
   quoteChar: string;
   current: string;
+  /** True once the current token has started, so `''` yields an empty argument. */
+  started: boolean;
+  /** True when the previous character was an unconsumed backslash escape. */
+  escaped: boolean;
 }
 
 /** Check if character is a quote that starts a quoted section. */
@@ -80,30 +84,90 @@ function isTokenSeparator(char: string, state: ParserState): boolean {
 }
 
 /**
- * Parse a command string into command and arguments.
+ * Whether a backslash at this position escapes the next character.
+ *
+ * Outside quotes it always does. Inside double quotes it escapes only `"` and
+ * `\`, and inside single quotes never — the POSIX rules, so the `'\''` idiom
+ * callers use for an apostrophe reads as an apostrophe.
  */
-function parseCommand(commandString: string): { command: string; args: string[] } {
-  const parts: string[] = [];
-  const state: ParserState = { inQuote: false, quoteChar: '', current: '' };
+function startsEscape(char: string, next: string | undefined, state: ParserState): boolean {
+  if (char !== '\\') return false;
+  if (!state.inQuote) return true;
+  return state.quoteChar === '"' && (next === '"' || next === '\\');
+}
 
-  for (const char of commandString) {
-    if (isOpeningQuote(char, state)) {
-      state.inQuote = true;
-      state.quoteChar = char;
-    } else if (isClosingQuote(char, state)) {
-      state.inQuote = false;
-      state.quoteChar = '';
-    } else if (isTokenSeparator(char, state)) {
-      if (state.current.length > 0) {
-        parts.push(state.current);
-        state.current = '';
-      }
-    } else {
-      state.current += char;
-    }
+/** Apply one character to the parser state; returns a finished token, if any. */
+function step(char: string, next: string | undefined, state: ParserState): string | undefined {
+  if (state.escaped) {
+    state.current += char;
+    state.escaped = false;
+    return undefined;
   }
+  if (startsEscape(char, next, state)) {
+    state.escaped = true;
+    state.started = true;
+    return undefined;
+  }
+  if (isOpeningQuote(char, state)) {
+    state.inQuote = true;
+    state.quoteChar = char;
+    state.started = true;
+    return undefined;
+  }
+  if (isClosingQuote(char, state)) {
+    state.inQuote = false;
+    state.quoteChar = '';
+    return undefined;
+  }
+  if (isTokenSeparator(char, state)) {
+    if (!state.started) return undefined;
+    const token = state.current;
+    state.current = '';
+    state.started = false;
+    return token;
+  }
+  state.current += char;
+  state.started = true;
+  return undefined;
+}
 
-  if (state.current.length > 0) {
+/** The program and arguments read from a command string. */
+interface Argv {
+  readonly command: string;
+  readonly args: string[];
+}
+
+/** A parse result: an argv, or the reason the string could not be read. */
+type ParsedCommand = Argv | { readonly malformed: string };
+
+/**
+ * Parse a command string into command and arguments.
+ *
+ * The result is what gets validated AND what gets executed: the program is
+ * started with this argv directly, with no shell to expand or re-split it.
+ */
+function parseCommand(commandString: string): ParsedCommand {
+  const parts: string[] = [];
+  const state: ParserState = {
+    inQuote: false,
+    quoteChar: '',
+    current: '',
+    started: false,
+    escaped: false,
+  };
+  const chars = Array.from(commandString);
+
+  chars.forEach((char, index) => {
+    const token = step(char, chars[index + 1], state);
+    if (token !== undefined) parts.push(token);
+  });
+
+  // A shell would refuse both of these. Running whatever was read so far would
+  // execute a command the caller did not write.
+  if (state.inQuote) return { malformed: 'Command has an unterminated quote' };
+  if (state.escaped) return { malformed: 'Command ends with an unfinished escape' };
+
+  if (state.started) {
     parts.push(state.current);
   }
 
@@ -126,6 +190,55 @@ function getPolicyForContext(context: ExecContext): SandboxPolicy {
   }
 }
 
+/** The outcome of checking a command: a violation, or the argv that passed. */
+type CheckedCommand =
+  { readonly violation: PolicyViolation } | { readonly violation: null; readonly argv: Argv };
+
+/**
+ * Check a command string against sandbox policy.
+ *
+ * Returns the argv that was checked, so the caller executes exactly what was
+ * validated and never parses the string a second time.
+ */
+function checkCommand(commandString: string, options: SandboxExecOptions): CheckedCommand {
+  const denied = (reason: string, what: string): CheckedCommand => ({
+    violation: { type: 'command', denied: what, reason },
+  });
+
+  if (commandString.includes('\0')) {
+    return denied('Command contains null byte', commandString);
+  }
+
+  // A backslash in the command word is a path separator on Windows and an
+  // escape everywhere else. Refuse it before tokenizing, so unescaping can
+  // never turn a path into a bare command name.
+  const commandWord = commandString.trimStart().split(/[ \t]/)[0] ?? '';
+  if (commandWord.includes('\\')) {
+    return denied('Commands with path separators are not allowed', commandWord);
+  }
+
+  const parsed = parseCommand(commandString);
+  if ('malformed' in parsed) {
+    return denied(parsed.malformed, commandString);
+  }
+
+  const policy = options.policy ?? getPolicyForContext(options.context ?? 'read');
+
+  // Validate the base command
+  const cmdViolation = validateCommand(parsed.command, policy.allowedCommands);
+  if (cmdViolation !== null) {
+    return { violation: cmdViolation };
+  }
+
+  // Validate arguments for dangerous patterns
+  const argsViolation = validateArgs(parsed.args);
+  if (argsViolation !== null) {
+    return { violation: argsViolation };
+  }
+
+  return { violation: null, argv: parsed };
+}
+
 /**
  * Validate a command against sandbox policy.
  *
@@ -135,30 +248,7 @@ export function validateCommandWithPolicy(
   commandString: string,
   options: SandboxExecOptions = {}
 ): PolicyViolation | null {
-  if (commandString.includes('\0')) {
-    return {
-      type: 'command',
-      denied: commandString,
-      reason: 'Command contains null byte',
-    };
-  }
-
-  const { command, args } = parseCommand(commandString);
-  const policy = options.policy ?? getPolicyForContext(options.context ?? 'read');
-
-  // Validate the base command
-  const cmdViolation = validateCommand(command, policy.allowedCommands);
-  if (cmdViolation !== null) {
-    return cmdViolation;
-  }
-
-  // Validate arguments for dangerous patterns
-  const argsViolation = validateArgs(args);
-  if (argsViolation !== null) {
-    return argsViolation;
-  }
-
-  return null;
+  return checkCommand(commandString, options).violation;
 }
 
 /**
@@ -179,6 +269,31 @@ function readErrorStdout(error: unknown): string | null {
 }
 
 /**
+ * Start the validated program with the validated arguments.
+ *
+ * No shell is involved, so the argv the policy checked is the argv the
+ * program receives: nothing is expanded, re-split or reinterpreted between
+ * the check and the execution.
+ */
+function runValidated(argv: Argv, options: SandboxExecOptions): string {
+  const execOptions: ExecFileSyncOptions = {
+    encoding: 'utf-8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+    shell: false,
+  };
+
+  if (options.cwd !== undefined) {
+    execOptions.cwd = options.cwd;
+  }
+  if (options.stdin !== undefined) {
+    execOptions.input = options.stdin;
+  }
+
+  const result = execFileSync(argv.command, argv.args, execOptions);
+  return typeof result === 'string' ? result.trim() : result.toString('utf-8').trim();
+}
+
+/**
  * Execute a command with sandbox policy validation (synchronous).
  *
  * This validates the command against the sandbox policy before execution.
@@ -192,31 +307,18 @@ export function safeExecSandboxed(
   commandString: string,
   options: SandboxExecOptions = {}
 ): string | null {
-  const violation = validateCommandWithPolicy(commandString, options);
+  const checked = checkCommand(commandString, options);
 
-  if (violation !== null) {
+  if (checked.violation !== null) {
     logger.warn('Sandbox policy denied command', {
       command: commandString,
-      violation: violation.reason,
+      violation: checked.violation.reason,
     });
     return null;
   }
 
   try {
-    const execOptions: ExecSyncOptions = {
-      encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe'],
-    };
-
-    if (options.cwd !== undefined) {
-      execOptions.cwd = options.cwd;
-    }
-    if (options.stdin !== undefined) {
-      execOptions.input = options.stdin;
-    }
-
-    const result = execSync(commandString, execOptions);
-    return typeof result === 'string' ? result.trim() : result.toString('utf-8').trim();
+    return runValidated(checked.argv, options);
   } catch (error) {
     if (options.allowNonZeroExit === true) {
       const stdout = readErrorStdout(error);
@@ -244,28 +346,15 @@ export function safeExecSandboxed(
  * @throws Error if command is denied by policy or execution fails
  */
 export function execSandboxed(commandString: string, options: SandboxExecOptions = {}): string {
-  const violation = validateCommandWithPolicy(commandString, options);
+  const checked = checkCommand(commandString, options);
 
-  if (violation !== null) {
-    const msg = `Sandbox policy denied: ${violation.reason}`;
+  if (checked.violation !== null) {
+    const msg = `Sandbox policy denied: ${checked.violation.reason}`;
     logger.warn(msg, { command: commandString });
     throw new Error(msg);
   }
 
-  const execOptions: ExecSyncOptions = {
-    encoding: 'utf-8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-  };
-
-  if (options.cwd !== undefined) {
-    execOptions.cwd = options.cwd;
-  }
-  if (options.stdin !== undefined) {
-    execOptions.input = options.stdin;
-  }
-
-  const result = execSync(commandString, execOptions);
-  return typeof result === 'string' ? result.trim() : result.toString('utf-8').trim();
+  return runValidated(checked.argv, options);
 }
 
 /**
