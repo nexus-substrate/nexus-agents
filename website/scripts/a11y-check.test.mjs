@@ -135,6 +135,70 @@ test('local asset failures cannot be laundered as successful axe coverage', asyn
 });
 
 
+const SECTION_PAGES = ['concepts', 'how-to', 'reference', 'start-here'];
+
+/** The fixture plus the four section indexes and one docs page, as the real sitemap has. */
+async function fixtureWithGuide(t, options) {
+  const root = await fixture(t, options);
+  const base = 'https://example.test/nexus-agents';
+  for (const name of [...SECTION_PAGES, 'guide']) {
+    await mkdir(join(root, 'docs', name), { recursive: true });
+    await writeFile(join(root, 'docs', name, 'index.html'), accessiblePage);
+  }
+  const locs = ['', 'docs/', 'docs/guide/', ...SECTION_PAGES.map((name) => `docs/${name}/`)];
+  await writeFile(join(root, 'sitemap-0.xml'), `<urlset>${locs.map((loc) => `<url><loc>${base}/${loc}</loc></url>`).join('')}</urlset>`);
+  return root;
+}
+
+test('a changed docs page narrows the audit to its page, the home page and the section indexes', async (t) => {
+  const root = await fixtureWithGuide(t, { inaccessible: true });
+  const report = await auditSite(root, { changedFiles: ['docs/GUIDE.md', 'scripts/a.ts'] });
+  const paths = ['/', ...SECTION_PAGES.map((name) => `/docs/${name}/`), '/docs/guide/'].sort();
+  assert.deepEqual(report.scope, { mode: 'changed', paths });
+  assert.equal(report.sitemapUrls, 7);
+  assert.equal(report.expectedPages, 12);
+  assert.equal(report.pagesAudited, 12);
+  assert.deepEqual([...new Set(report.pages.map((page) => page.path))].sort(), paths.map((path) => `/nexus-agents${path}`));
+  // The unlabeled control is on /docs/, which this run did not audit.
+  assert.equal(report.passed, true);
+});
+
+test('a changed file with no sitemap page falls back to the full audit and names it', async (t) => {
+  const root = await fixtureWithGuide(t, { inaccessible: true });
+  const report = await auditSite(root, { changedFiles: ['docs/RENAMED.md'] });
+  assert.equal(report.scope.mode, 'full');
+  assert.match(report.scope.reason, /\/docs\/renamed\/ is not in the sitemap/);
+  assert.equal(report.expectedPages, 16);
+  assert.equal(report.pagesAudited, 16);
+  assert.equal(report.passed, false);
+});
+
+test('website, package and empty changed-file lists all run the full audit', async (t) => {
+  const root = await fixtureWithGuide(t);
+  for (const changedFiles of [
+    ['docs/GUIDE.md', 'website/src/layouts/Base.astro'],
+    ['docs/GUIDE.md', 'packages/nexus-agents/src/index.ts'],
+    [],
+  ]) {
+    const report = await auditSite(root, { changedFiles });
+    assert.equal(report.scope.mode, 'full');
+    assert.equal(report.expectedPages, 16);
+  }
+  const unset = await auditSite(root);
+  assert.deepEqual(unset.scope, { mode: 'full', reason: 'no changed-file list was given' });
+});
+
+test('CLI reads a NUL-separated changed-file list and prints the scope', async (t) => {
+  const root = await fixtureWithGuide(t);
+  const list = join(root, 'changed.txt');
+  await writeFile(list, 'docs/GUIDE.md\0scripts/a.ts\0');
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    new URL('./a11y-check.mjs', import.meta.url).pathname, '--dist', root, '--changed-files', list,
+  ]);
+  assert.match(stdout, /Scope: changed/);
+  assert.match(stdout, /Axe: 12\/12 pages audited \(6 of 7 sitemap URLs, both themes\)/);
+});
+
 test('CLI exits nonzero on an empty sitemap rather than reporting a pass', async (t) => {
   const root = await fixture(t, { empty: true });
   await assert.rejects(
