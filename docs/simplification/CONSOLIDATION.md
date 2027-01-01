@@ -123,6 +123,9 @@ missing.
   into the record, this page or a public issue.
 - A family with any member on a governor path is finished, merged or removed
   only with owner ratification.
+- For these families, the comparison of what each member refuses, redacts or
+  limits is not posted in a public issue thread or pull request. It goes to
+  the owner privately.
 
 ## Families seen so far
 

@@ -382,7 +382,6 @@ Interface specs, generated references, the research loop's catalog, ADRs, and hi
 | [simplification/INVENTORY.md](./simplification/INVENTORY.md)                 | Phase 0 baseline: size, engines, candidate dead code, first-run trial               | Active    |
 | [simplification/CI_SPEEDUP.md](./simplification/CI_SPEEDUP.md)               | Measured pull-request CI time and ranked proposals to shorten it                    | Active    |
 | [simplification/WEBSITE_SPLIT.md](./simplification/WEBSITE_SPLIT.md)         | Options and a recommendation for moving the website to its own repository           | Active    |
-| [simplification/TRACKING_DRAFT.md](./simplification/TRACKING_DRAFT.md)       | Draft text for the plan's tracking epic and child issues, not yet filed             | Draft     |
 | [simplification/ABLATION_PREP.md](./simplification/ABLATION_PREP.md)         | What exists for the Phase 1 ablation, what each arm needs, and how to size its cost | Draft     |
 | [simplification/CONSOLIDATION.md](./simplification/CONSOLIDATION.md)         | How to look up a thing's intent before deciding to finish, merge, keep or remove it | Active    |
 | [simplification/families/pipeline.md](./simplification/families/pipeline.md) | Intent records and a proposed outcome for the three pipeline executors              | Draft     |
