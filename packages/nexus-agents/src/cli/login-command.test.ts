@@ -184,3 +184,19 @@ describe('handleLoginCommand exit codes (#2953 truth table)', () => {
     expect(printed).not.toContain('login is now');
   });
 });
+
+describe('login report labels', () => {
+  it('labels the gemini slot with the tool it runs, in the row and in the next step', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      probeAllClis.mockResolvedValue([authed('claude'), needsLogin('gemini')]);
+      await handleLoginCommand(makeArgs('login'));
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      expect(lines.filter((line) => line.includes('Antigravity')).length).toBeGreaterThanOrEqual(2);
+      expect(lines.some((line) => line.includes('Gemini CLI'))).toBe(false);
+      expect(lines.some((line) => line.includes('Antigravity:  gemini login'))).toBe(true);
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
