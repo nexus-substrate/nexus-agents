@@ -92,6 +92,11 @@ size and credit cost are not stop conditions. For this plan they are.
     voting on itself.
 - **Budget.** Phase 1 spends model tokens. Do not start item 1.3 until the
   owner has written a dollar ceiling into STATE.md. Stop at 80% of it.
+- **Intent before change.** Nothing that looks vestigial or redundant is
+  removed or merged until its intent record exists, per
+  [CONSOLIDATION.md](./CONSOLIDATION.md). Candidates are judged as families.
+  The order of preference is finish, merge, keep, remove (owner's instruction,
+  2026-12-31).
 - **Deprecate before delete.** Removals of exported API go through one
   deprecation release, then land together in the next major.
 - **One concern per PR.** Each PR carries its changeset and passes the
@@ -153,9 +158,13 @@ and counts a non-empty patch as a pass. It runs no agent loop and no tests.
 
 ### Phase 2. Decide
 
+- [ ] 2.0 Write the intent records for every family DECISIONS.md will touch,
+      per [CONSOLIDATION.md](./CONSOLIDATION.md). Start with the pipeline
+      family and the V1 to V2 migration plan in `docs/v2`.
 - [ ] 2.1 Draft `docs/simplification/DECISIONS.md`. For each engine, stage,
-      strategy and tool: keep, merge, demote to opt-in, or deprecate. Each line
-      cites Phase 0 or Phase 1 evidence.
+      strategy and tool: finish, merge, keep or remove, as CONSOLIDATION.md
+      defines them. A tool that is kept may also be demoted to opt-in.
+      Each line cites Phase 0 or Phase 1 evidence and its intent record.
 - [ ] 2.2 Propose numeric targets for the section 1 criteria.
 - [ ] 2.3 State how this work relates to the planned clean rewrite.
 
@@ -166,6 +175,10 @@ and counts a non-empty patch as a pass. It runs no agent loop and no tests.
 Working assumption, confirmed or replaced at Gate C: the graph executor is the
 survivor, because it already has conditional edges, fan-out and fan-in,
 checkpoints and a consensus node.
+
+This phase is a finish or a merge, not a deletion. Each engine's unique
+behavior, as listed in its intent record, moves to the survivor with a test
+before that engine is retired.
 
 - [ ] 3.1 Parity tests that pin current behavior of each strategy to be ported.
 - [ ] 3.2 Port one strategy at a time to a graph template, smallest first.
@@ -186,7 +199,8 @@ Scope depends on the Phase 1 result. See section 2.
 
 ### Phase 5. Prune
 
-- [ ] 5.1 For each feature from 0.3 that is not wired in: wire it with a test, or delete it.
+- [ ] 5.1 For each feature from 0.3 whose family came out as "remove" at
+      Gate C: delete it. For one that came out as "finish": wire it with a test.
 - [ ] 5.2 Routing: compare a plain per-stage model map against learned routing
       on the Phase 1 harness. Default to whichever wins.
 - [ ] 5.3 MCP surface: a small default tool set, the rest opt-in.
