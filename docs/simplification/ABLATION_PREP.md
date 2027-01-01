@@ -45,6 +45,8 @@ lock file resolves 2.178.1 (see the downstream section of
 [INVENTORY.md](./INVENTORY.md)).
 
 That matches the plan's description. It cannot measure resolution as it stands.
+This describes the repository as read on 2026-12-31; the section on what is
+built says what has changed since.
 
 ## What has to be built, and where
 
@@ -71,18 +73,19 @@ checked.
 Six parts of the harness are merged in `nexus-eval-swebench` (its pull requests
 59, 64 and 65). Each was read by a QA review and a security review before it
 merged; the reviews were by review agents, not a `consensus_vote`. Their unit
-tests use stand-ins. No part has been run on a real instance and no model has
-been called.
+tests use stand-ins for the pipeline and the models; some run real git and
+real child processes on fixtures. No part has been run on a real instance and
+no model has been called.
 
-| Part            | What it does                                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Package         | Moved to `nexus-agents` 15.5.1 and Node 24. Step 1 above is done                                                     |
-| Arms            | Builds the stage set for the full, minus research, minus vote and minus QA arms, with one stage stubbed              |
-| Record          | Turns one pipeline result into a prediction and a record of what ran                                                 |
-| Runner          | Runs one instance through one arm. The task text is the problem statement only                                       |
-| Checkout        | Clones a repository at its base commit into its own directory                                                        |
-| Process per run | Starts one child process per instance in that checkout, with its own home, data and temp directories                 |
-| Batch           | Runs instances through arms one at a time and keeps results on disk; a batch larger than the pilot needs a named yes |
+| Part            | What it does                                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Package         | Moved to `nexus-agents` 15.5.1 (peer range `^15.5.0`) and Node 24. Step 1 above is done                                     |
+| Arms            | Builds the stage set for the full arm, and for the minus research, minus vote and minus QA arms with that one stage stubbed |
+| Record          | Turns one pipeline result into a prediction and a record of what ran                                                        |
+| Runner          | Runs one instance through one arm. The task text is the problem statement only                                              |
+| Checkout        | Clones a repository at its base commit into its own directory                                                               |
+| Process per run | Starts one child process per instance in that checkout, with its own home, data and temp directories                        |
+| Batch           | Runs instances through arms one at a time and keeps results on disk; a batch larger than the pilot needs a named yes        |
 
 Four things the work found change what this page said.
 
@@ -90,19 +93,23 @@ Four things the work found change what this page said.
   pipeline recognizes its built-in set by identity and binds acceptance
   requirements only to that. With the full arm as the built-in set and the
   others as copies, the arms would have differed by more than one stage. The
-  owner agreed on 2027-01-01 to run the pilot with no arm bound, and to add an
-  arm for the shipping configuration later.
+  agent proposed that the pilot arms carry no binding, with an arm for the
+  shipping configuration added later, and the owner accepted that on
+  2027-01-01. That is not approval to start a run.
 - **The stage target does not move the whole pipeline.** Setting the target
   directory binds the implement, review, quality gate and security scan stages
-  to the checkout. The plan, decompose and vote stages, and the memory the
-  pipeline reads, follow the working and data directories of the process. So
+  to the checkout. The research, plan, decompose and vote stages, and the
+  memory the pipeline reads, follow the working and data directories of the
+  process. So
   each instance runs in a process of its own. Step 2 above is done that way.
 - **The record does not carry model calls or tokens.** The pipeline result has
   neither, so the record marks both as unmeasured. Step 5 above needs another
   source for them before any cost can be reported.
-- **A run will not start without a stated isolation**: a container, a dedicated
-  user, or login exposure accepted by name. The statement is written into every
-  record. The harness records it and cannot verify it. See the next section.
+- **The process runner will not start without a stated isolation**: a
+  container, a dedicated user, or login exposure accepted by name. The
+  statement is written into every record. The harness records it and cannot
+  verify it. The runner and the child script underneath have no such gate, so a
+  run must go through the process runner. See the next section.
 
 Not built: a loader for a newer task set, a command-line entry, the step that
 runs the SWE-bench evaluation, and the single-shot, worker plus verifier and
@@ -129,16 +136,19 @@ with write access to any real repository and with secrets. For the harness:
 What the harness now does toward this, and what it leaves to the operator:
 
 - The child process gets an empty home directory unless the operator names
-  one, and only the environment names the operator lists. Names that carry
-  push access or change how programs load are refused.
+  one. It inherits the environment names the operator lists, or a short
+  default list, plus the settings the harness makes. A fixed pattern of names
+  that carry push access or change how programs load is refused; the pattern
+  is not a complete list of such names.
 - The subscription logins of the coding CLIs live in the operator's home
   directory. A run therefore needs a home that holds those logins and nothing
   else, inside a container or under a dedicated user. Which of these the pilot
   uses is the owner's decision and is open.
-- An instance whose repository carries agent settings files is refused and
-  recorded, because the coding CLIs run with the checkout as their working
-  directory. Whether that list of files is complete was not tested against
-  the CLIs.
+- An instance whose repository carries agent settings files at its top level
+  is refused and recorded, because the coding CLIs run with the checkout as
+  their working directory. Instruction files such as `AGENTS.md` are recorded
+  and not refused. The list is a convenience check and was not tested against
+  the CLIs; the container or the dedicated user is the isolation.
 - A program that leaves the child's process group on purpose is not stopped by
   the harness. Only a container stops that.
 
@@ -156,15 +166,16 @@ harness also wraps `withWorkspace` to put the stub back. Stubs for `research`,
 
 Second, a modified stage set is not recognized as the built-in one, so the
 acceptance binding is not applied and acceptance is reported as unmeasured.
-Every arm except the full pipeline will carry that.
+Every arm will carry that, the full arm included: see the section on what is
+built.
 
 | Arm                      | How to build it                                                                           | Missing today                                                                                                                                                                                                                                                              |
 | ------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full pipeline            | Real stages from `createAgentStages`                                                      | The harness steps above                                                                                                                                                                                                                                                    |
-| Minus research           | Replace `research` with a stub that returns an empty context                              | The stub; confirm the plan stage accepts an empty context                                                                                                                                                                                                                  |
-| Minus plan vote          | Replace `vote` with a stub that approves                                                  | The stub. The result then carries a stub approval and no real vote record                                                                                                                                                                                                  |
+| Full pipeline            | Real stages from `createAgentStages`                                                      | The loader, the command-line entry and the evaluation step                                                                                                                                                                                                                 |
+| Minus research           | Replace `research` with a stub that returns an empty context                              | Built. A review read that the plan stage accepts an empty context; not run                                                                                                                                                                                                 |
+| Minus plan vote          | Replace `vote` with a stub that approves                                                  | Built. The record marks the plan status as stubbed, not approved                                                                                                                                                                                                           |
 | Minus PM decompose       | Replace `decompose`                                                                       | A design decision, not just a stub. The real implement stage throws when a task has no declared write targets and dispatches nothing when the targets are `none` (`pipeline/agent-executor-stages.ts:256`, `:301`). A stub cannot name the files to change without a model |
-| Minus QA review          | Replace `qaReview` with a stub that passes, and wrap `withWorkspace` so the stub survives | The stub and the wrapper                                                                                                                                                                                                                                                   |
+| Minus QA review          | Replace `qaReview` with a stub that passes, and wrap `withWorkspace` so the stub survives | Built                                                                                                                                                                                                                                                                      |
 | Single-shot worker       | One model call, no pipeline                                                               | The current adapter makes one call; it needs the same workspace and scoring as the other arms                                                                                                                                                                              |
 | Worker plus one verifier | One worker call, one review call, one retry at most                                       | New, small: two calls and a loop bound                                                                                                                                                                                                                                     |
 
@@ -221,7 +232,9 @@ is not known until one is run.
 A way to turn this into dollars without guessing:
 
 1. Run the full arm and the single-shot arm on 3 instances. Record the calls
-   and tokens actually used.
+   and tokens actually used. As of 2027-01-01 the single-shot arm is not built
+   and the harness records neither calls nor tokens, so this step cannot be
+   done yet.
 2. Multiply by the planned `N` and by the number of arms.
 3. Set the ceiling from that, with the plan's rule to stop at 80%.
 
@@ -233,8 +246,10 @@ CLIs. It no longer waits for a ceiling.
 The plan asks for a fixed task set and seeds (item 1.2). A proposal, for the
 owner to change:
 
-- One fixed list of instance ids from SWE-bench Verified, committed in the
-  harness repository, the same for every arm.
+- One fixed list of instance ids, committed in the harness repository, the
+  same for every arm. The first proposal was SWE-bench Verified. On
+  2027-01-01 the owner chose newer tasks, so that research cannot simply find
+  the published fix; which newer set is open.
 - Start with a pilot of 3 instances for sizing, then a set of about 30.
 - 30 is enough to see a large difference between arms and not a small one. The
   write-up in item 1.5 has to state the sample size and the uncertainty either
@@ -242,11 +257,9 @@ owner to change:
 
 ## Not checked
 
-- Whether the stage injection API exists in the 2.x line the benchmark
-  repositories resolve today.
 - What the research stage's tools call, and how many contrarian calls the
   default voting strategy adds.
-- What the scratch checkout needs on the host.
+- What the scratch checkout needs on the host when a real instance runs.
 - Whether the benchmark tests call models, and the single-shot path beyond
   the adapter's one call.
 
@@ -254,8 +267,13 @@ owner to change:
 
 1. Answered on 2026-12-31: a run limit in place of a dollar ceiling. See the
    Budget table in [STATE.md](./STATE.md).
-2. Who builds the harness. It lives in another repository.
+2. Answered by the work: the agent built the harness parts listed above in
+   `nexus-eval-swebench`.
 3. What the minus-decompose arm should be, given that a stub cannot name
    write targets.
-4. The task set: SWE-bench Verified, and the pilot and full sizes above.
+4. The task set: which newer set, and the pilot and full sizes above.
 5. Which panel size the vote arms use: 7 or 3.
+6. How a run is isolated from the operator's logins: a container, a dedicated
+   user, or login exposure accepted by name.
+7. Which models the pilot uses. Their training cutoffs decide which newer
+   tasks count.
