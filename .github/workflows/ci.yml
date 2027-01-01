@@ -160,8 +160,15 @@ jobs:
       - name: Build council for governance lint and script types
         run: pnpm --filter nexus-council --fail-if-no-match build
 
+      # With a dependency update (#7960) the lint of the main package died at
+      # Node's default heap limit (about 4 GB, exit 134). How close main runs to
+      # that limit was not measured, so a leak in an updated package is not
+      # ruled out: watch this step's duration. The test step below already runs
+      # with this limit.
       - name: Run lint
         run: pnpm lint
+        env:
+          NODE_OPTIONS: '--max-old-space-size=8192'
 
       # #4483: `pnpm lint` is `turbo lint`, which only reaches each workspace's
       # own `eslint src/`. The repo-root `scripts/` tree — governance
