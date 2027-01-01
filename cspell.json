@@ -155,6 +155,7 @@
     "pyproject",
     "pytest",
     "rearchitecture",
+    "rebench",
     "resumability",
     "revote",
     "rlaif",

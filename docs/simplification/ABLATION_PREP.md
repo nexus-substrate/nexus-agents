@@ -142,8 +142,8 @@ What the harness now does toward this, and what it leaves to the operator:
   is not a complete list of such names.
 - The subscription logins of the coding CLIs live in the operator's home
   directory. A run therefore needs a home that holds those logins and nothing
-  else, inside a container or under a dedicated user. Which of these the pilot
-  uses is the owner's decision and is open.
+  else, inside a container or under a dedicated user. The owner chose a container on 2027-01-01 and accepted, for now, that
+  the logins are readable inside it; see the decisions list.
 - An instance whose repository carries agent settings files at its top level
   is refused and recorded, because the coding CLIs run with the checkout as
   their working directory. Instruction files such as `AGENTS.md` are recorded
@@ -249,11 +249,71 @@ owner to change:
 - One fixed list of instance ids, committed in the harness repository, the
   same for every arm. The first proposal was SWE-bench Verified. On
   2027-01-01 the owner chose newer tasks, so that research cannot simply find
-  the published fix; which newer set is open.
-- Start with a pilot of 3 instances for sizing, then a set of about 30.
+  the published fix, and said the agent would need to research and select the
+  models. The selection is in the next section.
+- Start with a pilot of 3 instances for sizing, then a set of about 30, if the
+  rule in the next section leaves that many.
 - 30 is enough to see a large difference between arms and not a small one. The
   write-up in item 1.5 has to state the sample size and the uncertainty either
   way.
+
+## Selected task source and models
+
+The owner was asked on 2027-01-01 which newer task set and which models to
+use, and answered that the agent would need to research and select the
+models. The agent took that as covering the task set too, which is the
+agent's reading. The selection below was made from web search results on
+that day. No dataset page
+was opened in full and nothing was downloaded, so each fact marked unverified
+has to be checked when the loader is written.
+
+**Task source: the SWE-rebench leaderboard set** (`nebius/SWE-rebench-leaderboard`
+on Hugging Face, from the SWE-rebench project at swe-rebench.com).
+
+- Its maintainers' repository describes monthly splits (it names `2026_01` and
+  `2026_02`) and pre-built Docker images. The tasks appear to be Python.
+  Unverified: the newest split available, the exact fields, which date its
+  creation field holds, and the license. The dataset page itself was not read.
+- Its maintainers evaluate it with a fork of the SWE-bench evaluation that
+  takes a predictions file, which is the file the harness writes. A review
+  read this in the fork's own instructions. Step 4 above says the upstream
+  evaluation; for this set it is the fork.
+- SWE-bench-Live was the other candidate. A copy of its dataset card from
+  November 2026 showed tasks created from January 2024 to August 2025 and no
+  dated split. All of that is older than the models to be measured, so the
+  rule below could leave nothing.
+
+**Rule for which tasks count: a task counts only if it was created after the
+release date of every model the run uses.** A model whose weights were fixed
+by its release date cannot have been trained on a task created later. This
+assumes the model was not updated in place under the same name, and that the
+set's creation date is not later than the public issue or fix; which date the
+field holds is unverified. Release dates are public. Anthropic's support page
+lists training cutoffs between June and October 2026 for its newest models;
+which of them Claude Code routes to is not recorded. No cutoff was found for
+the models behind Codex or Antigravity. With cutoffs as late as October 2026,
+the rule may leave few tasks or none in the newest split; that is not known
+until the loader reads it. The loader is to refuse a task that fails the rule.
+This removes what the model could have memorized. It does not remove what the
+research stage, or a coding CLI during the implement stage, could find on the
+web during a run, for a task whose fix is already public; that stays a difference between arms with and without
+research, to be stated in the write-up.
+
+**Pilot models: whatever the pipeline routes to on Claude Code and Codex.**
+
+- Antigravity is left out of the pilot. The owner's `doctor` run on
+  2027-01-01 showed its serve check failing on the model name, and the fix
+  waits for the list of model names from his machine.
+- OpenCode is left out by the run limit: it is metered.
+
+Two gaps follow, neither closed:
+
+- The harness has no setting to switch a CLI slot off for a run. It refuses to
+  pass `NEXUS_` names through, by design, so it needs a setting of its own.
+- The record does not say which model ids a run used, because the pipeline
+  result does not carry them. Until it does, the operator has to note the CLI
+  versions and their default models in the batch manifest by hand, and the
+  release-date rule rests on that note.
 
 ## Not checked
 
@@ -271,9 +331,14 @@ owner to change:
    `nexus-eval-swebench`.
 3. What the minus-decompose arm should be, given that a stub cannot name
    write targets.
-4. The task set: which newer set, and the pilot and full sizes above.
+4. The task set. The agent reads the owner's answer about the models as
+   covering the choice of newer set too; see the selection above. The pilot and full sizes above are still his to change.
 5. Which panel size the vote arms use: 7 or 3.
-6. How a run is isolated from the operator's logins: a container, a dedicated
-   user, or login exposure accepted by name.
-7. Which models the pilot uses. Their training cutoffs decide which newer
-   tasks count.
+6. Answered on 2027-01-01: a container, combined with accepted login exposure,
+   for now. The owner first wrote "container and explicit approval"; the agent
+   asked which of two readings he meant, and he answered with this one. So a
+   run happens inside a container, and he accepts for now that the CLI logins
+   the run needs can be read by what runs in that container. The container
+   recipe is not written.
+7. Which models the pilot uses: the owner said on 2027-01-01 that the agent
+   would need to research and select them; see the selection above.
