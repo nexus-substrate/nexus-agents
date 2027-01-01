@@ -77,6 +77,9 @@ with write access to any real repository and with secrets. For the harness:
   and no push credentials.
 - The only secret present is a model credential scoped to this experiment,
   with a spend cap. Outbound network is limited to the model endpoints.
+  Under the run limit in [STATE.md](./STATE.md) the runs use subscription
+  CLIs, so this line needs rework before the pilot: a subscription login is
+  not a capped credential.
 - The pipeline runs beside the SWE-bench evaluation containers, never inside
   them, and hands over only the predictions file. Evaluation runs with no
   credentials.
@@ -117,6 +120,11 @@ never skipped in an arm that is reported as a shipping configuration. The scan
 stage makes no model call (`pipeline/agent-executor-stages.ts:455`).
 
 ## How to size the cost
+
+Since this page was written the owner has approved a run limit in place of a dollar
+ceiling: subscription CLIs only, and a pilot of 3 tasks on 2 arms first. It is
+in the Budget table of [STATE.md](./STATE.md). Where this section says
+"ceiling", read that limit.
 
 No dollar figure is given here. The owner sets the ceiling, and a figure
 invented without a run would not be a measurement. The cost can be sized in
@@ -159,8 +167,8 @@ A way to turn this into dollars without guessing:
 2. Multiply by the planned `N` and by the number of arms.
 3. Set the ceiling from that, with the plan's rule to stop at 80%.
 
-Step 1 spends money, so it also waits for a ceiling. A small one is enough for
-it.
+Step 1 is the pilot the run limit allows: 3 tasks on 2 arms, on subscription
+CLIs. It no longer waits for a ceiling.
 
 ## Task set
 
@@ -186,8 +194,8 @@ owner to change:
 
 ## Decisions for the owner
 
-1. The dollar ceiling for Phase 1, or a small ceiling for the 3-instance
-   sizing run first.
+1. Answered on 2026-12-31: a run limit in place of a dollar ceiling. See the
+   Budget table in [STATE.md](./STATE.md).
 2. Who builds the harness. It lives in another repository.
 3. What the minus-decompose arm should be, given that a stub cannot name
    write targets.
