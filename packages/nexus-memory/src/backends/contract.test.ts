@@ -435,7 +435,7 @@ for (const Backend of [InMemoryBackend, SqliteBackend]) {
       let reads = 0;
       const value = Object.defineProperty({}, 'n', { enumerable: true, get: () => ++reads });
       try {
-        await expect(backend.write('k', value as JsonValue)).rejects.toMatchObject({
+        await expect(backend.write('k', value)).rejects.toMatchObject({
           name: 'MemoryValidationError',
           path: '$["n"]',
         });

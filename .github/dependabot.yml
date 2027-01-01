@@ -21,6 +21,12 @@ updates:
       production-dependencies:
         patterns:
           - '*'
+        # tsx gets its own pull request. scripts/fixtures/script-entry-fixture.ts
+        # pins tsx's internal loader files by name, hash and position (#7684),
+        # so a tsx update needs those pins re-measured by hand. In the group it
+        # failed the script tests for every other update (#7895).
+        exclude-patterns:
+          - 'tsx'
         update-types:
           - 'minor'
           - 'patch'
