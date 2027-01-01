@@ -9,6 +9,8 @@ on:
       - '.github/workflows/deploy-website.yml'
   # Build, link-check and accessibility also run on PRs, so a broken build or
   # an a11y regression fails before merge; only the deploy job is main-only.
+  # On a PR the accessibility audit covers the changed pages (#7943); the
+  # audit of every page runs on main, where the deploy job needs it.
   pull_request:
     branches: [main]
     paths:
@@ -135,6 +137,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # On a pull request the checkout is the merge commit, so its first
+          # parent is the base. Two commits are enough to list what changed.
+          fetch-depth: 2
 
       - uses: ./.github/actions/setup-node
         with:
@@ -159,8 +165,25 @@ jobs:
       - name: Extract built artifact
         run: mkdir -p website/dist && tar -xf website/artifact.tar -C website/dist
 
-      - name: Axe on every sitemap URL in both themes
-        run: pnpm --dir website a11y --report /tmp/a11y-report.json
+      # A pull request audits the pages built from the docs files it changes,
+      # plus the home page and the section indexes, when every changed file
+      # maps to a page in the sitemap (website/scripts/a11y-scope.mjs). That is
+      # a sample: a page's title also appears in the navigation of other
+      # pages, which only the full audit covers. Anything else, and every run
+      # on main, audits every sitemap URL. The report records which it was.
+      - name: List the files this pull request changes
+        if: github.event_name == 'pull_request'
+        # -z and quotePath=false give each name as it is, so an unusual name
+        # is compared as written and never skipped.
+        run: git -c core.quotePath=false diff --name-only -z HEAD^1 HEAD > /tmp/a11y-changed-files.txt
+
+      - name: Axe in both themes, on changed pages for a pull request and on every sitemap URL otherwise
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            pnpm --dir website a11y --report /tmp/a11y-report.json --changed-files /tmp/a11y-changed-files.txt
+          else
+            pnpm --dir website a11y --report /tmp/a11y-report.json
+          fi
 
       - name: Mobile menu keyboard, focus and inert behaviour
         if: ${{ !cancelled() }}

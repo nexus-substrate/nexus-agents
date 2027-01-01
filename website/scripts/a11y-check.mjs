@@ -8,6 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import axeCore from 'axe-core';
 import { chromium } from 'playwright';
 import { THEME_STORAGE_KEY } from '../src/lib/theme.ts';
+import { pathsInSitemap, scopeFromChangedFiles } from './a11y-scope.mjs';
 
 const BASE = '/nexus-agents';
 const THEMES = ['light', 'dark'];
@@ -108,17 +109,41 @@ export async function collectSitemapUrls(origin) {
   return [...pages].sort();
 }
 
-/** Audit every sitemap URL plus the deployed 404 artifact, in both themes. */
-export async function auditSite(dist, { onProgress = () => {}, timeoutMs = 900_000 } = {}) {
+/**
+ * Which URLs a run audits. Without a changed-file list, or when the list
+ * cannot be mapped to pages the sitemap has, that is every sitemap URL plus
+ * the 404 page. The scope and its reason go into the report.
+ */
+function auditScope(sitemap, origin, changedFiles) {
+  const everything = [...new Set([...sitemap, `${origin}${BASE}/404.html`])];
+  if (changedFiles === undefined) {
+    return { urls: everything, scope: { mode: 'full', reason: 'no changed-file list was given' } };
+  }
+  const wanted = scopeFromChangedFiles(changedFiles);
+  if (wanted.mode === 'full') return { urls: everything, scope: wanted };
+  const prefix = `${origin}${BASE}`;
+  const listed = sitemap.map((url) => url.slice(prefix.length));
+  const scope = pathsInSitemap(wanted.paths, listed);
+  if (scope.mode === 'full') return { urls: everything, scope };
+  return { urls: scope.paths.map((path) => `${prefix}${path}`), scope };
+}
+
+/**
+ * Audit sitemap URLs plus the deployed 404 artifact, in both themes. With
+ * `changedFiles`, audit only the pages built from them when every one maps to
+ * a sitemap page; otherwise audit everything.
+ */
+export async function auditSite(dist, { onProgress = () => {}, timeoutMs = 900_000, changedFiles } = {}) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('Page timeout must be positive and finite');
   const server = await startStaticServer(dist);
   let browser;
   try {
     const sitemap = await collectSitemapUrls(server.origin);
-    const urls = [...new Set([...sitemap, `${server.origin}${BASE}/404.html`])];
+    const { urls, scope } = auditScope(sitemap, server.origin, changedFiles);
     const tasks = urls.flatMap((url) => THEMES.map((theme) => ({ theme, url })));
+    if (tasks.length === 0) throw new Error('Unmeasured: no pages to audit');
     const report = {
-      passed: false, sitemapUrls: sitemap.length, expectedPages: tasks.length,
+      passed: false, scope, sitemapUrls: sitemap.length, expectedPages: tasks.length,
       pagesAudited: 0, themes: THEMES, wcagTags: WCAG_TAGS, pageTimeoutMs: timeoutMs,
       engine: null, expectedEngineVersion: axeCore.version,
       ruleCounts: {}, themeCounts: { light: {}, dark: {} }, pages: [], errors: [],
@@ -205,16 +230,22 @@ async function main() {
   for (let i = 2; i < process.argv.length; i += 2) {
     const flag = process.argv[i];
     const value = process.argv[i + 1];
-    if (!value || !['--dist', '--report'].includes(flag)) throw new Error('Usage: a11y-check.mjs [--dist directory] [--report file]');
+    if (!value || !['--dist', '--report', '--changed-files'].includes(flag)) throw new Error('Usage: a11y-check.mjs [--dist directory] [--report file] [--changed-files file]');
     options[flag.slice(2)] = resolve(value);
   }
+  const changedFiles = options['changed-files'] === undefined
+    ? undefined
+    : (await readFile(options['changed-files'], 'utf8')).split(/\0|\r?\n/).filter((name) => name !== '');
   const report = await auditSite(options.dist, {
+    changedFiles,
     onProgress: ({ path, theme, phase, elapsedMs, message }) => {
       console.log(`${phase}: ${path} [${theme}] ${elapsedMs}ms${message ? `: ${message}` : ''}`);
     },
   });
   if (options.report) await writeFile(options.report, `${JSON.stringify(report, null, 2)}\n`);
-  console.log(`Axe: ${report.pagesAudited}/${report.expectedPages} pages audited (${report.sitemapUrls} sitemap URLs + 404, both themes)`);
+  console.log(`Scope: ${report.scope.mode}${report.scope.reason ? ` (${report.scope.reason})` : ''}`);
+  const audited = report.scope.mode === 'changed' ? `${report.scope.paths.length} of ${report.sitemapUrls} sitemap URLs` : `${report.sitemapUrls} sitemap URLs + 404`;
+  console.log(`Axe: ${report.pagesAudited}/${report.expectedPages} pages audited (${audited}, both themes)`);
   console.log(`Serious/critical nodes per rule: ${JSON.stringify(report.ruleCounts)}`);
   console.log(`Per theme: ${JSON.stringify(report.themeCounts)}`);
   for (const error of report.errors) console.error(`${error.path} [${error.theme}]: ${error.message}`);
