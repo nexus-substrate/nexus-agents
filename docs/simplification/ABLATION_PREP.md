@@ -111,9 +111,10 @@ Four things the work found change what this page said.
   verify it. The runner and the child script underneath have no such gate, so a
   run must go through the process runner. See the next section.
 
-Not built: a loader for a newer task set, a command-line entry, the step that
-runs the SWE-bench evaluation, and the single-shot, worker plus verifier and
-minus decompose arms.
+Not built when this section was written: a loader for a newer task set, a
+command-line entry, the step that runs the SWE-bench evaluation, and the
+single-shot, worker plus verifier and minus decompose arms. The first two were
+built later the same day; see "Ready for a pilot" below.
 
 ## Running on untrusted input
 
@@ -143,7 +144,8 @@ What the harness now does toward this, and what it leaves to the operator:
 - The subscription logins of the coding CLIs live in the operator's home
   directory. A run therefore needs a home that holds those logins and nothing
   else, inside a container or under a dedicated user. The owner chose a container on 2027-01-01 and accepted, for now, that
-  the logins are readable inside it; see the decisions list.
+  the logins are readable inside it; later that day he chose a separate
+  virtual machine instead. See "Ready for a pilot" below.
 - An instance whose repository carries agent settings files at its top level
   is refused and recorded, because the coding CLIs run with the checkout as
   their working directory. Instruction files such as `AGENTS.md` are recorded
@@ -171,7 +173,7 @@ built.
 
 | Arm                      | How to build it                                                                           | Missing today                                                                                                                                                                                                                                                              |
 | ------------------------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Full pipeline            | Real stages from `createAgentStages`                                                      | The loader, the command-line entry and the evaluation step                                                                                                                                                                                                                 |
+| Full pipeline            | Real stages from `createAgentStages`                                                      | The evaluation step                                                                                                                                                                                                                                                        |
 | Minus research           | Replace `research` with a stub that returns an empty context                              | Built. A review read that the plan stage accepts an empty context; not run                                                                                                                                                                                                 |
 | Minus plan vote          | Replace `vote` with a stub that approves                                                  | Built. The record marks the plan status as stubbed, not approved                                                                                                                                                                                                           |
 | Minus PM decompose       | Replace `decompose`                                                                       | A design decision, not just a stub. The real implement stage throws when a task has no declared write targets and dispatches nothing when the targets are `none` (`pipeline/agent-executor-stages.ts:256`, `:301`). A stub cannot name the files to change without a model |
@@ -317,9 +319,9 @@ Two gaps follow, neither closed:
 
 ## Ready for a pilot, later on 2027-01-01
 
-This section records what changed after the two above were written. Where it
-differs from them, this section is the later one. **No run has been made and
-no model has been called.**
+This section records what changed after the sections above were written. Where
+it differs from them, this section is the later one. **No run has been made
+and no model has been called.**
 
 **What the dataset page showed.** The agent read the page of
 `nebius/SWE-rebench-leaderboard` on 2027-01-01, after the owner approved
@@ -330,50 +332,55 @@ problem statement. A review agent later downloaded the newest split through
 the Hugging Face rows service: 110 rows, none with a field cut short.
 
 **The release-date rule is relaxed for the pilot only.** The newest split is
-March 2026, older than every model the pilot would use, so the rule above
-leaves no task. Asked which way to go, the owner wrote "I approve and you can
-pick"; the agent picked relaxing the rule for the pilot only. The models may
-have seen the later history of these repositories, and every pilot record has
-to be read with that in mind. What the larger run does about it is not
-decided.
+March 2026, older than the current models, so the rule above leaves no task.
+Asked which way to go, the owner wrote "I approve and you can pick"; the agent
+picked relaxing the rule for the pilot only. The models may have seen the
+later history of these repositories, and every pilot record has to be read
+with that in mind. What the larger run does about it is not decided.
 
-**Where it runs.** The owner asked whether the virtual machines of another
-project of his could host the run. The agent read that project's documents and
-advised against it: they are built for small, fixed jobs and hold other
-sign-ins. Asked to choose, the owner chose the separate one: a new virtual machine on
-his laptop, made for this and kept apart from the others. This replaces decision 6 below. The container recipe exists as an
-alternative and has never been built.
+**Where it runs.** The owner wrote that he thought virtual machines already
+set up for another project of his "should work for this" and asked the agent
+to check. The agent advised against it: those machines were set up for other
+work. Asked to choose between them and a new one, he chose "the separate VM":
+a virtual machine on a machine of his, to be made for this alone. The agent
+reads that as replacing the container of decision 6 below, and reads his
+earlier acceptance, that the CLI logins can be read by what runs beside them,
+as carrying over to the new machine; he did not say either. The container
+recipe exists as an alternative and has never been built.
 
 **What the owner approved.** On 2027-01-01 he approved the pilot, and then
 "the extended autonomous run needed to do all the testing". The agent reads
 the second as covering the larger run after the pilot, on the subscription
 CLIs only, since nothing he wrote lifts the limit on metered use. The agent
 committed to run the pilot first and to tell him the sizes of the larger run
-before it starts. A run still starts only on the machine that hosts it, by
-whoever is there; the agent cannot start one.
+before it starts. Both approvals were given in chat on 2027-01-01, for this
+pilot and the run after it. They are not a general permission, and this file
+is not the approval the harness asks for on a larger batch. No agent may start
+a run on the strength of this file.
 
-**What the pilot is**, fixed before any task was looked at: three tasks from
-the `2026_03` split, one per repository, picked by the seed `pilot-2027-01-01`
-with no filter; the full arm and the minus QA arm; Claude Code and Codex on
-subscriptions, with the metered slot and the Antigravity slot switched off; no
-acceptance binding.
+**What the pilot is**, fixed before the task rows were downloaded: three tasks
+from the `2026_03` split, one per repository, picked by the seed
+`pilot-2027-01-01` with no filter; the full arm and the minus QA arm; Claude
+Code and Codex on subscriptions, with the metered slot and the Antigravity
+slot switched off; no acceptance binding.
 
 **What was built since**, all merged in `nexus-eval-swebench` (its pull
-requests 66 to 76) after a QA review and a security review of each by review
-agents, not a `consensus_vote`. In most, the fixes made after the reviews were
-not reviewed again.
+requests 66 to 76). Pull requests 67 to 76 each had a QA review and a security
+review by review agents, not a `consensus_vote`; 66, a comment fix, records
+none. In none was the last round of fixes reviewed again; 68 alone had a
+second round.
 
-| Part               | What it does                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Switched-off slots | A run can switch CLI slots off, and may be given no API key, token or API address. Closes the first gap above      |
-| Command line       | Runs a file of tasks through arms. Without a confirming flag it prints the plan and runs nothing                   |
-| Checkout           | Holds only the base commit: no later history, branch or tag                                                        |
-| Result files       | Only plain files are read or written; a fingerprint of the results shows a change made during or after a run       |
-| Task picker        | Picks tasks in an order fixed by a seed and writes a task file without the fix, the tests or hints                 |
-| Local mirror       | Repositories can come from a local copy that holds only each base commit, for a host that cannot reach GitHub      |
-| Isolation kinds    | A run states a container or a virtual machine; the second needs a marker file made by whoever set the machine up   |
-| Container recipe   | An image recipe and a run script. Never built                                                                      |
-| Runbook            | The steps for the pilot in a virtual machine. Apart from the task download and pick, no command in it has been run |
+| Part               | What it does                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Switched-off slots | A run can switch CLI slots off. It refuses environment names that match a pattern for API keys, tokens, API addresses and cloud logins; the pattern is not a complete list. Closes the first gap above             |
+| Command line       | Runs a file of tasks through arms. Without a confirming flag it prints the plan and runs nothing                                                                                                                   |
+| Checkout           | Holds only the base commit: no later history, branch or tag                                                                                                                                                        |
+| Result files       | Only plain files are read or written. The batch reports a change to the outcomes file during a run, and prints a fingerprint a resume can be held to                                                               |
+| Task picker        | Picks tasks in an order fixed by a seed and writes a task file without the fix, the tests or hints                                                                                                                 |
+| Local mirror       | Repositories can come from a local copy that holds only each base commit, for a host that cannot reach GitHub                                                                                                      |
+| Isolation kinds    | A fourth kind, virtual machine, beside container, dedicated user and accepted exposure. It needs a sign of a hypervisor and a marker file made by whoever set the machine up; the harness cannot check the machine |
+| Container recipe   | An image recipe and a run script. Never built                                                                                                                                                                      |
+| Runbook            | The steps for the pilot in a virtual machine. Apart from the task download and pick, no command in it has been run                                                                                                 |
 
 **What the pilot cannot show.** Whether a patch is right: the step that runs a
 task's tests is not built. Any difference between arms: three tasks cannot
@@ -400,7 +407,7 @@ record does not name the models.
 3. What the minus-decompose arm should be, given that a stub cannot name
    write targets.
 4. The task set. The agent reads the owner's answer about the models as
-   covering the choice of newer set too; see the selection above. The pilot and full sizes above are still his to change.
+   covering the choice of newer set too; see the selection above. The pilot and full sizes above are still his to change. For the pilot's split and the relaxed rule, see "Ready for a pilot" above.
 5. Which panel size the vote arms use: 7 or 3.
 6. Answered twice on 2027-01-01. Later answer, which stands: a new, separate
    virtual machine on his laptop; see the section above. Earlier answer: a
@@ -408,6 +415,7 @@ record does not name the models.
    asked which of two readings he meant, and he answered with this one. So a
    run happens inside a container, and he accepts for now that the CLI logins
    the run needs can be read by what runs in that container. The container
-   recipe is not written.
+   recipe is written and has never been built.
 7. Which models the pilot uses: the owner said on 2027-01-01 that the agent
-   would need to research and select them; see the selection above.
+   would need to research and select them; see the selection above and "Ready
+   for a pilot".
