@@ -6,7 +6,7 @@ Sandboxed CLI helper commands now start the program directly with the arguments 
 
 The helpers are used by `vote`, `sprint`, `issue`, `system-review`, the review demo and the indexer's freshness check, for `gh`, `git` and `pnpm` calls.
 
-Behaviour changes:
+Behavior changes:
 
 - Characters a shell would expand in an argument, such as `~` or `*`, are passed literally.
 - A backslash outside single quotes escapes the next character, as in a POSIX shell.
