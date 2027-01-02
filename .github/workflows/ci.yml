@@ -381,6 +381,48 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  # First of two steps to split `test`. Each shard runs a third of the package
+  # suite and saves its results and coverage. Next, `test` will wait for these
+  # shards and merge them, so the coverage floor still applies to the whole
+  # suite. That dependency must be allowed on main before a PR can use it,
+  # because the ratification gate reads governance/required-jobs.json from main.
+  test-shard:
+    name: Test Shard (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-node
+
+      # `pnpm test:coverage` builds first, and some tests read dist/.
+      - name: Build packages
+        run: pnpm build
+
+      # One shard covers only part of the source, so it has no coverage floor.
+      - name: Run one shard of the package tests
+        env:
+          SHARD: ${{ matrix.shard }}
+          NODE_OPTIONS: '--max-old-space-size=8192'
+        run: >-
+          pnpm --filter nexus-agents --fail-if-no-match exec vitest run
+          --shard="$SHARD/3" --coverage
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+          --reporter=default --reporter=blob
+          --outputFile.blob="$RUNNER_TEMP/test-shard/shard-$SHARD.json"
+
+      - name: Upload shard results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/test-shard/shard-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 1
+
   # The repo-root scripts/ tests (generators + drift gates) are NOT collected
   # by the package suite above (its vitest config only globs packages/.../src),
   # so they ran only locally and gave zero CI protection (#3952). This job runs
@@ -570,6 +612,7 @@ jobs:
         typecheck,
         build,
         test,
+        test-shard,
         fitness-audit,
         consolidation-test,
         producer-consumer-check,

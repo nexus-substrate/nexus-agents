@@ -8,6 +8,7 @@
     "typecheck",
     "build",
     "test",
+    "test-shard",
     "fitness-audit",
     "consolidation-test",
     "producer-consumer-check",
@@ -24,5 +25,5 @@
     }
   },
   "audit_config_forbidden": true,
-  "allowed_need_dependencies": { "fitness-audit": ["build"] }
+  "allowed_need_dependencies": { "fitness-audit": ["build"], "test": ["test-shard"] }
 }
