@@ -403,12 +403,14 @@ jobs:
         run: pnpm build
 
       # One shard covers only part of the source, so it has no coverage floor.
+      # Select the package by path: the repo root has the same name, and its tests
+      # would overwrite this report.
       - name: Run one shard of the package tests
         env:
           SHARD: ${{ matrix.shard }}
           NODE_OPTIONS: '--max-old-space-size=8192'
         run: >-
-          pnpm --filter nexus-agents --fail-if-no-match exec vitest run
+          pnpm --filter ./packages/nexus-agents --fail-if-no-match exec vitest run
           --shard="$SHARD/3" --coverage
           --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
           --coverage.thresholds.functions=0 --coverage.thresholds.lines=0

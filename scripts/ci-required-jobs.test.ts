@@ -385,3 +385,30 @@ describe('Documentation Gate required-job wiring (#4809)', () => {
     expect(failedSetupRun).not.toContain('pnpm --dir website test');
   });
 });
+
+describe('package test shards', () => {
+  const ShardJob = z.object({
+    strategy: z.object({ matrix: z.object({ shard: z.array(z.number()) }) }),
+    steps: z.array(z.object({ name: z.string().optional(), run: z.string().optional() })),
+  });
+  const readShardJob = (): z.infer<typeof ShardJob> => {
+    const workflow = parse(readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8')) as {
+      jobs: Record<string, unknown>;
+    };
+    return ShardJob.parse(workflow.jobs['test-shard']);
+  };
+  const shardCommand = (): string =>
+    readShardJob().steps.find((step) => step.run?.includes('--shard=') === true)?.run ?? '';
+
+  // The repo root is also named nexus-agents. Selecting by name runs the root
+  // scripts suite as well, and both write the same report file.
+  it('selects the package by path, so no other suite writes its report', () => {
+    expect(shardCommand()).toMatch(/^pnpm --filter \.\/packages\/nexus-agents /);
+  });
+
+  it('runs every part of the suite exactly once', () => {
+    const { shard } = readShardJob().strategy.matrix;
+    const total = Number(/--shard="\$SHARD\/(\d+)"/.exec(shardCommand())?.[1]);
+    expect(shard).toEqual(Array.from({ length: total }, (_, index) => index + 1));
+  });
+});
