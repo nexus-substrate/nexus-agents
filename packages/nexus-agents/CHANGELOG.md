@@ -1,5 +1,13 @@
 # nexus-agents
 
+## 15.5.2
+
+### Patch Changes
+
+- [#7965](https://github.com/nexus-substrate/nexus-agents/pull/7965) [`b4a4820`](https://github.com/nexus-substrate/nexus-agents/commit/b4a48201b1bc8086ac36583a266cb472e9eb8aa0) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - The `gemini` slot runs the Antigravity binary `agy`, and the commands that list it now say so. `doctor` and `status` show "Antigravity (agy)", `login` shows "Antigravity" and `visualize` shows "Antigravity CLI". They used to say "Gemini CLI".
+
+  The slot id stays `gemini` in configuration, in `NEXUS_DISABLED_CLIS` and in messages that quote the id. The `name` of that row in the `status` result changes from `Gemini CLI` to `Antigravity (agy)`; a script that matches on the old text must be updated.
+
 ## 15.5.1
 
 ### Patch Changes
