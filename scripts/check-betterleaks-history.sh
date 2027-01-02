@@ -36,12 +36,13 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 report="$scratch/report.json"
 
-# The options read every ref, merge commits, type changes, and files that Git
-# would otherwise summarize as binary.
+# The options read every ref, what a merge commit itself adds, type changes, and
+# files that Git would otherwise summarize as binary. Do not use -m for merges: it
+# repeats reviewed lines under the new merge commit when a branch is behind main.
 result=0
 "$scanner" git .git --config .betterleaks.toml --gitleaks-ignore-path .betterleaksignore \
   --ignore-gitleaks-allow --validation=false --redact=100 --no-banner --log-level error --max-archive-depth=0 \
-  --timeout 420 --exit-code 9 --log-opts='--full-history --all --text -m --diff-filter=uxdb' \
+  --timeout 420 --exit-code 9 --log-opts='--full-history --all --text --remerge-diff --diff-filter=uxdb' \
   --report-format json --report-path "$report" >/dev/null 2>"$scratch/errors" || result=$?
 
 case "$result" in
@@ -54,15 +55,16 @@ case "$result" in
     ;;
   9)
     # Print only commit:path:rule:line. Each is JSON-quoted, so a file name
-    # cannot start a log line. Matched text, authors and messages stay out.
+    # cannot start a log line. The matched line, author and message stay out.
     printf '%s\n' 'Betterleaks found a potential secret (commit:path:rule:line, at most 50 shown):' >&2
-    if ! jq -r '"Findings: \(length)", (.[:50][] | .Fingerprint | @json)' "$report" >&2 2>/dev/null; then
+    if ! jq -r '"Findings: \(length)", (.[:50][] | .Fingerprint | gsub("##\\["; "## [") | @json)' "$report" >&2 2>/dev/null; then
       printf '%s\n' 'The report could not be read. Run this script locally.' >&2
     fi
     ;;
   *)
     printf 'Betterleaks scan failed with exit code %s.\n' "$result" >&2
-    tail -n 20 "$scratch/errors" | tr -cd '\n\40-\176' | cut -c 1-300 | sed 's/^/scanner: /' >&2
+    tail -n 20 "$scratch/errors" | sed 's/\x1b\[[0-9;]*m//g' | tr -cd '\n\40-\176' |
+      cut -c 1-300 | sed 's/##\[/## [/g; s/^/scanner: /' >&2
     ;;
 esac
 exit "$result"

@@ -109,11 +109,13 @@ describe('check-betterleaks-history.sh', () => {
 
   it('keeps a file name from starting a line of its own in the log', () => {
     const { status, out } = runGate(
-      findings([{ Fingerprint: `${reviewed}:a\n::error::forged\r::notice::x:github-pat:1` }])
+      findings([
+        { Fingerprint: `${reviewed}:a\n::error::forged\r::notice::x##[error]y:github-pat:1` },
+      ])
     );
     expect(status).toBe(9);
     expect(out).toContain('forged');
-    expect(out).not.toMatch(/[\r\n]\s*::/);
+    expect(out).not.toMatch(/[\r\n]\s*::|##\[/);
   });
 
   it('limits a long list and says how many findings there are', () => {
@@ -131,11 +133,13 @@ describe('check-betterleaks-history.sh', () => {
   });
 
   it('fails with the scanner error when the scan does not finish', () => {
-    const { status, out } = runGate(`echo 'bad config' >&2; echo '::error::forged' >&2; exit 1`);
+    const { status, out } = runGate(
+      `printf '\\033[31mbad config\\033[0m\\r::error::forged ##[error]x\\n::error::y\\n' >&2; exit 1`
+    );
     expect(status).toBe(1);
     expect(out).toContain('exit code 1');
-    expect(out).toContain('bad config');
-    expect(out).not.toMatch(/[\r\n]\s*::/);
+    expect(out).toContain('scanner: bad config');
+    expect(out).not.toMatch(/[\r\n]\s*::|##\[|\[31m|\[0m/);
   });
 
   it.each([
@@ -146,13 +150,34 @@ describe('check-betterleaks-history.sh', () => {
     expect(runGate(body).status).not.toBe(0);
   });
 
-  it('scans every ref with validation off, values hidden and allow comments ignored', () => {
+  it('passes exactly these arguments to the scanner', () => {
     runGate(CLEAN);
-    const args = readFileSync(join(root, 'args'), 'utf8').split('\n');
-    expect(args).toEqual(
-      expect.arrayContaining(['--validation=false', '--redact=100', '--ignore-gitleaks-allow'])
-    );
-    expect(args).toContain('--log-opts=--full-history --all --text -m --diff-filter=uxdb');
+    const args = readFileSync(join(root, 'args'), 'utf8').trim().split('\n');
+    const report = args.pop() ?? '';
+    expect(report).toMatch(/report\.json$/);
+    expect(args).toEqual([
+      'git',
+      '.git',
+      '--config',
+      '.betterleaks.toml',
+      '--gitleaks-ignore-path',
+      '.betterleaksignore',
+      '--ignore-gitleaks-allow',
+      '--validation=false',
+      '--redact=100',
+      '--no-banner',
+      '--log-level',
+      'error',
+      '--max-archive-depth=0',
+      '--timeout',
+      '420',
+      '--exit-code',
+      '9',
+      '--log-opts=--full-history --all --text --remerge-diff --diff-filter=uxdb',
+      '--report-format',
+      'json',
+      '--report-path',
+    ]);
   });
 
   it('refuses an exception for a commit after the reviewed history', () => {
