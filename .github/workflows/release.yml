@@ -280,7 +280,7 @@ jobs:
         # ignores them, so the release would run with no version script, no
         # publish script, and default PR text. That silent-ignore is why the
         # #4469 regression was invisible until release time.
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           version-script: pnpm changeset:version
           publish-script: pnpm release --diagnostics
