@@ -3,7 +3,36 @@ title = "Nexus Agents Betterleaks rules"
 [extend]
 path = ".gitleaks.toml"
 
-# Keep detecting standalone AWS access-key IDs as the previous scanner did.
+# Betterleaks reports these only next to a companion value, such as an account
+# ID. Report them alone, as the previous scanner did.
+[[rules]]
+id = "algolia-api-key"
+components = []
+
+[[rules]]
+id = "alibaba-secret-key"
+components = []
+
+[[rules]]
+id = "artifactory-api-key"
+components = []
+
+[[rules]]
+id = "artifactory-reference-token"
+components = []
+
 [[rules]]
 id = "aws-access-token"
+components = []
+
+[[rules]]
+id = "azure-ad-client-secret"
+components = []
+
+[[rules]]
+id = "clickhouse-cloud-api-secret-key"
+components = []
+
+[[rules]]
+id = "planetscale-api-token"
 components = []

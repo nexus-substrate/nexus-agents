@@ -68,7 +68,7 @@ In CI's order, fastest-feedback-first. Stop at the first failure, fix, restart.
 | Model String Drift         | `pnpm check:model-drift`                                        |
 | Commit Messages            | `npx commitlint --from origin/main --to HEAD`                   |
 | Working-tree clean (#2872) | `git status --porcelain` (must be empty)                        |
-| Secret scan                | `gitleaks detect --no-banner` (runs in the pre-commit hook too) |
+| Secret scan                | `bash scripts/check-betterleaks-history.sh <binary>`            |
 
 One-shot (mirrors CI, fails fast):
 
@@ -114,13 +114,17 @@ These are GitHub-native or third-party SaaS — note them, don't be surprised:
 - **Link Check**, **Documentation Gate / DocOps Skill Sync** — run
   `pnpm link-check` and `pnpm governance:check` if you touched docs/skills.
 
-## Step 4 — gitleaks fixture hygiene
+## Step 4 — Secret-scan fixture hygiene
 
 The `generic-api-key` rule false-positives on test fixtures containing the
 literal word `key` with entropy (e.g. `Idempotency-Key-1`). When the test
 doesn't need the literal word, use a neutral fixture (`dash-shaped-value-7`).
-If a real fixture must trip it, add a scoped `.gitleaksignore` entry — never a
-blanket disable.
+The hook reads `.gitleaks.toml`. CI runs Betterleaks over the whole history, so
+a later commit that removes a match does not clear it. If CI names a false
+positive on your branch, change the fixture and rewrite the branch commit that
+added it. `.betterleaksignore` accepts only commits from the reviewed history,
+and moving that boundary needs its own review. Never disable a rule to get past
+a fixture.
 
 ## Done when
 

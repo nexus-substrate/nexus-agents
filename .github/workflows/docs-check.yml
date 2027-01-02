@@ -347,7 +347,7 @@ jobs:
           curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
             --retry 2 --max-time 30 --retry-max-time 75 --output "$archive" \
             https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/betterleaks_1.10.1_linux_x64.tar.gz
-          printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status
+          printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --quiet
           tar -xOzf "$archive" betterleaks > "$scanner_dir/betterleaks"
           chmod 700 "$scanner_dir/betterleaks"
           bash scripts/check-betterleaks-history.sh "$scanner_dir/betterleaks"
