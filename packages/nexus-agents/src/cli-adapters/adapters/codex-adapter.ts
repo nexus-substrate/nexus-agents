@@ -21,7 +21,7 @@ import { createHostUnavailableCliError } from '../cli-error-helpers.js';
 import { SubprocessCliAdapter, type CommandConfig } from '../subprocess-adapter.js';
 import { CodexResponseParser } from '../parsers/codex-parser.js';
 import type { CliModelInfo } from '../types-capability.js';
-import { listModelsForCli } from '../../config/models-dev-by-vendor.js';
+import { listCodexModels } from './codex-discovery.js';
 import { isReadOnlyAnalysis } from '../access-mode.js';
 import {
   CODEX_SYSTEM_CONFIG_FILES,
@@ -135,9 +135,9 @@ export class CodexCliAdapter extends SubprocessCliAdapter {
     return codexMcpDisableArgs(servers);
   }
 
-  /** Key-free model enumeration via the models.dev snapshot (#3405). */
+  /** Shared native or snapshot enumeration (#3405). */
   listModels(): Promise<readonly CliModelInfo[]> {
-    return Promise.resolve(listModelsForCli(this.name));
+    return listCodexModels();
   }
 
   /**

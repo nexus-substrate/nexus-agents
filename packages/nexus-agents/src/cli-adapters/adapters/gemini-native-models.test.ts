@@ -1,5 +1,6 @@
 /** Actual adapter command and refusal seams; remote execution only is mocked. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as discovery from './agy-discovery.js';
 import { GeminiCliAdapter } from './gemini-adapter.js';
 import { getCliModelName } from '../../config/model-config-helpers.js';
 import { isCallerInputCliError } from '../cli-error-helpers.js';
@@ -12,10 +13,40 @@ function command(adapter: GeminiCliAdapter, task: CliTask): CommandConfig {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
 describe('AGY adapter native-model fidelity (#7423)', () => {
+  it('discovers new native models and refuses unavailable pins without changing family', async () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', 'auto');
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue([
+      'gemini-next-low',
+      'gemini-next-high',
+    ]);
+    const adapter = new GeminiCliAdapter();
+    expect(adapter.getModelInfo().id).toBe('gemini-next-high');
+    expect(command(adapter, { content: 'OK' }).args).toContain('gemini-next-high');
+    expect(command(adapter, { content: 'OK', model: 'gemini-next-low' }).args).toContain(
+      'gemini-next-low'
+    );
+    expect((await adapter.listModels()).map(({ id }) => id)).toEqual([
+      'gemini-next-low',
+      'gemini-next-high',
+    ]);
+    const pinned = new GeminiCliAdapter({ model: 'gemini-4-argon' });
+    expect(() => command(pinned, { content: 'OK' })).toThrow(/unavailable/i);
+    expect(() => command(adapter, { content: 'OK', model: 'gemini-made-up' })).toThrow();
+  });
+
+  it('returns no models and refuses execution if discovery fails', async () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', 'auto');
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue([]);
+    const adapter = new GeminiCliAdapter();
+    expect(await adapter.listModels()).toEqual([]);
+    expect((await adapter.execute({ content: 'OK' })).ok).toBe(false);
+  });
+
   it('builds the no-override doctor command with supported Flash and matching model info', () => {
     const adapter = new GeminiCliAdapter();
     const cmd = command(adapter, { content: 'Reply OK' });
@@ -71,5 +102,33 @@ describe('AGY adapter native-model fidelity (#7423)', () => {
     const result = await adapter.execute({ content: 'Reply OK', model: 'gemini-3.8-flash-high' });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.value.model).toBeUndefined();
+  });
+});
+
+describe('unpinned read-only AGY analysis (#7861)', () => {
+  const task: CliTask = { content: 'review', accessMode: 'read-only-analysis' };
+  it('chooses a live model instead of the retired default', () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', undefined);
+    const probe = vi
+      .spyOn(discovery, 'discoverAgyModels')
+      .mockReturnValue(['gemini-4-neon-low', 'gemini-4-neon-high', 'gemini-4-carbon-high']);
+    const adapter = new GeminiCliAdapter();
+    expect(probe).not.toHaveBeenCalled();
+    expect(command(adapter, task).args).toContain('gemini-4-neon-high');
+    expect(command(adapter, { content: 'ordinary' }).args).toContain('gemini-3.8-flash-high');
+  });
+
+  it('refuses empty inventory before trying a retired model', () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', undefined);
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue([]);
+    expect(() => command(new GeminiCliAdapter(), task)).toThrow(/unavailable/i);
+  });
+
+  it('preserves explicit pins', () => {
+    vi.stubEnv('NEXUS_AGY_DEFAULT_MODEL', undefined);
+    const probe = vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue(['gemini-4-neon-high']);
+    const adapter = new GeminiCliAdapter({ model: 'gemini-4-argon' });
+    expect(command(adapter, task).args).toContain('gemini-4-argon-high');
+    expect(probe).not.toHaveBeenCalled();
   });
 });

@@ -160,6 +160,21 @@ describe('handleVisualizeCommand', () => {
       expect(output).toContain('graph TB');
     });
 
+    it('names the adapter that runs agy, without characters a diagram label cannot hold', async () => {
+      const { handleVisualizeCommand } = await import('./visualize-command.js');
+      const { generateArchitectureDiagram } = await import('../utils/visual-output.js');
+
+      await handleVisualizeCommand(makeArgs(['visualize', 'architecture']));
+
+      const components = vi.mocked(generateArchitectureDiagram).mock.calls.at(-1)?.[0] ?? [];
+      const names = components.map((component) => component.name);
+      expect(names).toContain('Antigravity CLI');
+      expect(names).not.toContain('Gemini CLI');
+      expect(names.filter((name) => /[()[\]{}]/.test(name))).toEqual([]);
+      const targets = components.flatMap((component) => component.connections);
+      expect(targets.filter((target) => !names.includes(target))).toEqual([]);
+    });
+
     it('should wrap in markdown fence when format is markdown', async () => {
       const { handleVisualizeCommand } = await import('./visualize-command.js');
       const { wrapInMarkdownFence } = await import('../utils/visual-output.js');

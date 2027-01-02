@@ -792,6 +792,17 @@ describe('toAgentVoteSummary (Issue #815)', () => {
     expect(summary.decision).toBe('abstain');
   });
 
+  it('preserves an explicit empty list of approval conditions in the wire schema', () => {
+    const summary = toAgentVoteSummary({
+      role: 'architect',
+      vote: { decision: 'approve', reasoning: 'Looks good', confidence: 0.9, conditions: [] },
+      processingTimeMs: 100,
+      source: 'llm',
+    });
+    expect(summary).toHaveProperty('conditions', []);
+    expectStrictVoteOutput({ votes: [summary] });
+  });
+
   // Issue #1213: Rejection categories in vote summary
   it('should forward rejectionCategories from vote to summary', () => {
     const result: AgentVoteResult = {
@@ -821,6 +832,7 @@ describe('toAgentVoteSummary (Issue #815)', () => {
     const summary = toAgentVoteSummary(result);
 
     expect(summary.rejectionCategories).toBeUndefined();
+    expect(summary).not.toHaveProperty('conditions');
   });
 });
 

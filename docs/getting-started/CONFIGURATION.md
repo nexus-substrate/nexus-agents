@@ -203,6 +203,7 @@ two lists so they cannot drift apart again.
 | `NEXUS_BUDGET_ENFORCE`            | Boolean (`true`/`1`/`false`/`0`): caps per-run token spend for `run_pipeline` (estimate-relative ceiling) and, since #4754, `run_workflow` (only when the call sets `maxTokens` — no estimated default, which would sit far below real step spend; otherwise `budget.status` is `not_enforced`. Checked before each phase and before each step is dispatched — steps already running are not halted, and a run where any step reported no usage is reported `unmeasured`). Previously only `1` was read; `=true` was a silent no-op (#5155). | `0`                       |
 | `NEXUS_BUDGET_TOLERANCE`          | Overrun-tolerance multiplier for routing budget capping (`resolveBudgetTolerance`, #3262). Must be a float >= `1.0` (e.g. `1.5` allows up to 150% of nominal budget).                                                                                                                                                                                                                                                                                                                                                                        | `1.5`                     |
 | `NEXUS_DYNAMIC_MODELS`            | Boolean (`true`/`1`/`false`/`0`): enable live model discovery as a registry source. Previously only `true` was read; `=1` was a silent no-op (#5155).                                                                                                                                                                                                                                                                                                                                                                                        | `0`                       |
+| `NEXUS_MODELS_DEV_REFRESH`        | Background models.dev updates for the MCP server, vote and orchestrate commands. Follows dynamic discovery outside a declared sandbox unless explicitly set. Use false to disable.                                                                                                                                                                                                                                                                                                                                                           | `0`                       |
 | `NEXUS_BACKFILL_RESEARCH_QUALITY` | Boolean (`true`/`1`): backfill missing research paper quality scores and evidence tiers on load (#4288)                                                                                                                                                                                                                                                                                                                                                                                                                                      | unset                     |
 | `NEXUS_NO_SCAFFOLD`               | `1` disables scaffolding of missing `docs/` registry files on read                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | unset                     |
 | `NEXUS_CONTEXT_RETRIEVER_INJECT`  | Boolean (`true`/`1` enables); inject `priorMemorySummary` from `ContextRetriever` into `orchestrate` / `execute_expert` inputs (#2792, #2921, #5155)                                                                                                                                                                                                                                                                                                                                                                                         | `0`                       |
@@ -238,6 +239,32 @@ two lists so they cannot drift apart again.
 | `NEXUS_OPENAI_COMPAT_EXTRA_HEADERS` | Extra static headers on every gateway request (#6608): `Name=value,Name2=value2`, whitespace trimmed. The whole value is refused (warned, no extra headers sent) on a newline or other control character, an entry without `=`, an illegal or duplicate name, `Authorization`, or the header named by `NEXUS_OPENAI_COMPAT_AUTH_HEADER`. Values are never logged                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `NEXUS_OPENCODE_CONFIG`             | Path to an `opencode.json` whose `providers.openai-compat.options.{baseURL,apiKey}` configures the OpenAI-compat adapter (fallback when the `_URL`/`_KEY` pair is unset)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `SEMANTIC_SCHOLAR_API_KEY`          | Optional. Lifts research_discover's semantic_scholar source past the unauthenticated 429 ceiling (#2234). Apply at https://www.semanticscholar.org/product/api#api-key-form                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+### Native Gemini model discovery
+
+With `NEXUS_AGY_DEFAULT_MODEL` unset, unpinned read-only analysis discovers
+the native inventory on first use. Other tasks keep the built-in model catalog.
+Set it to `auto` to run `agy models` once per process and prefer the first
+advertised Gemini model ending in `-high`. If none is available, automatic
+selection uses the first supported entry other than `-xhigh`. To pin a model,
+set the variable to its advertised Gemini ID. Explicit requests take precedence.
+
+Discovery applies to the native Gemini CLI. A failed or empty inventory
+prevents native selection. Restart the process to refresh the cached inventory.
+The synchronous probe times out after five seconds. Earlier releases hung
+with piped output (#4393). With agy 1.6.2 the adapter returned 15 Gemini IDs
+with stdin closed and stdout piped. Listing models does not verify sign-in.
+
+To repeat the probe from `packages/nexus-agents` with agy installed, run
+
+```sh
+pnpm exec tsx -e '
+  import { discoverAgyModels } from "./src/cli-adapters/adapters/agy-discovery.ts"
+  const ids = discoverAgyModels()
+  console.log(ids.length)
+  if (!ids.length) process.exitCode = 1
+' </dev/null
+```
 
 ### Spawned CLI config locations
 
@@ -347,11 +374,12 @@ Files stored:
 
 ### Timeout Variables
 
-| Variable                  | Description                                                                                                                                                                                                                 | Default                              |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `NEXUS_VOTE_TIMEOUT_MS`   | Per-vote consensus timeout (ms). Clamped to `[30000, 600000]` (raised to 300s in #1640 — experts averaged 315s on complex proposals)                                                                                        | `300000`                             |
-| `NEXUS_EXPERT_TIMEOUT_MS` | Expert handler timeout (ms). Clamped to `[30000, 900000]`; `execute_expert` floors at `120000`. Picked per-category — complex (architecture/security_review/planning/devops/documentation) override defaults to `complexMs` | `300000` standard / `600000` complex |
-| `NEXUS_WORKER_TIMEOUT_MS` | Worker subprocess timeout (ms)                                                                                                                                                                                              | `60000`                              |
+| Variable                  | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Default                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `NEXUS_VOTE_REPLY_TOKENS` | Startup reply ceiling per voter attempt. Choose `4000`, `6000`, `8000`, `16000`, or `32000`. Reasoning can consume the same allowance. Voters see the requested budget up front. Provider-reported truncation invalidates the vote even if the JSON parses. Higher limits may increase billed output and reduce PR diff coverage. Only exact catalog IDs and explicit aliases with sufficient context and advertised output can expand. Lower advertised limits apply on every attempt. Unknown models and invalid settings retain the default ceiling. CLI transports may ignore the requested limit. | `4000`                               |
+| `NEXUS_VOTE_TIMEOUT_MS`   | Per-vote consensus timeout (ms). Clamped to `[30000, 600000]` (raised to 300s in #1640 — experts averaged 315s on complex proposals)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `300000`                             |
+| `NEXUS_EXPERT_TIMEOUT_MS` | Expert handler timeout (ms). Clamped to `[30000, 900000]`; `execute_expert` floors at `120000`. Picked per-category — complex (architecture/security_review/planning/devops/documentation) override defaults to `complexMs`                                                                                                                                                                                                                                                                                                                                                                            | `300000` standard / `600000` complex |
+| `NEXUS_WORKER_TIMEOUT_MS` | Worker subprocess timeout (ms)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `60000`                              |
 
 #### Central timeout authority (#3734)
 
@@ -1457,3 +1485,33 @@ export NEXUS_DATA_DIR=/scratch/nexus
 - [CLI Usage](../ENTRYPOINTS.md) - Use configuration in CLI commands
 - [Workflow Templates](../guides/WORKFLOW_TEMPLATES.md) - Create custom workflows
 - [Architecture Overview](../architecture/README.md) - Understand system design
+
+### Native Codex panel inventory
+
+With dynamic discovery enabled, Nexus starts from the bundled snapshot and reads
+the last valid user catalog in the background. It checks `https://models.dev/api.json`
+at most once every six hours after success, using the server ETag if available.
+No prompts, repository data or API keys are included. The shared data directory
+holds `models-dev/models.dev.json` and refresh metadata. Processes share a lock.
+A failed refresh keeps existing metadata and waits at least fifteen minutes.
+The downloaded list passes through the same gateway admission rules as the
+bundled list. Catalog presence does not grant account access. Native probes,
+operator overrides and in-tree model definitions retain precedence.
+Set `NEXUS_MODELS_DEV_REFRESH=false` to keep the bundled path, or true to
+refresh metadata without enabling dynamic routing. A declared `NEXUS_SANDBOX`
+requires explicit opt-in. Refresh metadata tracks the latest successful check
+separately from retry timing. A response missing a core provider or losing
+more than half of previously admitted IDs overall or from a core provider
+leaves the old file intact. First downloads use bundled size as a sanity check.
+
+Set both `NEXUS_DYNAMIC_MODELS=true` and `NEXUS_ROUTE_MODEL_SELECTION=true` to distribute
+Codex panel roles across visible native models. The CLI inventory refreshes after five
+minutes. A failed probe leaves normal CLI routing in place and can retry after 30 seconds.
+The probe uses `codex debug models` without a completion.
+
+Panels first distribute work across eligible read-only providers. Within Codex,
+each listed model gets a turn before reuse. A single eligible model can cover
+all roles. Different roles do not establish independent providers. An inventory
+entry cannot prove quota, pricing or which model actually served a request.
+Explicitly assigned adapters, gateway panels and pinned roles keep their existing
+routing. Disable route model selection to keep discovery without automatic rotation.

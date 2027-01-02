@@ -53,11 +53,14 @@ export interface PaperEntry {
   readonly reviewed_date: string;
   readonly reviewed_in: string;
   readonly summary: string;
+  readonly abstract?: string;
+  readonly priority?: NonNullable<Priority>;
 
   readonly key_findings: readonly string[];
 
   readonly relevance: Relevance;
   readonly techniques_extracted: readonly string[];
+  readonly technique_refs?: readonly string[];
 
   readonly related_issues: readonly number[];
   readonly implementation_status: PaperImplementationStatus;

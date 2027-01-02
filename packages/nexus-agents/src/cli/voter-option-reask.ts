@@ -82,15 +82,14 @@ async function askSelection(
 ): Promise<string | undefined> {
   state.collector.started();
   let eventId: string | undefined;
-  const call = input.adapter.complete(reaskRequest(seat, input)).then((result) => {
+  const request = reaskRequest(seat, input);
+  const requestedTokens = request.maxTokens;
+  const call = input.adapter.complete(request).then((result) => {
     if (result.ok) {
-      eventId = state.collector.settled(
-        seat.role,
-        input.adapter,
-        result.value,
-        'option_reask',
-        input.withinRoleRetry
-      );
+      eventId = state.collector.settled(seat.role, input.adapter, result.value, 'option_reask', {
+        withinRoleRetry: input.withinRoleRetry,
+        requestedTokens,
+      });
       state.usage = foldCompletionUsage(undefined, readVoteUsage(result.value));
     }
     return result;

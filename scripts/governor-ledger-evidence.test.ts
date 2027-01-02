@@ -63,6 +63,7 @@ import {
 } from './governor-ledger-report.js';
 import { ALLOWED_SIGNERS_PATH_ENV } from './governor-ledger-signature.js';
 import { gitMovedHeadProbe, type MovedHeadProbe } from './governor-patch-identity.js';
+import { addCouncilWorkspace } from './fixtures/council-workspace.js';
 import { runRatificationGate } from './check-governor-ratification.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -1399,6 +1400,7 @@ describe('ledgerEvidenceFromEnv', () => {
     try {
       // The fixture CODEOWNERS is the POLICY here, so `dir` is also the policy root.
       writeFileSync(ledgerPath, signedLedgerText([record('v0', { sequence: 0 })]));
+      addCouncilWorkspace(dir);
       expect(runRatificationGate(env, dir, dir)).toBe(0);
       writeFileSync(ledgerPath, '');
       expect(runRatificationGate(env, dir, dir)).toBe(1);
@@ -3016,6 +3018,7 @@ describe('ratified-rebased: the head moved, the content did not (#6256, #6301 tr
 
     // The exit code follows: the label/approval half is satisfied by an owner
     // approval, and the ledger half by the moved-head rule.
+    addCouncilWorkspace(dir);
     write(dir, 'CODEOWNERS', readFileSync(join(REPO_ROOT, 'CODEOWNERS'), 'utf8'));
     const lines: string[] = [];
     const err = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
@@ -3814,6 +3817,7 @@ describe('every record in the signature scope must be signed (#3927, closing gap
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       writeFileSync(path, ledgerText([onBase(), bound(), unbound('v-stowaway')]));
+      addCouncilWorkspace(dir);
       expect(runRatificationGate(env, dir)).toBe(1);
       writeFileSync(path, ledgerText([onBase(), bound(), signFixture(unbound('v-stowaway'))]));
       expect(runRatificationGate(env, dir)).toBe(0);

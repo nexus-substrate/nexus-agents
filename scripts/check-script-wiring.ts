@@ -100,6 +100,7 @@ export const MANUAL_ONLY: Readonly<Record<string, string>> = {
   // give a key to and must never hold one (#6257 increment 1; CI/OIDC-issued
   // keys are #6350). Operator-run, then the printed line lands in
   // governance/allowed_signers through a ratified PR.
+  'vote-record-enroll.ts': 'checks a local signer and prepares a public enrollment entry (#7856)',
   'vote-record-keygen.ts': 'generates the per-host agent signing key outside the repo (#6257)',
   // Requires the `agy` binary, which no CI runner has. Wiring it into a
   // workflow would make it report `unmeasured` — a failure — on every run, so

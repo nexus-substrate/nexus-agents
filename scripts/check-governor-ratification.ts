@@ -69,7 +69,8 @@
  * @module scripts/check-governor-ratification
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { governorFilesTouched } from './check-governor-review.js';
@@ -85,6 +86,88 @@ import { reportLedgerEvidence } from './governor-ledger-report.js';
 import { VOTE_RECORDS_REL_PATH } from '../packages/nexus-agents/src/audit/vote-record-store.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
+function checkCouncilManifest(targetDir: string): string | null {
+  const pkgPath = join(targetDir, 'packages/nexus-agents/package.json');
+  let pkg: { dependencies?: Record<string, unknown>; devDependencies?: Record<string, unknown> };
+  try {
+    pkg = JSON.parse(readFileSync(pkgPath, 'utf-8')) as typeof pkg;
+  } catch {
+    return 'packages/nexus-agents/package.json is unreadable or invalid JSON';
+  }
+  if (pkg.dependencies?.['nexus-council'] !== undefined) {
+    return 'packages/nexus-agents/package.json must not declare nexus-council in dependencies';
+  }
+  if (pkg.devDependencies?.['nexus-council'] !== 'workspace:*') {
+    return `packages/nexus-agents/package.json must bind devDependencies["nexus-council"] to "workspace:*"`;
+  }
+  return null;
+}
+
+function checkDuplicateCouncilPackage(targetDir: string): string | null {
+  const packagesDir = join(targetDir, 'packages');
+  if (!existsSync(join(packagesDir, 'nexus-council', 'package.json')))
+    return 'missing nexus-council manifest';
+  for (const entry of readdirSync(packagesDir)) {
+    const candidate = join(packagesDir, entry, 'package.json');
+    if (!existsSync(candidate)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(candidate, 'utf-8')) as { name?: unknown };
+      if (entry === 'nexus-council' && parsed.name !== 'nexus-council')
+        return 'invalid nexus-council manifest';
+      if (parsed.name === 'nexus-council' && entry !== 'nexus-council') {
+        return `duplicate nexus-council package detected at packages/${entry}/package.json`;
+      }
+    } catch {
+      return `unreadable package manifest at packages/${entry}/package.json`;
+    }
+  }
+  return null;
+}
+
+function checkCouncilLockfile(targetDir: string): string | null {
+  try {
+    const lock: unknown = parse(readFileSync(join(targetDir, 'pnpm-lock.yaml'), 'utf8'));
+    const workspace = lock as {
+      importers?: Record<
+        string,
+        { devDependencies?: Record<string, { specifier?: string; version?: string }> }
+      >;
+    };
+    const dependency =
+      workspace.importers?.['packages/nexus-agents']?.devDependencies?.['nexus-council'];
+    if (dependency?.specifier === 'workspace:*' && dependency.version === 'link:../nexus-council') {
+      return null;
+    }
+  } catch {
+    return 'pnpm-lock.yaml is missing or unreadable';
+  }
+  return 'pnpm-lock.yaml must resolve packages/nexus-agents -> nexus-council to link:../nexus-council';
+}
+
+/**
+ * Verify that `packages/nexus-agents` binds `'nexus-council'` strictly to the
+ * governor-owned `packages/nexus-council` workspace package (no alias hijack
+ * through ungoverned `package.json` or `pnpm-lock.yaml`).
+ */
+export function checkCouncilWorkspaceBinding(targetDir: string): string | null {
+  if (!existsSync(join(targetDir, 'packages/nexus-agents/package.json')))
+    return 'missing nexus-agents manifest';
+  return (
+    checkCouncilManifest(targetDir) ??
+    checkDuplicateCouncilPackage(targetDir) ??
+    checkCouncilLockfile(targetDir)
+  );
+}
+
+function hasBindingViolation(targetDir: string): boolean {
+  const bindingError = checkCouncilWorkspaceBinding(targetDir);
+  if (bindingError === null) return false;
+  console.error(
+    `::error::[governor-ratification] nexus-council workspace binding violated: ${bindingError}`
+  );
+  return true;
+}
 
 /** The one label that asserts out-of-band owner ratification. */
 export const RATIFICATION_LABEL = 'owner-ratified';
@@ -464,6 +547,8 @@ export function runRatificationGate(
     .split(/[\n,]+/)
     .map((l) => l.trim())
     .filter((l) => l !== '');
+
+  if (hasBindingViolation(targetDir)) return 1;
 
   const codeowners = readPolicyCodeowners(policyDir);
   if (codeowners === undefined) return 1;

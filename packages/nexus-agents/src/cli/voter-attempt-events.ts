@@ -5,6 +5,7 @@
  * Snapshotting never waits for outstanding calls; later settlement cannot
  * change an earlier snapshot. Started calls without responses remain unobserved.
  */
+import { isGatewayModelAdapter } from '../adapters/openai-compat-adapter.js';
 import { randomUUID } from 'node:crypto';
 import type { CompletionResponse, IModelAdapter } from '../core/index.js';
 import type { AttemptTelemetry, VoterAttemptEvent } from '../observability/attempt-usage.js';
@@ -79,8 +80,15 @@ export class VoterAttemptCollector {
     adapter: IModelAdapter,
     response: CompletionResponse,
     attemptKind: VoterAttemptKind,
-    withinRoleRetry?: boolean
+    options?:
+      | boolean
+      | {
+          readonly withinRoleRetry?: boolean | undefined;
+          readonly requestedTokens?: number | undefined;
+        }
   ): string {
+    const { withinRoleRetry, requestedTokens } =
+      typeof options === 'boolean' ? { withinRoleRetry: options } : (options ?? {});
     const id = randomUUID();
     const model = response.model || adapter.modelId;
     const name: unknown = Reflect.get(adapter, 'name');
@@ -97,6 +105,9 @@ export class VoterAttemptCollector {
           ? { model: model.slice(0, MAX_PROVENANCE_LENGTH) }
           : {}),
         attemptKind,
+        requestedTokens,
+        stopReason: response.stopReason,
+        isGateway: isGatewayModelAdapter(adapter),
         ...(withinRoleRetry === true ? { withinRoleRetry } : {}),
         usage: responseUsage(response),
       })

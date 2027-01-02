@@ -9,6 +9,12 @@
  * (Source: Issue #1386 — Research Synthesis Pipeline)
  */
 
+import { z } from 'zod';
+import type { Result } from '../core/result.js';
+import { TechniqueStatusSchema } from '../indexer/research-index/research-index-base-types.js';
+import type { TechniqueStatus } from './research-types.js';
+import type { SynthesisError } from './research-helpers-synthesize.js';
+import { readTechniquesRegistry } from './research-helpers-io.js';
 import { BUILT_IN_EXPERTS } from '../agents/experts/expert-config.js';
 
 // =============================================================================
@@ -404,3 +410,25 @@ export const FEATURE_GATE_INVENTORY: readonly FeatureGate[] = [
     description: 'Worker subprocess timeout override',
   },
 ];
+
+export async function readStatuses(): Promise<Result<TechniqueStatuses, SynthesisError>> {
+  const techniques = await readTechniquesRegistry();
+  if (!techniques.ok) {
+    return {
+      ok: false,
+      error: { code: 'LOAD_ERROR', message: 'Failed to load technique registry' },
+    };
+  }
+  const status = z
+    .record(z.string(), z.object({ status: TechniqueStatusSchema }))
+    .safeParse(techniques.value.techniques);
+  if (!status.success) {
+    return {
+      ok: false,
+      error: { code: 'LOAD_ERROR', message: 'Invalid technique status in registry' },
+    };
+  }
+  return { ok: true, value: status.data };
+}
+
+export type TechniqueStatuses = Readonly<Record<string, { readonly status: TechniqueStatus }>>;

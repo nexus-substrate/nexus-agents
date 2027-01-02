@@ -8,16 +8,23 @@
  */
 
 import * as fs from 'node:fs/promises';
+import { z } from 'zod';
 import * as path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import type { Result } from '../core/result.js';
 import { REGISTRY_PATH, getProjectRoot } from './research-helpers-io.js';
 import { resolveInsideRoot } from '../security/safe-path.js';
+import { replaceRegistry, withRegistryWrite } from './research-registry-write.js';
 import { getErrorMessage } from '../core/index.js';
 
 // =============================================================================
 // TYPES
 // =============================================================================
+
+const sourceRegistryShape = z.object({
+  schema_version: z.string(),
+  sources: z.record(z.string(), z.object({ url: z.string() })),
+});
 
 /** Sources registry file name. */
 const SOURCES_FILE = 'sources.yaml';
@@ -26,11 +33,7 @@ const SOURCES_FILE = 'sources.yaml';
 export interface SourceEntry {
   readonly name: string;
   readonly type:
-    | 'product_docs'
-    | 'specification'
-    | 'research_blog'
-    | 'code_analysis'
-    | 'open_source_repo';
+    'product_docs' | 'specification' | 'research_blog' | 'code_analysis' | 'open_source_repo';
   readonly url: string;
   readonly vendor?: string;
   readonly topics?: readonly string[];
@@ -61,7 +64,7 @@ export interface SourcesRegistry {
 
 /** Error for sources I/O operations. */
 export interface SourcesIOError {
-  readonly code: 'NOT_FOUND' | 'PARSE_ERROR' | 'WRITE_ERROR' | 'PATH_TRAVERSAL';
+  readonly code: 'NOT_FOUND' | 'PARSE_ERROR' | 'WRITE_ERROR' | 'PATH_TRAVERSAL' | 'CONFLICT';
   readonly message: string;
 }
 
@@ -108,8 +111,11 @@ export async function loadSourcesRegistry(
 
   try {
     const content = await fs.readFile(pathResult.value, 'utf-8');
-    const parsed = parseYaml(content) as SourcesRegistry;
-    return { ok: true, value: parsed };
+    const parsed: unknown = parseYaml(content);
+    if (!sourceRegistryShape.safeParse(parsed).success) {
+      return { ok: false, error: { code: 'PARSE_ERROR', message: 'Invalid sources registry' } };
+    }
+    return { ok: true, value: parsed as SourcesRegistry };
   } catch (error: unknown) {
     const code =
       error instanceof Error && 'code' in error ? (error as { code?: string }).code : undefined;
@@ -148,7 +154,7 @@ export async function saveSourcesRegistry(
 
   try {
     const yaml = stringifyYaml(registry, { indent: 2 });
-    await fs.writeFile(pathResult.value, yaml, 'utf-8');
+    await replaceRegistry(pathResult.value, yaml);
     return { ok: true, value: undefined };
   } catch (error) {
     return {
@@ -188,15 +194,49 @@ export async function addSourceToRegistry(
   entry: SourceEntry,
   rootDir?: string
 ): Promise<Result<void, SourcesIOError>> {
-  const loadResult = await loadSourcesRegistry(rootDir);
-  if (!loadResult.ok) return loadResult;
+  return writeSource(id, entry, rootDir, false);
+}
 
-  const registry = loadResult.value;
-  const updatedSources = { ...registry.sources, [id]: entry };
-  const updatedRegistry: SourcesRegistry = {
-    ...registry,
-    sources: updatedSources,
-  };
+/** Intake must never replace an existing record, even for a matching URL. */
+export async function insertSourceToRegistry(
+  id: string,
+  entry: SourceEntry,
+  rootDir?: string
+): Promise<Result<void, SourcesIOError>> {
+  return writeSource(id, entry, rootDir, true);
+}
 
-  return saveSourcesRegistry(updatedRegistry, rootDir);
+async function writeSource(
+  id: string,
+  entry: SourceEntry,
+  rootDir: string | undefined,
+  insertOnly: boolean
+): Promise<Result<void, SourcesIOError>> {
+  try {
+    return await withRegistryWrite(rootDir, async () => {
+      const loaded = await loadSourcesRegistry(rootDir);
+      if (!loaded.ok) return loaded;
+      const registry = loaded.value;
+      const existing = registry.sources[id];
+      const duplicate = Object.entries(registry.sources).some(
+        ([key, source]) => key !== id && source.url === entry.url
+      );
+      if (
+        id.trim() === '' ||
+        duplicate ||
+        (existing !== undefined && (insertOnly || existing.url !== entry.url))
+      ) {
+        return {
+          ok: false,
+          error: { code: 'CONFLICT', message: 'Source ID or URL already belongs to another entry' },
+        };
+      }
+      return saveSourcesRegistry(
+        { ...registry, sources: { ...registry.sources, [id]: entry } },
+        rootDir
+      );
+    });
+  } catch (error) {
+    return { ok: false, error: { code: 'WRITE_ERROR', message: getErrorMessage(error) } };
+  }
 }

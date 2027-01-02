@@ -158,11 +158,8 @@ export function recomputeRecordDecision(record: VoteRecord): VoteDecisionOutcome
   };
   return resolveVoteDecision(
     {
-      proposal: record.proposal,
       strategy: algorithm,
       errorPolicy,
-      quickMode: false,
-      simulateVotes: false,
     },
     result,
     seats.filter((seat) => seat.source === 'error').length

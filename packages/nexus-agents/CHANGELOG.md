@@ -1,5 +1,98 @@
 # nexus-agents
 
+## 15.5.1
+
+### Patch Changes
+
+- [#7915](https://github.com/nexus-substrate/nexus-agents/pull/7915) [`3778162`](https://github.com/nexus-substrate/nexus-agents/commit/3778162fd26c6d44f17e4431855ceec424fff02d) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Sandboxed CLI helper commands now start the program directly with the arguments that were validated, instead of passing the original command string to a shell. Nothing is expanded or re-split between the policy check and the execution.
+
+  The helpers are used by `vote`, `sprint`, `issue`, `system-review`, the review demo and the indexer's freshness check, for `gh`, `git` and `pnpm` calls.
+
+  Behavior changes:
+
+  - Characters a shell would expand in an argument, such as `~` or `*`, are passed literally.
+  - A backslash outside single quotes escapes the next character, as in a POSIX shell.
+  - A backslash in the command word, an unterminated quote and a trailing backslash are refused. The command is not run.
+  - On native Windows, `pnpm` is a `.cmd` shim and cannot be started without a shell, so the `system-review` steps that run `pnpm` report a failed or unmeasured result there. `gh` and `git` are unaffected.
+
+## 15.5.0
+
+### Minor Changes
+
+- [#7837](https://github.com/nexus-substrate/nexus-agents/pull/7837) [`b6588c7`](https://github.com/nexus-substrate/nexus-agents/commit/b6588c7f94bd045a00f473a33d7de273c92a7db5) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Enable opt-in native Gemini model discovery with NEXUS_AGY_DEFAULT_MODEL. Validate model pins against the installed agy inventory and fail closed if discovery fails.
+
+- [#7765](https://github.com/nexus-substrate/nexus-agents/pull/7765) [`58fd996`](https://github.com/nexus-substrate/nexus-agents/commit/58fd996a4a09857f23f4dab3093df40c0f59813b) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - `consensus_vote`, `pr_review` and `supply_chain_tradeoff_panel` run with `dispatch: "async"` now get the deadline their job allows. The panel's overall deadline used to be clamped to the sync request cap (890 s) on every path, so an async panel lost its slowest seats to `overall consensus deadline exceeded` at the same point a sync call would, although the job itself may run for an hour. An async panel's deadline is now clamped to the `async-job-body` guard (honouring `NEXUS_TIMEOUT_CLASS_ASYNC_JOB_BODY_MS`), so the default per-seat budget (300 s per attempt, two retries) fits whole. Sync calls are unchanged ([#7764](https://github.com/nexus-substrate/nexus-agents/issues/7764)).
+
+- [#7842](https://github.com/nexus-substrate/nexus-agents/pull/7842) [`3718a41`](https://github.com/nexus-substrate/nexus-agents/commit/3718a41379dcaee6744d9163402e46a02b8f1534) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Voter attempt records now include the requested reply limit, adapter stop reason and gateway indicator. OpenAI usage preserves reported cache writes separately. Older records remain readable.
+
+- [#7846](https://github.com/nexus-substrate/nexus-agents/pull/7846) [`5744869`](https://github.com/nexus-substrate/nexus-agents/commit/5744869c2951a9b0a9cd81d497a961a077bc717c) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Expose each voter's advisory approval conditions in `consensus_vote` responses, including explicitly empty lists. Clarify that inlining an artifact does not restrict workspace access and that available read tools vary by seat.
+
+- [#7843](https://github.com/nexus-substrate/nexus-agents/pull/7843) [`3e52ae1`](https://github.com/nexus-substrate/nexus-agents/commit/3e52ae184464303bb93ce1f9ceddf0256bb69b78) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - With dynamic discovery enabled, Nexus refreshes models.dev metadata directly in the background. Per-user caching, conditional requests and retry delays keep the bundled snapshot usable offline. Set `NEXUS_MODELS_DEV_REFRESH=false` to opt out.
+
+- [#7877](https://github.com/nexus-substrate/nexus-agents/pull/7877) [`8ea57b6`](https://github.com/nexus-substrate/nexus-agents/commit/8ea57b67a1c5acf9cd00698e356643933dbde0e6) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Expose optional duplicate and result-limit counts in research discovery, preserve failed catalog imports for retry, and scope gap analysis to canonical topics.
+
+### Patch Changes
+
+- [#7862](https://github.com/nexus-substrate/nexus-agents/pull/7862) [`b2531b1`](https://github.com/nexus-substrate/nexus-agents/commit/b2531b139ffbff139e8fd5f24d58f69424569213) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Unpinned read-only Antigravity analysis now selects an advertised Gemini model when the built-in default has retired. A missing inventory stops the request before execution. Explicit pins retain precedence.
+
+- [#7797](https://github.com/nexus-substrate/nexus-agents/pull/7797) [`70680e0`](https://github.com/nexus-substrate/nexus-agents/commit/70680e0386238ae4c6e5df62df8211eaf1a83e61) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Charge CLI retry, fallback, and backoff time to the operation budget. Bound API calls with an explicit budget and align accepted security timeout overrides with the MCP request cap while preserving factory defaults.
+
+- [#7839](https://github.com/nexus-substrate/nexus-agents/pull/7839) [`af69d11`](https://github.com/nexus-substrate/nexus-agents/commit/af69d119b1fadca7399d54d690a668e481457026) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - With `NEXUS_DYNAMIC_MODELS=true`, both Codex transports list visible models from
+  `codex debug models` in the CLI's own order. A failed or empty probe yields no
+  native candidates for 30 seconds. Successful lists refresh after five minutes.
+  Explicit model settings remain unchanged. The default inventory still uses the
+  bundled snapshot when discovery is disabled.
+
+  With route model selection also enabled, panel roles assigned to native Codex
+  rotate through the discovered inventory. The preference stays local to Codex
+  when the underlying adapter fails over to another provider.
+
+- [#7851](https://github.com/nexus-substrate/nexus-agents/pull/7851) [`9fa7ae9`](https://github.com/nexus-substrate/nexus-agents/commit/9fa7ae967ccf4433b06714046219f2728d59c109) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Share the council decision and audit logic through a private workspace package. Keep the existing public entry points and bundle the kernel into the distribution.
+
+- [#7805](https://github.com/nexus-substrate/nexus-agents/pull/7805) [`675e6ef`](https://github.com/nexus-substrate/nexus-agents/commit/675e6ef0a4100f2769033a4d5e0286ff34d3224b) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Claim dev-pipeline sessions through the shared async dispatcher. A busy submission can be retried without leaving a job claim, and concurrent submissions share the same job ID and checkpoint session.
+
+- [#7853](https://github.com/nexus-substrate/nexus-agents/pull/7853) [`3fd03b5`](https://github.com/nexus-substrate/nexus-agents/commit/3fd03b506da8773bfc2df68e4e10d75fb935ccd1) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Report a failed vote's parse category and response byte count without retaining an excerpt of its text in the retry log.
+
+- [#7812](https://github.com/nexus-substrate/nexus-agents/pull/7812) [`b2e8550`](https://github.com/nexus-substrate/nexus-agents/commit/b2e8550bddf31933b2919dd7671a77af9caf0aa4) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Honor MCP request and detached job deadlines throughout graph workflows while retaining the 60-second graph limit. Abort active graph work and prevent cancelled super-steps and late results from publishing completion or saving checkpoints.
+
+- [#7804](https://github.com/nexus-substrate/nexus-agents/pull/7804) [`9a9ac5c`](https://github.com/nexus-substrate/nexus-agents/commit/9a9ac5cc72ff62725d71f9fada04a701652939aa) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Bound linear workflow template loading, phases, queues, and retries by one request or job deadline. Forward cancellation to active experts and reject late success. Keep the existing per-phase timeout input and separate background job lifetime.
+
+- [#7796](https://github.com/nexus-substrate/nexus-agents/pull/7796) [`722cc04`](https://github.com/nexus-substrate/nexus-agents/commit/722cc04e850383c5033af5ea2cf587e192afd88e) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Cancel Codex MCP requests with an independent total deadline and support replay-safe asynchronous PR review submissions with a stable idempotency key.
+
+- [#7792](https://github.com/nexus-substrate/nexus-agents/pull/7792) [`5af174f`](https://github.com/nexus-substrate/nexus-agents/commit/5af174f17a4cea38714d636a7b3cd4e08d1d55bb) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Keep MCP PR review deadlines inside the active request budget and propagate cancellation to synchronous reviewers. Timeout responses point callers to async dispatch, and review results distinguish configured model identity from provider-reported identity.
+
+- [#7793](https://github.com/nexus-substrate/nexus-agents/pull/7793) [`9026e87`](https://github.com/nexus-substrate/nexus-agents/commit/9026e87433a5cf4203fa79ce412fea76af3d4fa1) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Keep MCP inner deadlines within their guards, distinguish cancellation and guard failures from retryable timeouts, and expose resolved timeout class defaults in doctor.
+
+- [#7790](https://github.com/nexus-substrate/nexus-agents/pull/7790) [`c76ec9c`](https://github.com/nexus-substrate/nexus-agents/commit/c76ec9c3fe6eca2fd9cca63c59e929aff60d2c6e) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Keep GPT-3.5 Turbo usage records priced when they use the historical bare model ID and the refreshed gateway catalog omits it. The fallback uses the existing rate for the exact OpenAI model in the generated catalog.
+
+- [#7795](https://github.com/nexus-substrate/nexus-agents/pull/7795) [`440375b`](https://github.com/nexus-substrate/nexus-agents/commit/440375bdf2f8781f73910a14c5e31e3f2eeab2d1) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Use the resolved request or async-job deadline across orchestration preparation and execution. Cancel owned work at the deadline and preserve timeout evidence.
+
+- [#7794](https://github.com/nexus-substrate/nexus-agents/pull/7794) [`926671a`](https://github.com/nexus-substrate/nexus-agents/commit/926671ae598557637cd94ac4474e8b35faa73fc5) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Carry the request or detached job's panel deadline through review preparation, consensus voting, and the contrarian check. Stop supplementary calls when the budget expires.
+
+- [#7865](https://github.com/nexus-substrate/nexus-agents/pull/7865) [`11fef0c`](https://github.com/nexus-substrate/nexus-agents/commit/11fef0c696e330c4507c4ec2e8140cd400ad590b) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Keep literal repository paths distinct when corroborating PR review findings. Use the reviewed diff to distinguish real a/ and b/ directories from Git header prefixes.
+
+- [#7879](https://github.com/nexus-substrate/nexus-agents/pull/7879) [`4836978`](https://github.com/nexus-substrate/nexus-agents/commit/4836978afc350bb6899d97cfedfc106674dbe82b) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Qualify the research comparisons in adaptive protocol recommendations and correct the underlying registry evidence.
+
+- [#7884](https://github.com/nexus-substrate/nexus-agents/pull/7884) [`6cbdfde`](https://github.com/nexus-substrate/nexus-agents/commit/6cbdfdef0fb63567a5a58672c374379ed8d71d79) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Raise the bundled Hono dependency floor to 4.13.26 and align workspace semver 7 resolutions with the supported 7.8.6 floor.
+
+- [#7876](https://github.com/nexus-substrate/nexus-agents/pull/7876) [`506fb52`](https://github.com/nexus-substrate/nexus-agents/commit/506fb52b97d94b5d28750fbfbb9eed7263096702) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Use registry technique status for synthesis, distinguish unknown coverage from unstarted work, and scope feature gates and opportunity counts to the report.
+
+- [#7869](https://github.com/nexus-substrate/nexus-agents/pull/7869) [`71567d7`](https://github.com/nexus-substrate/nexus-agents/commit/71567d7d512101254994a1d684327b31af7dcc60) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Preserve case when grouping research findings so distinct units retain their own sources.
+
+- [#7873](https://github.com/nexus-substrate/nexus-agents/pull/7873) [`c173e18`](https://github.com/nexus-substrate/nexus-agents/commit/c173e1892adcb5f2aa44faac760586a8e5109c88) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Protect research registry updates from collisions and concurrent writes, keep dry runs read-only, report CSV row errors, preserve arXiv intake metadata and count normalized topic matches accurately.
+
+- [#7881](https://github.com/nexus-substrate/nexus-agents/pull/7881) [`c54688c`](https://github.com/nexus-substrate/nexus-agents/commit/c54688ca2689ddc3a9ee13efa6c9613cb45a92c4) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Distinguish explicit paper-to-technique references from extracted research terms and recognize evidence from registered non-paper sources.
+
+- [#7871](https://github.com/nexus-substrate/nexus-agents/pull/7871) [`24a3085`](https://github.com/nexus-substrate/nexus-agents/commit/24a30854992bf0d36298a70958b892eba19e53eb) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Show paper IDs beside titles in CLI research synthesis so readers can resolve citations.
+
+- [#7839](https://github.com/nexus-substrate/nexus-agents/pull/7839) [`af69d11`](https://github.com/nexus-substrate/nexus-agents/commit/af69d119b1fadca7399d54d690a668e481457026) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - When a panel's default adapter fails and only one other primary answers, consensus_vote and pr_review can use that adapter for the existing retry of an unpinned role. Each role still gets its own call under the shared deadline, with its original assignment and fallback recorded.
+
+- [#7867](https://github.com/nexus-substrate/nexus-agents/pull/7867) [`3c4d765`](https://github.com/nexus-substrate/nexus-agents/commit/3c4d7654c5a0c700829b0bc46f62b6695b6fde1d) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Show a targeted evidence review prompt in CLI vote summaries and issue comments when a live panel approves over one objection.
+
+- [#7840](https://github.com/nexus-substrate/nexus-agents/pull/7840) [`f90851a`](https://github.com/nexus-substrate/nexus-agents/commit/f90851a4b318bd392ab0868967ebb146e5a9818c) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Voters respect smaller advertised model output limits on each attempt. Set `NEXUS_VOTE_REPLY_TOKENS` to `6000`, `8000`, `16000`, or `32000` for longer findings on known models. PR review reserves the extra space before packing the diff. The default stays at 4,000 tokens.
+
+- [#7844](https://github.com/nexus-substrate/nexus-agents/pull/7844) [`31bc000`](https://github.com/nexus-substrate/nexus-agents/commit/31bc0006fe1a28484edb57233f7907a1f88e0eb9) Thanks [@williamzujkowski](https://github.com/williamzujkowski)! - Load verified local model limits before standalone command dispatch. Resolve lazy voter models before sizing the first reply and share the attempt deadline across detection, completion and structured output fallback. Catalog downloads remain in the background.
+
 ## 15.4.0
 
 ### Minor Changes

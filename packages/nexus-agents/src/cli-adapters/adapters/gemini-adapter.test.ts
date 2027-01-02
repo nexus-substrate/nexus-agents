@@ -14,6 +14,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as discovery from './agy-discovery.js';
 import { GeminiCliAdapter, createGeminiAdapter } from './gemini-adapter.js';
 import { getDefaultModelForCli, getCliModelName } from '../../config/model-config-helpers.js';
 import type { CommandConfig } from '../subprocess-adapter.js';
@@ -394,6 +395,12 @@ describe('GeminiCliAdapter hands agy the working tree (#6254)', () => {
 });
 
 describe('GeminiCliAdapter read-only bubblewrap sandbox (#6962)', () => {
+  beforeEach(() => {
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue(['gemini-next-high']);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   function getCommand(task: unknown): CommandConfig {
     const adapter = new GeminiCliAdapter();
     return (

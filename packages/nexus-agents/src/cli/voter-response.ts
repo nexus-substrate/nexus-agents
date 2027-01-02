@@ -379,13 +379,13 @@ export function buildWorkspaceBlock(workspace?: string, workspaceSha?: string): 
     return `
 REPOSITORY ACCESS:
 The repository under review is a detached scratch checkout of the ratified head ${workspaceSha} at ${workspace}. It is already at that commit — do NOT run git checkout/switch/reset/pull or modify files; read only.
-Every seat's file and shell tools run there, and reading it is expected. Read the artifact before you vote; the proposal text is not a substitute for it. If your tools cannot read that directory, follow the UNVERIFIABLE rule in your instructions.
+Use your available read-only tools to inspect the relevant files there. Read the artifact before you vote; the proposal text is not a substitute for it. If your tools cannot read that directory, follow the UNVERIFIABLE rule in your instructions.
 `;
   }
   return `
 REPOSITORY ACCESS:
 The repository under review is the working directory of this panel: ${workspace}
-Every seat's file and shell tools run there, and reading it is expected. When the proposal refers to something in that repository — a PR head, a diff, the files it touches — read it there before you vote: the proposal text describes the artifact and is not a substitute for it. If your tools cannot read that directory, follow the UNVERIFIABLE rule in your instructions.
+Use your available read-only tools to inspect the relevant files there. When the proposal refers to something in that repository — a PR head, a diff, the files it touches — read it there before you vote: the proposal text describes the artifact and is not a substitute for it. If your tools cannot read that directory, follow the UNVERIFIABLE rule in your instructions.
 `;
 }
 

@@ -491,6 +491,20 @@ export { DEFAULT_ENTRY, deriveEntry };
 // ============================================================================
 
 let globalRegistry: ModelRegistry | undefined;
+// Preserve exactly the layers selected at bootstrap. A background data update
+// must not reload operator configuration or dispose any active adapters.
+const layers = new WeakMap<ModelRegistry, ModelRegistryOptions>();
+
+function fromLayers(options: ModelRegistryOptions): ModelRegistry {
+  const registry = new ModelRegistry(options);
+  layers.set(registry, options);
+  return registry;
+}
+
+export function replaceCatalogMetadata(modelsDevEntries: readonly ModelEntry[]): void {
+  const options = layers.get(getDefaultRegistry());
+  if (options) globalRegistry = fromLayers({ ...options, modelsDevEntries });
+}
 
 /**
  * Lazy global registry. Most consumers should accept a `ModelRegistry`
@@ -535,7 +549,7 @@ function buildDefaultRegistry(): ModelRegistry {
   if (generated.status === 'loaded' && generated.entries.length > 0) {
     (options as { generatedEntries?: readonly ModelEntry[] }).generatedEntries = generated.entries;
   }
-  return new ModelRegistry(options);
+  return fromLayers(options);
 }
 
 /** Replace the global registry. Reserved for tests + bootstrap. */

@@ -1014,3 +1014,32 @@ describe('undetected category representation (#6549)', () => {
     });
   });
 });
+
+it('uses current metadata for new outcomes while explicit registries remain pinned', async () => {
+  const { getDefaultRegistry, replaceCatalogMetadata, setDefaultRegistry } =
+    await import('../../config/model-registry.js');
+  const before = getDefaultRegistry();
+  const live = new OutcomeStore();
+  const pinned = new OutcomeStore({ registry: before });
+  const model = 'opaque-catalog-fixture';
+  const oldVendor = before.getEntry(model).vendor;
+  expect(oldVendor).not.toBe('openai');
+  try {
+    replaceCatalogMetadata([
+      {
+        ...before.getEntry(model),
+        id: model,
+        vendor: 'openai',
+        source: 'models-dev',
+        family: 'fixture',
+      },
+    ]);
+    live.append(makeOutcome({ model }));
+    pinned.append(makeOutcome({ model }));
+    expect(live.query()[0]?.vendor).toBe('openai');
+    expect(live.queryByModelWithFamilyFallback(model).vendor).toBe('openai');
+    expect(pinned.query()[0]?.vendor).toBe(oldVendor);
+  } finally {
+    setDefaultRegistry(before);
+  }
+});

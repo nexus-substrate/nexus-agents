@@ -222,7 +222,7 @@ export const ConsensusVoteInputSchema = z.object({
         'server reviews the repository the caller is asking about instead of the server process cwd. ' +
         'Relative paths resolve against the server cwd; the path must exist, be a directory, and sit ' +
         'inside a git repository — its repository root is used. Defaults to the server cwd. When ' +
-        'supplied it is also the root `artifactPath` must stay within.'
+        'supplied it is also the root `artifactPath` must stay within. Setting a workspace does not restrict file access.'
     ),
   artifactPath: z
     .string()
@@ -233,7 +233,7 @@ export const ConsensusVoteInputSchema = z.object({
       'UTF-8 artifact file within the repository root (`workspace` when supplied, else the server ' +
         "cwd). Its content is inlined into every seat's proposal with a SHA-256 digest; maximum " +
         '256 KiB. Missing, empty, binary (NUL byte), oversized, and escaping paths are rejected. ' +
-        'Seats read the inlined text, not the tree.'
+        'Seats may also read permitted files in the repository using their available tools.'
     ),
   options: z
     .array(z.string().min(1).max(200))
@@ -375,6 +375,8 @@ export interface AgentVoteSummary {
   modelUsed?: string;
   /** Model assigned before execution, including seats that errored or abstained. */
   assignedModel?: string;
+  /** Advisory approval conditions. Preserve an explicit empty list, as in the vote record. */
+  conditions?: readonly string[];
   /** Structured rejection categories for reject→refine→re-vote loops (Issue #1213). */
   rejectionCategories?: readonly RejectionCategory[];
   /**
@@ -734,6 +736,7 @@ export function toAgentVoteSummary(result: AgentVoteResult): AgentVoteSummary {
     reasoning: result.vote.reasoning,
     simulated: result.source === 'simulation',
     error: result.source === 'error',
+    ...(result.vote.conditions !== undefined ? { conditions: [...result.vote.conditions] } : {}),
     ...(result.vote.rejectionCategories !== undefined
       ? { rejectionCategories: result.vote.rejectionCategories }
       : {}),

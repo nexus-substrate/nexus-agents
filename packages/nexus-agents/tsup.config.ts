@@ -11,7 +11,10 @@ export default defineConfig({
     cli: 'src/cli.ts',
   },
   format: ['esm'],
-  dts: true,
+  dts: {
+    resolve: ['nexus-council'],
+  },
+  noExternal: ['nexus-council'],
   clean: true,
   sourcemap: true,
   target: 'node22',

@@ -9,6 +9,7 @@
 import type { ILogger } from '../core/index.js';
 import type { VoterRole } from './vote-types.js';
 import { isAuthFailureText } from '../cli-adapters/cli-error-envelope.js';
+import { extractJsonFromResponse } from './voter-response.js';
 import { sanitizeOutput } from '../security/output-sanitizer.js';
 /**
  * Detects whether an error message indicates a rate-limit condition.
@@ -56,12 +57,30 @@ interface FailedAttempt {
   readonly retryable: boolean | undefined;
   /** Stderr the transport captured when the output was not a vote (#6269). */
   readonly cliStderr: string | undefined;
-  /** The answer that failed to parse as a vote, when the transport completed (#6957). */
-  readonly rawOutput?: string | undefined;
+  readonly diagnostic?: VoteDiagnostic | undefined;
 }
 
-/** Longest raw-answer excerpt carried on the `Vote attempt failed` line (#6957). */
-const LOGGED_RAW_OUTPUT_MAX_CHARS = 2000;
+interface VoteDiagnostic {
+  readonly parseFailure: 'empty' | 'non_json' | 'incomplete_json' | 'invalid_json' | 'invalid_vote';
+  readonly responseBytes: number;
+}
+
+/** Classify the available text, without inferring why the provider stopped. */
+export function diagnoseVoteFailure(output: string): VoteDiagnostic {
+  const responseBytes = Buffer.byteLength(output);
+  const candidate = extractJsonFromResponse(output);
+  if (candidate === '') return { parseFailure: 'empty', responseBytes };
+  if (!output.includes(candidate)) return { parseFailure: 'incomplete_json', responseBytes };
+  try {
+    JSON.parse(candidate);
+    return { parseFailure: 'invalid_vote', responseBytes };
+  } catch {
+    return {
+      parseFailure: /[{}\[\]]/.test(candidate) ? 'invalid_json' : 'non_json',
+      responseBytes,
+    };
+  }
+}
 
 /** Longest stderr excerpt carried on the `Vote attempt failed` line (#6269). */
 const LOGGED_STDERR_MAX_CHARS = 200;
@@ -109,10 +128,7 @@ export function logFailedAttempt(
     ...(cliStderr !== undefined && cliStderr !== ''
       ? { cliStderr: loggedStderrLine(cliStderr) }
       : {}),
-    // #6957: without the answer itself a rejected vote cannot be diagnosed.
-    ...(failed.rawOutput !== undefined
-      ? { rawOutputExcerpt: sanitizeOutput(failed.rawOutput).slice(0, LOGGED_RAW_OUTPUT_MAX_CHARS) }
-      : {}),
+    ...failed.diagnostic,
   });
   if (durableCap) return 'durable capacity cap';
   if (authFailure) return 'auth failure';

@@ -20,6 +20,9 @@ import { join, relative } from 'node:path';
 import { SRC_ROOT, DOCS_ROOT, ROOT } from './script-paths.js';
 import { checkControlBytes } from './arch-lint-control-bytes.js';
 import { checkInlineVerdict } from './arch-lint-inline-verdict.js';
+import { checkCouncilWorkspaceBinding } from './check-governor-ratification.js';
+
+const SOURCE_ROOTS = [SRC_ROOT, join(ROOT, 'packages/nexus-council/src')];
 
 export interface Violation {
   readonly file: string;
@@ -454,6 +457,10 @@ function checkGovernance(): Violation[] {
   const violations: Violation[] = [];
   checkClaudeMd(violations);
   checkGovernanceFiles(violations);
+  const bindingError = checkCouncilWorkspaceBinding(ROOT);
+  if (bindingError !== null) {
+    violations.push(govViolation('packages/nexus-agents/package.json', bindingError, 'error'));
+  }
   return violations;
 }
 
@@ -473,7 +480,7 @@ export function collectLintTargets(): string[] {
 
 /** Package source — subject to every rule. */
 export function collectSrcTargets(): string[] {
-  return getAllTsFiles(SRC_ROOT).filter((f) => !f.includes('.test.'));
+  return SOURCE_ROOTS.flatMap(getAllTsFiles).filter((f) => !f.includes('.test.'));
 }
 
 /**
@@ -495,7 +502,7 @@ function collectScriptTargets(): string[] {
  * control-byte rule cannot use the test-excluding collectors above.
  */
 export function collectControlByteTargets(): string[] {
-  return [...getAllTsFiles(SRC_ROOT), ...getAllTsFiles(join(ROOT, 'scripts'))];
+  return [...SOURCE_ROOTS, join(ROOT, 'scripts')].flatMap(getAllTsFiles);
 }
 
 /**

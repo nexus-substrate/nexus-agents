@@ -11,11 +11,7 @@
  */
 
 import type { Result } from '../core/result.js';
-import type {
-  ResearchStatusOptions,
-  ResearchOverlapOptions,
-  ResearchAddOptions,
-} from './research-types.js';
+import type { ResearchStatusOptions, ResearchOverlapOptions } from './research-types.js';
 import {
   getResearchStatus,
   formatStatusResult,
@@ -59,7 +55,7 @@ import {
   checkForResearchTriggers,
   checkForCapabilityGapTriggers,
 } from '../pipeline/research-trigger.js';
-import { executeResearchAdd } from '../mcp/tools/research-add.js';
+import { executeResearchAdd, ResearchAddInputSchema } from '../mcp/tools/research-add.js';
 import {
   executeDiscovery,
   ResearchDiscoverInputSchema,
@@ -194,16 +190,17 @@ async function handleAddCommand(
   // previously bypassed all three by calling addResearchPaper
   // directly.
   const topic = optString(options, 'topic');
-  const priority = optString(options, 'priority') as ResearchAddOptions['priority'];
-  const input = {
+  const priority = optString(options, 'priority');
+  const input = ResearchAddInputSchema.safeParse({
     arxivId,
     dryRun: optBoolean(options, 'dryRun'),
     ...(topic !== undefined && { topic }),
     ...(priority !== undefined && { priority }),
-  };
+  });
+  if (!input.success) return failure('Error: invalid arXiv ID or priority');
   const logger = createLogger({ component: 'cli-research-add' });
-  const result = await executeResearchAdd(input, logger);
-  return result.message;
+  const result = await executeResearchAdd(input.data, logger);
+  return result.success ? result.message : failure(result.message);
 }
 
 // =============================================================================
@@ -267,7 +264,7 @@ function renderDiscoverResponse(response: ResearchDiscoverResponse): string {
   lines.push(`Discovery Results: "${response.topic}"`);
   lines.push('='.repeat(60));
   lines.push(
-    `Found ${String(response.totalFound)} items (${String(response.newItems)} new, ${String(response.alreadyInRegistry)} already in registry, ${String(response.filteredByRelevance)} filtered by relevance)`
+    `Found ${String(response.totalFound)} items (${String(response.newItems)} new, ${String(response.alreadyInRegistry)} already in registry, ${String(response.filteredByRelevance)} filtered by relevance, ${String(response.duplicates ?? 0)} duplicates, ${String(response.omittedByLimit ?? 0)} beyond limit)`
   );
   lines.push('');
   for (const item of response.items) {
@@ -396,7 +393,7 @@ function formatSynthesisResult(synthesis: SynthesisResult): string {
 /** Format a single cluster section. */
 function formatCluster(cluster: SynthesisResult['clusters'][number], lines: string[]): void {
   lines.push(`## ${cluster.topic} (${String(cluster.paperCount)} papers)`);
-  lines.push(`Papers: ${cluster.papers.map((p) => p.title).join(', ')}`);
+  lines.push(`Papers: ${cluster.papers.map((p) => `[${p.id}] ${p.title}`).join(', ')}`);
   if (cluster.commonThemes.length > 0) lines.push(`Themes: ${cluster.commonThemes.join(', ')}`);
   if (cluster.keyInsights.length > 0) {
     // #5001: say what portion this is. The renderer shows 5 of a list already
@@ -453,10 +450,12 @@ function formatAlignmentSummary(
   lines.push('## Alignment Summary');
   lines.push(
     `Implemented: ${String(summary.implemented)} | Partial: ${String(summary.partial)} | ` +
-      `Not started: ${String(summary.notStarted)} | Total: ${String(summary.total)}`
+      `Not started: ${String(summary.notStarted)} | Unknown: ${String(summary.unknown)} | Other: ${String(summary.other)} | Total: ${String(summary.total)}`
   );
   if (summary.topOpportunities.length > 0) {
-    lines.push('Top improvement opportunities:');
+    lines.push(
+      `Top improvement opportunities (${String(Math.min(5, summary.topOpportunities.length))} of ${String(summary.totalOpportunities)}):`
+    );
     for (const opp of summary.topOpportunities.slice(0, 5)) lines.push(`  - ${opp}`);
   }
 }

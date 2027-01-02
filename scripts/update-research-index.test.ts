@@ -22,6 +22,7 @@ import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, cpSync } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as prettier from 'prettier';
+import { validateRegistry } from './research-index-helpers.js';
 
 const REAL_ROOT = join(import.meta.dirname, '..');
 
@@ -90,6 +91,40 @@ function seedRegistries(): void {
   writeFileSync(box(PAPERS), PAPERS_YAML);
   writeFileSync(box(TECHNIQUES), TECHNIQUES_YAML);
 }
+
+describe('registry evidence links', () => {
+  it('distinguishes extracted terms, broken links and non-paper evidence', () => {
+    const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      writeFileSync(
+        box(PAPERS),
+        PAPERS_YAML.replace(
+          '    title:',
+          '    techniques_extracted: [term]\n    technique_refs: [quorum-detection]\n    title:'
+        )
+      );
+      writeFileSync(
+        box(TECHNIQUES),
+        TECHNIQUES_YAML.replace('      - arxiv-0002.00002', '      []')
+      );
+      writeFileSync(
+        box('docs/research/registry/sources.yaml'),
+        'sources:\n  repository:\n    techniques_extracted: [bandit-routing]\n'
+      );
+      expect(validateRegistry(box(PAPERS), box(TECHNIQUES))).toBe(true);
+      expect(output.mock.calls.flat().join('\n')).toContain('Warnings: 0');
+      writeFileSync(
+        box(PAPERS),
+        PAPERS_YAML.replace('    title:', '    technique_refs: [missing]\n    title:')
+      );
+      expect(validateRegistry(box(PAPERS), box(TECHNIQUES))).toBe(false);
+    } finally {
+      output.mockRestore();
+      rmSync(box('docs/research/registry/sources.yaml'), { force: true });
+      seedRegistries();
+    }
+  });
+});
 
 beforeAll(async () => {
   SANDBOX = mkdtempSync(join(tmpdir(), 'update-research-index-'));

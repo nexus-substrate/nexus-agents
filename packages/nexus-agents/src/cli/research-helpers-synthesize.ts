@@ -10,10 +10,15 @@
 
 import { z } from 'zod';
 import { loadPapersRegistry } from './research-helpers-io.js';
-import type { PapersRegistry } from './research-types.js';
+import type { PapersRegistry, TechniqueStatus } from './research-types.js';
 import type { Result } from '../core/result.js';
 import { getErrorMessage } from '../core/index.js';
-import { TECHNIQUE_IMPLEMENTATION_MAP, FEATURE_GATE_INVENTORY } from './research-alignment-map.js';
+import {
+  TECHNIQUE_IMPLEMENTATION_MAP,
+  FEATURE_GATE_INVENTORY,
+  readStatuses,
+  type TechniqueStatuses,
+} from './research-alignment-map.js';
 import { normalizeTopicToCanonical } from '../research/topic-aliases.js';
 
 // =============================================================================
@@ -31,6 +36,7 @@ export interface SynthesisPaper {
   readonly relevance: string;
   readonly implementationStatus: string;
   readonly techniquesExtracted: readonly string[];
+  readonly techniqueRefs?: readonly string[];
   readonly qualityScore: number;
   readonly evidenceTier: 'high' | 'medium' | 'low';
   /** Source URI — the paper URL, or `arxiv:<id>` (#2663 provenance). */
@@ -81,7 +87,7 @@ export interface PaperCluster {
 /** A technique aligned to an existing implementation. */
 export interface TechniqueAlignment {
   readonly technique: string;
-  readonly status: 'implemented' | 'partial' | 'not-started';
+  readonly status: TechniqueStatus | 'partial' | 'unknown';
   readonly canonicalPath?: string | undefined;
   readonly improvementHint?: string | undefined;
 }
@@ -123,6 +129,8 @@ export interface AlignmentSummary {
   readonly implemented: number;
   readonly partial: number;
   readonly notStarted: number;
+  readonly unknown: number;
+  readonly other: number;
   readonly total: number;
   readonly topOpportunities: readonly string[];
   /**
@@ -207,23 +215,50 @@ export async function synthesizeResearch(
 
   const clusters = groupByTopic(papers);
   const filtered =
-    topicFilter !== undefined ? clusters.filter((c) => c.topic === topicFilter) : clusters;
+    topicFilter !== undefined
+      ? clusters.filter((c) => c.topic === normalizeTopicToCanonical(topicFilter))
+      : clusters;
 
-  const syntheses = filtered.map(synthesizeCluster);
-  const crossCutting = findCrossCuttingThemes(filtered);
-  const alignmentSummary = buildAlignmentSummary(syntheses);
-  const featureGates = buildFeatureGateSummary();
-
+  if (filtered.length === 0 && topicFilter !== undefined) {
+    return {
+      ok: false,
+      error: { code: 'NO_PAPERS', message: `No papers found for topic: ${topicFilter}` },
+    };
+  }
+  const status = await readStatuses();
+  if (!status.ok) return status;
   return {
     ok: true,
-    value: {
-      clusters: syntheses,
-      totalPapers: papers.length,
-      topicCount: filtered.length,
-      crossCuttingThemes: crossCutting,
-      alignmentSummary,
-      featureGates,
-    },
+    value: summarizeClusters(
+      filtered,
+      status.value,
+      topicFilter === undefined ? papers.length : undefined
+    ),
+  };
+}
+
+function summarizeClusters(
+  filtered: readonly PaperCluster[],
+  registry: TechniqueStatuses,
+  unfilteredCount: number | undefined
+): SynthesisResult {
+  const syntheses = filtered.map((cluster) => synthesizeCluster(cluster, registry));
+  const crossCutting = findCrossCuttingThemes(filtered);
+  const alignmentSummary = buildAlignmentSummary(syntheses);
+  const featureGates = buildFeatureGateSummary(
+    unfilteredCount !== undefined
+      ? undefined
+      : new Set(syntheses.flatMap((c) => c.alignedTechniques.map((a) => a.technique)))
+  );
+
+  return {
+    clusters: syntheses,
+    totalPapers:
+      unfilteredCount ?? new Set(filtered.flatMap((c) => c.papers.map((p) => p.id))).size,
+    topicCount: filtered.length,
+    crossCuttingThemes: crossCutting,
+    alignmentSummary,
+    featureGates,
   };
 }
 
@@ -262,6 +297,7 @@ function extractPapers(registry: PapersRegistry): SynthesisPaper[] {
       relevance: p.relevance,
       implementationStatus: p.implementation_status,
       techniquesExtracted: safeArray(p.techniques_extracted),
+      ...(p.technique_refs !== undefined ? { techniqueRefs: p.technique_refs } : {}),
       qualityScore: p.quality_score ?? 0,
       evidenceTier: p.evidence_tier ?? 'low',
       // #2663 — carry provenance from the registry into synthesis.
@@ -280,8 +316,7 @@ function groupByTopic(papers: readonly SynthesisPaper[]): PaperCluster[] {
   const topicMap = new Map<string, SynthesisPaper[]>();
 
   for (const paper of papers) {
-    for (const rawTopic of paper.topics) {
-      const topic = normalizeTopicToCanonical(rawTopic);
+    for (const topic of new Set(paper.topics.map(normalizeTopicToCanonical))) {
       const existing = topicMap.get(topic);
       if (existing !== undefined) {
         existing.push(paper);
@@ -322,13 +357,12 @@ function computeClusterQuality(papers: readonly SynthesisPaper[]): QualityDistri
   };
 }
 
-function synthesizeCluster(cluster: PaperCluster): ClusterSynthesis {
-  const allTags = collectFrequencies(cluster.papers.flatMap((p) => [...p.tags]));
+function synthesizeCluster(cluster: PaperCluster, registry: TechniqueStatuses): ClusterSynthesis {
+  const allTags = collectFrequencies(cluster.papers.flatMap((p) => [...new Set(p.tags)]));
   const allTechniques = collectFrequencies(
-    cluster.papers.flatMap((p) => [...p.techniquesExtracted])
+    cluster.papers.flatMap((p) => [...new Set(p.techniquesExtracted)])
   );
 
-  // Common themes: tags that appear in 2+ papers
   const commonThemes = [...allTags.entries()]
     .filter(([, count]) => count >= MIN_CROSS_CUTTING_CLUSTER_SIZE)
     .sort((a, b) => b[1] - a[1])
@@ -339,12 +373,33 @@ function synthesizeCluster(cluster: PaperCluster): ClusterSynthesis {
     .sort((a, b) => b[1] - a[1])
     .map(([tech, count]) => (count > 1 ? `${tech} (${String(count)} papers)` : tech));
 
-  // Implementation opportunities: techniques not yet implemented
-  const notStarted = cluster.papers
-    .filter((p) => p.implementationStatus === 'not-started')
-    .flatMap((p) => [...p.techniquesExtracted]);
-  const uniqueOpportunities = [...new Set(notStarted)];
+  const references = cluster.papers.flatMap((paper) => paper.techniqueRefs ?? []);
+  const alignedTechniques = analyzeClusterAlignment(
+    [...new Set([...allTechniques.keys(), ...references])],
+    registry
+  );
+  const uniqueOpportunities = alignedTechniques
+    .filter((a) => a.status === 'not-started' || a.status === 'planned')
+    .map((a) => a.technique);
 
+  const qualityDistribution = computeClusterQuality(cluster.papers);
+  const gaps = clusterGaps(cluster, qualityDistribution);
+
+  return {
+    ...insightFields(cluster.papers),
+    topic: cluster.topic,
+    paperCount: cluster.paperCount,
+    papers: cluster.papers.map(toPaperRef),
+    commonThemes,
+    techniques,
+    implementationOpportunities: uniqueOpportunities,
+    gaps,
+    alignedTechniques,
+    qualityDistribution,
+  };
+}
+
+function clusterGaps(cluster: PaperCluster, qualityDistribution: QualityDistribution): string[] {
   // Gaps: topics with few papers or missing techniques
   const gaps: string[] = [];
   if (cluster.paperCount === 1) {
@@ -359,12 +414,6 @@ function synthesizeCluster(cluster: PaperCluster): ClusterSynthesis {
     );
   }
 
-  // Alignment analysis: map techniques to existing implementations
-  const allTechNames = [...allTechniques.keys()];
-  const alignedTechniques = analyzeClusterAlignment(allTechNames);
-
-  const qualityDistribution = computeClusterQuality(cluster.papers);
-
   // Add quality gap if most papers are low-quality
   if (qualityDistribution.low > qualityDistribution.high + qualityDistribution.medium) {
     gaps.push(
@@ -372,18 +421,7 @@ function synthesizeCluster(cluster: PaperCluster): ClusterSynthesis {
     );
   }
 
-  return {
-    ...insightFields(cluster.papers),
-    topic: cluster.topic,
-    paperCount: cluster.paperCount,
-    papers: cluster.papers.map(toPaperRef),
-    commonThemes,
-    techniques,
-    implementationOpportunities: uniqueOpportunities,
-    gaps,
-    alignedTechniques,
-    qualityDistribution,
-  };
+  return gaps;
 }
 
 /** Insights carried per cluster. The count dropped is disclosed, not silent. */
@@ -434,34 +472,34 @@ function findCrossCuttingThemes(clusters: readonly PaperCluster[]): string[] {
 // =============================================================================
 
 /** Analyze technique alignment for a cluster. */
-function analyzeClusterAlignment(techniques: readonly string[]): TechniqueAlignment[] {
-  const alignments: TechniqueAlignment[] = [];
-
-  for (const tech of techniques) {
-    // Strip count annotation like "technique (2 papers)"
-    const baseTech = tech.replace(/\s*\(\d+\s*papers?\)$/, '');
-    const mapping = TECHNIQUE_IMPLEMENTATION_MAP.get(baseTech);
-
-    if (mapping !== undefined) {
-      alignments.push({
-        technique: baseTech,
-        status: mapping.status,
-        canonicalPath: mapping.path,
-        ...(mapping.hint !== undefined ? { improvementHint: mapping.hint } : {}),
-      });
-    } else {
-      alignments.push({ technique: baseTech, status: 'not-started' });
-    }
-  }
-
-  return alignments;
+function analyzeClusterAlignment(
+  techniques: readonly string[],
+  registry: TechniqueStatuses
+): TechniqueAlignment[] {
+  return techniques.map((technique) => {
+    const mapping = TECHNIQUE_IMPLEMENTATION_MAP.get(technique);
+    const status = registry[technique]?.status ?? mapping?.status ?? 'unknown';
+    return {
+      technique,
+      status,
+      ...(mapping !== undefined ? { canonicalPath: mapping.path } : {}),
+      ...(status === 'partial' && mapping?.hint !== undefined
+        ? { improvementHint: mapping.hint }
+        : {}),
+    };
+  });
 }
 
 /** Build alignment summary across all clusters. */
 function buildAlignmentSummary(clusters: readonly ClusterSynthesis[]): AlignmentSummary {
-  const allAlignments = clusters.flatMap((c) => c.alignedTechniques);
+  const allAlignments = [
+    ...new Map(clusters.flatMap((c) => c.alignedTechniques).map((a) => [a.technique, a])).values(),
+  ];
   const implemented = allAlignments.filter((a) => a.status === 'implemented').length;
-  const partial = allAlignments.filter((a) => a.status === 'partial').length;
+  const partial = allAlignments.filter(
+    (a) => a.status === 'partial' || a.status === 'in-progress'
+  ).length;
+  const unknown = allAlignments.filter((a) => a.status === 'unknown').length;
   const notStarted = allAlignments.filter((a) => a.status === 'not-started').length;
 
   // Top opportunities: partial implementations with hints (most improvable)
@@ -473,6 +511,8 @@ function buildAlignmentSummary(clusters: readonly ClusterSynthesis[]): Alignment
     implemented,
     partial,
     notStarted,
+    unknown,
+    other: allAlignments.length - implemented - partial - notStarted - unknown,
     total: allAlignments.length,
     // Capped and counted together so the two cannot drift — a
     // `topOpportunities` without its total is the silent truncation this
@@ -483,12 +523,15 @@ function buildAlignmentSummary(clusters: readonly ClusterSynthesis[]): Alignment
 }
 
 /** Build feature gate summary from the inventory. */
-function buildFeatureGateSummary(): FeatureGateStatus[] {
-  return FEATURE_GATE_INVENTORY.map((g) => ({
+function buildFeatureGateSummary(scope?: ReadonlySet<string>): FeatureGateStatus[] {
+  return FEATURE_GATE_INVENTORY.filter(
+    (g) => scope === undefined || g.techniques?.some((t) => scope.has(t)) === true
+  ).map((g) => ({
     envVar: g.envVar,
     defaultValue: g.defaultValue,
     description: g.description,
-    linkedTechniqueCount: g.techniques?.length ?? 0,
+    linkedTechniqueCount:
+      g.techniques?.filter((t) => scope === undefined || scope.has(t)).length ?? 0,
   }));
 }
 
@@ -525,7 +568,8 @@ function attributeFindings(papers: readonly SynthesisPaper[]): AttributedInsight
   const byNormalized = new Map<string, { insight: string; sourcePaperIds: Set<string> }>();
   for (const paper of papers) {
     for (const finding of paper.keyFindings) {
-      const normalized = finding.toLowerCase().trim();
+      // Case carries meaning in units such as Mb/s and MB/s.
+      const normalized = finding.trim();
       if (normalized.length === 0) continue;
       const existing = byNormalized.get(normalized);
       if (existing !== undefined) {

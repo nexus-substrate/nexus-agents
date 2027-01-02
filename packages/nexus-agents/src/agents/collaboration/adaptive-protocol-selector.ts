@@ -4,8 +4,8 @@
  * Automatically selects the optimal collaboration protocol based on task type.
  *
  * Based on research from arXiv:2502.19130:
- * - Voting (parallel) works better for reasoning tasks (+13.2%)
- * - Consensus works better for knowledge tasks (+2.8%)
+ * - Voting outperformed consensus by up to 13.2% on reasoning tasks
+ * - Consensus outperformed voting by up to 2.8% on knowledge tasks
  *
  * @module agents/collaboration/adaptive-protocol-selector
  * (Source: Issue #125, arXiv:2502.19130)
@@ -232,8 +232,8 @@ export class AdaptiveProtocolSelector {
         ? 'Task type could not be determined with sufficient confidence. Using default protocol.'
         : `Task classified as "${type}" type (confidence: ${(confidence * 100).toFixed(0)}%). ${
             type === 'reasoning'
-              ? 'Voting/parallel protocols work better for reasoning tasks (+13.2%).'
-              : 'Consensus protocols work better for knowledge tasks (+2.8%).'
+              ? 'In arXiv:2502.19130, voting outperformed consensus by up to 13.2% on reasoning tasks.'
+              : 'In arXiv:2502.19130, consensus outperformed voting by up to 2.8% on knowledge tasks.'
           }`;
 
     return {

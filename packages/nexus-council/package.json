@@ -1,0 +1,52 @@
+{
+  "name": "nexus-council",
+  "version": "0.1.0",
+  "description": "Zero-bloat governance, quorum verdict, diff-binding, and tamper-evident audit kernel extracted from nexus-agents",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nexus-substrate/nexus-agents.git",
+    "directory": "packages/nexus-council"
+  },
+  "homepage": "https://github.com/nexus-substrate/nexus-agents/tree/main/packages/nexus-council#readme",
+  "keywords": [
+    "governance",
+    "consensus",
+    "quorum",
+    "audit",
+    "pr-review",
+    "nexus-agents"
+  ],
+  "author": "William Zujkowski",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint src/"
+  },
+  "dependencies": {
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "tsup": "^8.5.0",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.12"
+  }
+}

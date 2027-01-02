@@ -138,6 +138,7 @@ describe('option re-asks after the errored-role retry (#4495)', () => {
     expect(order).toEqual(['verdict 1', 'verdict 2', 'verdict 3', 'reask 1', 'reask 2']);
     expect(recovered?.attemptTelemetry?.events.at(-1)).toMatchObject({
       attemptKind: 'option_reask',
+      requestedTokens: 512,
       withinRoleRetry: true,
       outcome: 'parsed',
     });

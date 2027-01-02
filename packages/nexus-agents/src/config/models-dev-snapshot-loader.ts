@@ -129,10 +129,17 @@ function parseSnapshotFile(
   }
 }
 
+let liveSnapshot: ModelsDevSnapshotLoadResult | undefined;
+
+export function setLiveSnapshot(value: ModelsDevSnapshotLoadResult | undefined): void {
+  liveSnapshot = value;
+}
+
 export function loadModelsDevSnapshot(options?: {
   readonly path?: string;
 }): ModelsDevSnapshotLoadResult {
   const logger = createLogger({ component: 'models-dev-snapshot' });
+  if (options?.path === undefined && liveSnapshot !== undefined) return liveSnapshot;
   const path = options?.path ?? defaultSnapshotPath();
 
   const parsed = parseSnapshotFile(path, logger);

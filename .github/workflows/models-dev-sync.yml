@@ -29,7 +29,9 @@ jobs:
   sync:
     name: Refresh models.dev snapshot
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Allow the full test suite plus setup, typecheck and PR publication.
+    # The December 21 refresh timed out during verification at ten minutes.
+    timeout-minutes: 20
     permissions:
       contents: write
       pull-requests: write

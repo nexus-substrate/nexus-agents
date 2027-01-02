@@ -123,6 +123,8 @@
 # ratification, while a one-line edit here changes what "approved" means.
 /packages/nexus-agents/src/consensus/decision/ @williamzujkowski
 /packages/nexus-agents/src/cli/voter-roles.ts @williamzujkowski
+# Extracted standalone governance & audit kernel (re-exported by the monolith paths above)
+/packages/nexus-council/ @williamzujkowski
 
 # #4797 — the warrant ledger that can lower the security bar: an entry here mutes
 # a high-severity advisory that the REQUIRED Security Audit job (#4794) would block.

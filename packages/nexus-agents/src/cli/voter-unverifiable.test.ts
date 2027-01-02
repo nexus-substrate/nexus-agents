@@ -144,6 +144,16 @@ describe('the recovery guard (#6104)', () => {
     expect(classify(`${quoted}HEAD 461ee61468 against the tree`)).toBe('reasoning');
   });
 
+  it('requires a filename ending in a word character or hyphen before the extension', () => {
+    const quoted = 'repository reads failed. See ';
+    for (const citation of ['a.ts:1', 'src/a-b.ts:17', 'src/-.ts:9', 'src/.hidden.ts:2']) {
+      expect(classify(quoted + citation)).toBeUndefined();
+    }
+    for (const citation of ['src/.ts:1', 'src/dir/.ts:2', 'file..ts:1', 'x.ts:']) {
+      expect(classify(quoted + citation)).toBe('reasoning');
+    }
+  });
+
   it('the recovery phrases are each recognised, and none appears in the ledger set', () => {
     const quoted = "repository reads failed with 'bwrap: loopback: Failed RTM_NEWADDR'; ";
     expect(classify(`${quoted}but the retry succeeded and I read all three files`)).toBeUndefined();

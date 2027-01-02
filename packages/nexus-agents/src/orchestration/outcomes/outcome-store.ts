@@ -69,11 +69,11 @@ function hasErrorMessage(o: TaskOutcome): boolean {
 export class OutcomeStore {
   private readonly entries: TaskOutcome[] = [];
   private readonly maxEntries: number;
-  private readonly registry: ModelRegistry;
+  private readonly registry: ModelRegistry | undefined;
 
   constructor(config?: OutcomeStoreConfig) {
     this.maxEntries = config?.maxEntries ?? DEFAULT_MAX_ENTRIES;
-    this.registry = config?.registry ?? getDefaultRegistry();
+    this.registry = config?.registry;
   }
 
   /**
@@ -93,7 +93,7 @@ export class OutcomeStore {
    */
   private enrich(outcome: TaskOutcome): TaskOutcome {
     if (outcome.vendor !== undefined && outcome.family !== undefined) return outcome;
-    const entry = this.registry.getEntry(outcome.model);
+    const entry = (this.registry ?? getDefaultRegistry()).getEntry(outcome.model);
     return {
       ...outcome,
       vendor: outcome.vendor ?? entry.vendor,
@@ -141,7 +141,7 @@ export class OutcomeStore {
   } {
     const threshold = options?.threshold ?? DEFAULT_FAMILY_FALLBACK_THRESHOLD;
     const base = options?.extraFilter ?? {};
-    const entry = this.registry.getEntry(modelId);
+    const entry = (this.registry ?? getDefaultRegistry()).getEntry(modelId);
     const { literal, family } = partitionByLiteralAndFamily(
       applyFilters(this.entries, base),
       modelId,

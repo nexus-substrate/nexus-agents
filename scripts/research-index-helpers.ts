@@ -9,6 +9,8 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { z } from 'zod';
 import { parse } from 'yaml';
 
 // ============================================================================
@@ -23,6 +25,7 @@ export interface PaperEntry {
   reviewed_date?: string;
   summary?: string;
   techniques_extracted?: string[];
+  technique_refs?: string[];
   related_issues?: number[];
   quality_score?: number;
   evidence_tier?: 'high' | 'medium' | 'low';
@@ -218,23 +221,46 @@ function validateTechniqueRefs(
   return errors;
 }
 
+/** Non-paper sources can supply evidence without a fabricated source_papers link. */
+function sourceTechniqueIds(papersPath: string): Set<string> {
+  const path = join(dirname(papersPath), 'sources.yaml');
+  if (!existsSync(path)) return new Set();
+  const schema = z.object({
+    sources: z.record(
+      z.string(),
+      z.object({ techniques_extracted: z.array(z.string()).default([]) })
+    ),
+  });
+  const registry = schema.parse(parse(readFileSync(path, 'utf-8')));
+  return new Set(Object.values(registry.sources).flatMap((source) => source.techniques_extracted));
+}
+
 function validatePaperRefs(
   papers: Record<string, PaperEntry>,
-  techniques: Record<string, TechniqueEntry>
+  techniques: Record<string, TechniqueEntry>,
+  sourceIds: ReadonlySet<string>,
+  errors: string[]
 ): string[] {
   const warnings: string[] = [];
   for (const [paperId, paper] of Object.entries(papers)) {
-    if (paper.techniques_extracted !== undefined) {
-      for (const techId of paper.techniques_extracted) {
-        if (techniques[techId] === undefined) {
-          warnings.push(`Paper "${paperId}" references non-existent technique "${techId}"`);
-        }
-      }
+    for (const techId of paper.technique_refs ?? paper.techniques_extracted ?? []) {
+      if (Object.hasOwn(techniques, techId)) continue;
+      const message = `Paper "${paperId}" references non-existent technique "${techId}"`;
+      if (paper.technique_refs === undefined) warnings.push(message);
+      else errors.push(message);
     }
   }
+  return [...warnings, ...unlinkedTechniques(techniques, sourceIds)];
+}
+
+function unlinkedTechniques(
+  techniques: Record<string, TechniqueEntry>,
+  sourceIds: ReadonlySet<string>
+): string[] {
+  const warnings: string[] = [];
   for (const [techId, technique] of Object.entries(techniques)) {
-    if (technique.source_papers === undefined || technique.source_papers.length === 0) {
-      warnings.push(`Technique "${techId}" has no source papers`);
+    if ((technique.source_papers?.length ?? 0) === 0 && !sourceIds.has(techId)) {
+      warnings.push(`Technique "${techId}" has no source papers or registered sources`);
     }
   }
   return warnings;
@@ -245,7 +271,13 @@ export function validateRegistry(papersPath: string, techniquesPath: string): bo
   const { registry: techniques } = loadTechniques(techniquesPath);
 
   const errors = validateTechniqueRefs(techniques.techniques, papers.papers);
-  const warnings = validatePaperRefs(papers.papers, techniques.techniques);
+  const sourceIds = sourceTechniqueIds(papersPath);
+  const warnings = validatePaperRefs(papers.papers, techniques.techniques, sourceIds, errors);
+  const terms = Object.values(papers.papers).flatMap((paper) => paper.techniques_extracted ?? []);
+  const unregistered = terms.filter((term) => !Object.hasOwn(techniques.techniques, term));
+  console.log(
+    `Unregistered extracted terms: ${String(new Set(unregistered).size)} distinct, ${String(unregistered.length)} occurrences`
+  );
   const valid = errors.length === 0;
 
   if (errors.length > 0) {

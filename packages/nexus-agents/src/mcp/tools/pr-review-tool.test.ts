@@ -38,7 +38,7 @@ import {
   type PrReviewVote,
 } from './pr-review-tool.js';
 import { applyPartialCoverageGate, type PrReviewCoverage } from './pr-review-diff-budget.js';
-import { summarizeReviews, toPrReviewVote } from './pr-review-result-mapping.js';
+import { aggregateBlockingFindings, summarizeReviews, toPrReviewVote } from './pr-review-result-mapping.js';
 import { ERROR_ENVELOPE_META_KEY } from '../error-envelope.js';
 import { persistReviewRecord } from './pr-review-record-producer.js';
 import { DecisionCostStore } from '../../observability/decision-cost-store.js';
@@ -293,6 +293,62 @@ describe('pr_review tool', () => {
         verified: false,
         reason: 'unconfirmed: 1 reviewer (security) at `src/a.ts:10`; needs second reviewer',
       });
+    });
+
+    it.each([
+      [['a/src/a.ts', 'b/src/a.ts'], 'a/src/a.ts:10', 'b/src/a.ts:10', false],
+      [['src/a.ts'], 'a/src/a.ts:10', 'b/src/a.ts:10', true],
+      [['a/src/a.ts', 'src/a.ts'], 'a/src/a.ts:10', 'src/a.ts:10', false],
+      [['a/src/a.ts'], 'a/src/a.ts:10', 'b/a/src/a.ts:10', true],
+      [['a/src/a.ts'], 'a/src/a.ts:10', 'src/a.ts:10', false],
+    ] as const)(
+      'checks corroboration against reviewed paths %j',
+      (paths, left, right, expected) => {
+        const reviews = [
+          makeReview('security', 'request_changes', {
+            findings: [{ ...VERIFIED_FINDING, location: left }],
+          }),
+          makeReview('architect', 'request_changes', {
+            findings: [{ ...VERIFIED_FINDING, location: right }],
+          }),
+        ];
+        const result = aggregateBlockingFindings(
+          reviews,
+          undefined,
+          paths.map((path) => 'diff --git a/' + path + ' b/' + path).join('\n')
+        );
+        expect(result?.decision).toBe('request_changes');
+        expect(result?.verified).toBe(expected);
+      }
+    );
+
+    it.each([
+      '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-old\n+new',
+      'diff --git "a/src/a.ts" "b/src/a.ts"\n',
+      'diff --git a/src/a.ts b/src/a.ts\r\n',
+    ])('preserves legacy diff aliases for %j', (diff) => {
+      const reviews = [
+        makeReview('security', 'request_changes', {
+          findings: [{ ...VERIFIED_FINDING, location: 'a/src/a.ts:10' }],
+        }),
+        makeReview('architect', 'request_changes', {
+          findings: [{ ...VERIFIED_FINDING, location: 'src/a.ts:10' }],
+        }),
+      ];
+      expect(aggregateBlockingFindings(reviews, undefined, diff)?.verified).toBe(true);
+    });
+
+    it('keeps a literal path distinct in mixed quoted and unquoted headers', () => {
+      const diff = 'diff --git "a/a/src/a.ts" "b/a/src/a.ts"\ndiff --git a/src/a.ts b/src/a.ts\n';
+      const reviews = [
+        makeReview('security', 'request_changes', {
+          findings: [{ ...VERIFIED_FINDING, location: 'a/src/a.ts:10' }],
+        }),
+        makeReview('architect', 'request_changes', {
+          findings: [{ ...VERIFIED_FINDING, location: 'src/a.ts:10' }],
+        }),
+      ];
+      expect(aggregateBlockingFindings(reviews, undefined, diff)?.verified).toBe(false);
     });
 
     it('verifies agreement between two roles within ±3 lines', () => {

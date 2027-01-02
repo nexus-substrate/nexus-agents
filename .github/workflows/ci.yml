@@ -114,6 +114,9 @@ jobs:
       - name: Check producer-without-consumer (#3024)
         run: pnpm exec tsx scripts/check-new-unused-exports.ts origin/${{ github.base_ref || 'main' }}
 
+      - name: Build council declarations for API extraction
+        run: pnpm --filter nexus-council --fail-if-no-match build
+
       - name: Public API surface
         # #4749: a name grep cannot answer a reachability question. Three type
         # changes shipped mis-versioned before this existed (#4736, #4740,
@@ -154,8 +157,18 @@ jobs:
       - name: No undeclared tsx invocations (#5411)
         run: bash scripts/check-npx-tsx.sh
 
+      - name: Build council for governance lint and script types
+        run: pnpm --filter nexus-council --fail-if-no-match build
+
+      # With a dependency update (#7960) the lint of the main package died at
+      # Node's default heap limit (about 4 GB, exit 134). How close main runs to
+      # that limit was not measured, so a leak in an updated package is not
+      # ruled out: watch this step's duration. The test step below already runs
+      # with this limit.
       - name: Run lint
         run: pnpm lint
+        env:
+          NODE_OPTIONS: '--max-old-space-size=8192'
 
       # #4483: `pnpm lint` is `turbo lint`, which only reaches each workspace's
       # own `eslint src/`. The repo-root `scripts/` tree — governance
@@ -303,6 +316,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-node
 
+      - name: Run council kernel and shared protocol tests
+        run: pnpm --filter nexus-council --fail-if-no-match test
+
       - name: Run tests with coverage
         run: pnpm test:coverage
         env:
@@ -377,10 +393,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-node
 
-      # generate-tool-reference.test.ts transitively imports tool schemas that
-      # reach `nexus-memory`; build it first (mirrors docs-check.yml).
-      - name: Build nexus-memory (workspace dep)
-        run: pnpm --filter nexus-memory --fail-if-no-match build
+      # generate-tool-reference.test.ts and governor script tests transitively
+      # import workspace packages (`nexus-memory`, `nexus-council`); build them first.
+      - name: Build workspace deps (nexus-memory, nexus-council)
+        run: |
+          pnpm --filter nexus-memory --fail-if-no-match build
+          pnpm --filter nexus-council --fail-if-no-match build
 
       - name: Run script tests
         run: pnpm test:scripts

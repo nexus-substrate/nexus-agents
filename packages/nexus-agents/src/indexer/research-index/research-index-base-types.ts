@@ -146,6 +146,8 @@ export const ResearchPaperSchema = z.object({
 
   /** Relevance to the project */
   relevance: z.enum(['high', 'medium', 'low']).optional(),
+  /** Explicit links to techniques.yaml, distinct from extracted concepts. */
+  technique_refs: z.array(z.string().min(1)).optional(),
   /** Techniques extracted from this paper */
   techniques_extracted: z.array(z.string()).optional().default([]),
 

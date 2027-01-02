@@ -25,3 +25,8 @@ overrides:
   katex@<0.18.2: '>=0.18.2'
   # GHSA-587h-7wmj-h5pm: keep every Vite selection on the patched 8.x line.
   vite: '>=8.3.3 <9'
+  # GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr via Astro's SVGO.
+  # SVGO 4.1 still requests css-what 7. Keep the selector and parser on compatible majors.
+  css-select: '7.0.0'
+  css-what: '8.1.0'
+  css-select@7>domutils: '4.1.0'

@@ -5,8 +5,8 @@
  * optimal protocol selection and routing decisions.
  *
  * Based on research from arXiv:2502.19130:
- * - Voting works better for reasoning tasks (+13.2%)
- * - Consensus works better for knowledge tasks (+2.8%)
+ * - Voting outperformed consensus by up to 13.2% on reasoning tasks
+ * - Consensus outperformed voting by up to 2.8% on knowledge tasks
  *
  * Moved to core/ to allow use by adapters layer without layer violation.
  *

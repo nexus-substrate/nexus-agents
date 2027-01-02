@@ -12,6 +12,7 @@ import {
   executeDiscovery,
   type ResearchDiscoverDeps,
 } from './research-discover.js';
+import { discoverArxiv } from '../../cli/research-helpers-sources.js';
 import { loadPapersRegistry } from '../../cli/research-helpers.js';
 import { RateLimiter } from '../middleware/rate-limiter.js';
 
@@ -28,9 +29,7 @@ vi.mock('../../cli/research-helpers.js', async (importOriginal) => {
 // The factory is HOISTED above any top-level const, so the stub is inlined
 // rather than shared — `vi.mock` cannot close over a module-scope helper.
 vi.mock('../../cli/research-helpers-sources.js', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('../../cli/research-helpers-sources.js')
-  >();
+  const actual = await importOriginal<typeof import('../../cli/research-helpers-sources.js')>();
   return {
     ...actual,
     discoverArxiv: vi.fn(() => ({ ok: true, value: [] })),
@@ -42,9 +41,8 @@ vi.mock('../../cli/research-helpers-sources.js', async (importOriginal) => {
   };
 });
 vi.mock('../../cli/research-helpers-sources-academic.js', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('../../cli/research-helpers-sources-academic.js')
-  >();
+  const actual =
+    await importOriginal<typeof import('../../cli/research-helpers-sources-academic.js')>();
   return {
     ...actual,
     discoverSemanticScholar: vi.fn(() => ({ ok: true, value: [] })),
@@ -202,6 +200,45 @@ describe('research_discover tool', () => {
       error: vi.fn(),
       child: vi.fn(),
     } as unknown as Parameters<typeof executeDiscovery>[1];
+
+    it('separates duplicate, irrelevant and limited results', async () => {
+      vi.mocked(loadPapersRegistry).mockResolvedValueOnce({
+        ok: true,
+        value: { schema_version: '1.0', papers: {} },
+      });
+      const item = {
+        source: 'arxiv',
+        title: 'Memory',
+        url: 'https://arxiv.org/abs/2401.12345',
+        description: '',
+        discoveredAt: '2026-01-01',
+        relevance: 'high' as const,
+      };
+      vi.mocked(discoverArxiv).mockResolvedValueOnce({
+        ok: true,
+        value: [
+          item,
+          { ...item, url: 'https://arxiv.org/pdf/2401.12345v2.pdf' },
+          { ...item, url: 'https://arxiv.org/abs/2401.12346' },
+          { ...item, title: 'Routing', url: 'https://arxiv.org/abs/2401.12347' },
+        ],
+      });
+      const result = await executeDiscovery(
+        ResearchDiscoverInputSchema.parse({
+          topic: 'memory',
+          source: 'arxiv',
+          maxResults: 1,
+        }),
+        logger
+      );
+      expect(result).toMatchObject({
+        totalFound: 4,
+        newItems: 1,
+        filteredByRelevance: 1,
+        duplicates: 1,
+        omittedByLimit: 1,
+      });
+    });
 
     it('reports registryConsulted false when the registry could not be read', async () => {
       vi.mocked(loadPapersRegistry).mockResolvedValue({

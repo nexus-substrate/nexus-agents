@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addCouncilWorkspace } from './fixtures/council-workspace.js';
 import { runRatificationGate } from './check-governor-ratification.js';
 import { ledgerEvidenceFromEnv } from './governor-ledger-report.js';
 import { readAtBase, readAtHead } from './governance-stamp-exemption.js';
@@ -25,6 +26,7 @@ describe('governor target checkout isolation', () => {
     // A PR that narrows the governor section of its own CODEOWNERS must be
     // judged by the set it is narrowing (the base gate's), so the target's
     // CODEOWNERS is ignored for policy: only the policy dir's file changes the verdict.
+    addCouncilWorkspace(targetDir);
     const env = { CHANGED_FILES: 'fixture-only.txt' };
     const policyDir = mkdtempSync(join(tmpdir(), 'governor-policy-'));
     try {

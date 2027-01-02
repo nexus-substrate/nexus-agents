@@ -22,6 +22,8 @@ import type { TechniquesRegistry, PapersRegistry } from './research-types.js';
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn(),
   writeFile: vi.fn(),
+  rename: vi.fn(),
+  rm: vi.fn(),
 }));
 
 // Mock yaml

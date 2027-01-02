@@ -7,6 +7,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+vi.mock('./research-registry-write.js', () => ({
+  withRegistryWrite: (_root: string, run: () => Promise<unknown>) => run(),
+  replaceRegistry: vi.fn(),
+}));
 import {
   generateRegistryEntry,
   paperEntryToResearchPaper,
@@ -203,12 +207,14 @@ describe('generateRegistryEntry', () => {
     }
   });
 
-  it('should set reviewed_date to current date', () => {
+  it('keeps the fetched abstract separate from human review', () => {
     const result = generateRegistryEntry(SAMPLE_ARXIV_METADATA);
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.value.reviewed_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(result.value.reviewed_date).toBe('');
+      expect(result.value.abstract).toBe(SAMPLE_ARXIV_METADATA.summary);
+      expect(result.value.summary).toBe('');
     }
   });
 
@@ -312,7 +318,7 @@ describe('addPaperToRegistry', () => {
   });
 
   it('should support dry run mode', async () => {
-    vi.spyOn(ioHelpers, 'loadPapersRegistry').mockResolvedValue({
+    vi.spyOn(ioHelpers, 'readPapersRegistry').mockResolvedValue({
       ok: true,
       value: EMPTY_REGISTRY,
     });

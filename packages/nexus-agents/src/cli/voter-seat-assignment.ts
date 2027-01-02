@@ -16,7 +16,11 @@ import { getAvailableClis } from '../cli-adapters/factory.js';
 import { countDistinctModels } from '../config/model-equivalence.js';
 import type { VoterRole } from './vote-types.js';
 import { clisServingVoterSeats } from './voter-cli-access.js';
-import { resolveVoterModelOverrides } from './voter-model-overrides.js';
+import { hasGatewaySlotCatalog } from '../adapters/gateway-family-slots.js';
+import { isDynamicModelsEnabled } from '../config/register-model-sources.js';
+import { isRouteModelSelectionEnabled } from '../cli-adapters/resolve-model-for-tier.js';
+import { preferNativeModel } from '../cli-adapters/native-model-preference.js';
+import { resolveVoterModelOverrides, voterModelOverrideEnvKey } from './voter-model-overrides.js';
 import { dealSeatsAcrossFamilies, warnIfSingleFamily } from './voter-family-dealing.js';
 import { reportPanelIndependence } from './panel-independence.js';
 
@@ -142,6 +146,37 @@ function handleSingleCliAdapter(
   return assignUniformAdapter(roles, adapter);
 }
 
+/** Keep provider distribution intact, then rotate native inventory within its own slot. */
+async function preferDiscoveredModels(
+  seats: Map<VoterRole, IModelAdapter>,
+  codex: IModelAdapter | undefined
+): Promise<Map<VoterRole, IModelAdapter>> {
+  if (
+    !codex ||
+    !isDynamicModelsEnabled() ||
+    !isRouteModelSelectionEnabled() ||
+    hasGatewaySlotCatalog()
+  )
+    return seats;
+  const roles = [...seats].filter(
+    ([role, slot]) =>
+      slot === codex && (process.env[voterModelOverrideEnvKey(role)]?.trim() ?? '') === ''
+  );
+  if (!roles.length) return seats;
+  const { listCodexModels } = await import('../cli-adapters/adapters/codex-discovery.js');
+  // Discovery logs failures. Keep default seats while the shared cache retains its last catalog.
+  const models = await listCodexModels().catch(() => []);
+  if (!models.length) return seats;
+  const choices = models
+    .slice(0, roles.length)
+    .map(({ id }) => preferNativeModel(codex, 'codex', id));
+  roles.forEach(([role], index) => {
+    const choice = choices[index % choices.length];
+    if (choice !== undefined) seats.set(role, choice);
+  });
+  return seats;
+}
+
 /** Resolves diverse per-role adapters across available CLIs or gateways. */
 export async function resolveDiverseAdapters(
   roles: readonly VoterRole[],
@@ -182,17 +217,21 @@ export async function resolveDiverseAdapters(
   }
 
   if (cliAdapters.size === 1) {
-    return handleSingleCliAdapter(roles, cliAdapters, fallbackAdapter, logger);
+    return preferDiscoveredModels(
+      handleSingleCliAdapter(roles, cliAdapters, fallbackAdapter, logger),
+      cliAdapters.get('codex')
+    );
   }
 
   reportPanelIndependence([...cliAdapters.values()], roles.length, 'assignment', logger);
 
-  return assignRoundRobinAdapters(
+  const seats = assignRoundRobinAdapters(
     roles,
     [...cliAdapters.entries()].map(([cli, adapter]) => ({ label: cli, adapter })),
     logger,
     'cli'
   );
+  return preferDiscoveredModels(seats, cliAdapters.get('codex'));
 }
 
 /**

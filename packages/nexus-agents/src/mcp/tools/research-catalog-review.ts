@@ -124,14 +124,13 @@ async function approveArxivRef(
     return { action: 'approve', success: true, message: `Paper ${identifier} already in registry` };
   }
   const result = await addResearchPaper({ arxivId: identifier, topic, dryRun: false });
-  catalog.markReviewed(identifier);
   if (!result.success) {
     return { action: 'approve', success: false, message: `Failed: ${result.message}` };
   }
 
+  catalog.markReviewed(identifier);
   logger.info('Approved paper', { paperId: result.paperId });
 
-  // Optionally create a GitHub issue for the approved paper
   if (shouldCreateIssue) {
     const body = formatResearchIssueBody([
       {
@@ -155,7 +154,12 @@ async function approveArxivRef(
         data: { ...result, issueUrl: issueResult.value.url },
       };
     }
-    logger.warn('Issue creation failed after approve', { error: issueResult.error.message });
+    return {
+      action: 'approve',
+      success: false,
+      message: `Added: ${result.title} | Issue creation failed`,
+      data: result,
+    };
   }
 
   return { action: 'approve', success: true, message: `Added: ${result.title}`, data: result };

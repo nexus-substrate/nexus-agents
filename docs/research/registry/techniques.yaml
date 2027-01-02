@@ -51,7 +51,7 @@ techniques:
     name: Task-Type Protocol Selection
     description: 'Select consensus protocol (voting vs consensus) based on task type.
 
-      Voting for reasoning tasks (+13.2%), consensus for knowledge tasks.
+      The study favored voting for reasoning tasks and consensus for knowledge tasks.
 
       '
     source_papers:
@@ -61,8 +61,8 @@ techniques:
       - task-classification
       - protocol-selection
     metrics:
-      reasoning_improvement: +13.2%
-      knowledge_improvement: +2.8%
+      reasoning_vs_consensus: up to 13.2%
+      knowledge_vs_voting: up to 2.8%
     status: implemented
     priority: P1
     complexity: low
@@ -792,7 +792,8 @@ techniques:
       - dynamic-selection
       - policy
     metrics:
-      task_completion_improvement: 15-30%
+      titan_mean_score: 0.6893 to 0.7731
+      mimas_mean_score: 0.6273 to 0.6324
     status: implemented
     priority: P4
     complexity: high
@@ -848,7 +849,8 @@ techniques:
       - dynamic-selection
       - policy
     metrics:
-      task_completion_improvement: 15-30%
+      titan_mean_score: 0.6893 to 0.7731
+      mimas_mean_score: 0.6273 to 0.6324
     status: implemented
     priority: P2
     complexity: high
@@ -1633,7 +1635,8 @@ techniques:
       unified difficulty metric for improved model selection across domains.
 
       '
-    source_papers: []
+    source_papers:
+      - arxiv-2601.06220
     topic: routing
     tags:
       - universal-difficulty

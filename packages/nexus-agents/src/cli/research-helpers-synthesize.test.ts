@@ -11,10 +11,12 @@ import { synthesizeResearch, AttributedInsightSchema } from './research-helpers-
 // Mocks
 // ============================================================================
 
+const mockTechniques = vi.fn<() => Promise<unknown>>();
 const mockLoadPapersRegistry = vi.fn<() => Promise<unknown>>();
 
 vi.mock('./research-helpers-io.js', () => ({
   loadPapersRegistry: (): Promise<unknown> => mockLoadPapersRegistry(),
+  readTechniquesRegistry: (): Promise<unknown> => mockTechniques(),
 }));
 
 // ============================================================================
@@ -65,6 +67,16 @@ function makeRegistry(papers: Record<string, Record<string, unknown>>): Record<s
 describe('synthesizeResearch', () => {
   beforeEach(() => {
     mockLoadPapersRegistry.mockReset();
+    mockTechniques.mockResolvedValue({
+      ok: true,
+      value: {
+        techniques: {
+          'moe-routing': { status: 'not-started' },
+          'linear-routing': { status: 'implemented' },
+          'new-thing': { status: 'not-started' },
+        },
+      },
+    });
   });
 
   it('returns LOAD_ERROR when registry fails to load', async () => {
@@ -116,6 +128,21 @@ describe('synthesizeResearch', () => {
     expect(memoryCluster).toBeDefined();
     if (memoryCluster === undefined) return;
     expect(memoryCluster.paperCount).toBe(2);
+  });
+
+  it('normalizes aliases and counts each paper and tag once within the requested scope', async () => {
+    mockLoadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: makeRegistry({
+        p1: makePaper('1', 'A', ['multi-agent-systems', 'orchestration'], ['shared', 'shared']),
+        p2: makePaper('2', 'B', ['memory'], ['shared']),
+      }),
+    });
+    const result = await synthesizeResearch('multi-agent-systems');
+    if (!result.ok) throw new Error('Expected a matching topic');
+    expect(result.value.totalPapers).toBe(1);
+    expect(result.value.clusters[0]).toMatchObject({ paperCount: 1, commonThemes: [] });
+    expect((await synthesizeResearch('missing-topic')).ok).toBe(false);
   });
 
   it('filters to single topic when topicFilter provided', async () => {
@@ -222,6 +249,27 @@ describe('synthesizeResearch', () => {
     expect(llmTheme).toBeDefined();
   });
 
+  it('keeps case-sensitive units distinct and credits only matching papers', async () => {
+    mockLoadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: makeRegistry({
+        p1: makePaper('1', 'Paper A', ['memory'], ['llm'], { key_findings: ['5 Mb/s'] }),
+        p2: makePaper('2', 'Paper B', ['memory'], ['llm'], { key_findings: ['5 MB/s'] }),
+        p3: makePaper('3', 'Paper C', ['memory'], ['llm'], { key_findings: [' 5 Mb/s '] }),
+      }),
+    });
+    const result = await synthesizeResearch('memory');
+    if (!result.ok) throw new Error('Expected synthesis to succeed');
+    const insights = result.value.clusters[0]?.keyInsights;
+    expect(insights).toHaveLength(2);
+    expect(insights).toEqual(
+      expect.arrayContaining([
+        { insight: '5 Mb/s', sourcePaperIds: ['p1', 'p3'] },
+        { insight: '5 MB/s', sourcePaperIds: ['p2'] },
+      ])
+    );
+  });
+
   it('deduplicates key findings', async () => {
     mockLoadPapersRegistry.mockResolvedValue({
       ok: true,
@@ -278,6 +326,60 @@ describe('synthesizeResearch', () => {
     );
   });
 
+  it('aligns an explicit technique link without presenting it as an extracted term', async () => {
+    mockLoadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: makeRegistry({
+        p1: {
+          ...makePaper('1', 'A', ['memory'], ['llm'], { techniques_extracted: ['term'] }),
+          technique_refs: ['linear-routing'],
+        },
+      }),
+    });
+    const result = await synthesizeResearch('memory');
+    if (!result.ok) throw new Error('Expected a synthesis');
+    expect(result.value.clusters[0]?.techniques).toEqual(['term']);
+    expect(result.value.clusters[0]?.alignedTechniques).toContainEqual(
+      expect.objectContaining({ technique: 'linear-routing', status: 'implemented' })
+    );
+  });
+
+  it('uses the technique registry rather than paper status for recommendations', async () => {
+    mockTechniques.mockResolvedValue({
+      ok: true,
+      value: {
+        techniques: {
+          'new-implementation': { status: 'implemented' },
+          'knn-routing': { status: 'retired' },
+          'planned-work': { status: 'planned' },
+        },
+      },
+    });
+    mockLoadPapersRegistry.mockResolvedValue({
+      ok: true,
+      value: makeRegistry({
+        p1: makePaper('1', 'A', ['memory', 'routing'], ['llm'], {
+          techniques_extracted: ['new-implementation', 'knn-routing', 'planned-work', 'untracked'],
+        }),
+      }),
+    });
+    const result = await synthesizeResearch();
+    if (!result.ok) throw new Error('Expected synthesis');
+    const cluster = result.value.clusters[0];
+    expect(cluster?.implementationOpportunities).toEqual(['planned-work']);
+    expect(result.value.alignmentSummary).toMatchObject({
+      implemented: 1,
+      notStarted: 0,
+      total: 4,
+    });
+    expect(cluster?.alignedTechniques).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ technique: 'knn-routing', status: 'retired' }),
+        expect.objectContaining({ technique: 'untracked', status: 'unknown' }),
+      ])
+    );
+  });
+
   it('identifies aligned techniques with implementation status', async () => {
     mockLoadPapersRegistry.mockResolvedValue({
       ok: true,
@@ -309,11 +411,11 @@ describe('synthesizeResearch', () => {
     expect(knn.status).toBe('implemented');
     expect(knn.canonicalPath).toContain('knn');
 
-    // novel-technique is not-started
+    // An absent entry is not evidence that work has not started.
     const novel = cluster.alignedTechniques.find((a) => a.technique === 'novel-technique');
     expect(novel).toBeDefined();
     if (novel === undefined) return;
-    expect(novel.status).toBe('not-started');
+    expect(novel.status).toBe('unknown');
   });
 
   it('builds alignment summary across clusters', async () => {
@@ -406,6 +508,16 @@ describe('cluster insight truncation is disclosed (#5001)', () => {
 describe('alignment summary truncation (#5001)', () => {
   beforeEach(() => {
     mockLoadPapersRegistry.mockReset();
+    mockTechniques.mockResolvedValue({
+      ok: true,
+      value: {
+        techniques: {
+          'moe-routing': { status: 'not-started' },
+          'linear-routing': { status: 'implemented' },
+          'new-thing': { status: 'not-started' },
+        },
+      },
+    });
   });
 
   /**

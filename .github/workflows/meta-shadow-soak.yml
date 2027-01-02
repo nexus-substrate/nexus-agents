@@ -120,9 +120,11 @@ jobs:
       # `executeGoal`'s dispatch path can reach the memory-registry surface
       # (nexus-memory), a separate workspace package whose dist is not built by
       # a bare `pnpm install`. Mirrors the "Script Tests" CI job.
-      - name: Build nexus-memory (workspace dep)
+      - name: Build workspace deps (nexus-memory, nexus-council)
         if: steps.check.outputs.has_key == 'true'
-        run: pnpm --filter nexus-memory --fail-if-no-match build
+        run: |
+          pnpm --filter nexus-memory --fail-if-no-match build
+          pnpm --filter nexus-council --fail-if-no-match build
 
       # Restore the prior soak so this run APPENDS to it — the shadow-training
       # sink appends-on-write and the selector hydrates-on-construct, so a

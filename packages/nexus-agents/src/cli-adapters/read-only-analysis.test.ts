@@ -10,7 +10,7 @@
  * @module cli-adapters/read-only-analysis.test
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Result } from '../core/index.js';
 import { ok } from '../core/index.js';
 import type {
@@ -29,6 +29,7 @@ import { isCallerInputCliError } from './cli-error-helpers.js';
 import { accessModeConflict, unenforcedAccessModeRefusal } from './access-mode.js';
 import { ClaudeCliAdapter } from './adapters/claude-adapter.js';
 import { OpenCodeCliAdapter } from './adapters/opencode-adapter.js';
+import * as discovery from './adapters/agy-discovery.js';
 import { GeminiCliAdapter } from './adapters/gemini-adapter.js';
 import { CodexCliAdapter } from './adapters/codex-adapter.js';
 import { CodexMcpAdapter } from './adapters/codex-mcp-adapter.js';
@@ -162,6 +163,12 @@ describe('opencode cannot enforce read-only analysis, so it refuses it (#6970)',
 });
 
 describe('gemini (agy) enforces read-only analysis via bubblewrap sandbox (#6962)', () => {
+  beforeEach(() => {
+    vi.spyOn(discovery, 'discoverAgyModels').mockReturnValue(['gemini-next-high']);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it('declares enforcement', () => {
     expect(new GeminiProbe().enforcesReadOnlyAnalysis).toBe(true);
   });

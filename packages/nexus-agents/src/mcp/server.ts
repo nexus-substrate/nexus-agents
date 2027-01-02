@@ -218,9 +218,8 @@ export async function connectTransport(
   recordServerTransport(transportKind);
   try {
     log.info('Connecting server to transport', { transport: transportKind ?? 'unidentified' });
-    await (server as unknown as SdkV1McpServer).connect(
-      transport as unknown as Parameters<SdkV1McpServer['connect']>[0]
-    );
+    await (server as unknown as SdkV1McpServer).connect(transport);
+    void attachCatalogRefresh(transport, log);
     log.debug('Server connected to transport successfully');
     return ok(undefined);
   } catch (error) {
@@ -315,5 +314,24 @@ export async function closeServer(
     return err(
       createServerError('SERVER_STOP_FAILED', `Failed to close server: ${errorMessage}`, error)
     );
+  }
+}
+
+// Shared by the CLI, startStdioServer and custom transports. Only schedule
+// after connection succeeds. Catalog I/O never gates the transport.
+async function attachCatalogRefresh(transport: Transport, logger: ILogger): Promise<void> {
+  const lifecycle = { closed: false };
+  let timer: NodeJS.Timeout | undefined;
+  const previous = transport.onclose;
+  transport.onclose = () => {
+    lifecycle.closed = true;
+    if (timer !== undefined) clearInterval(timer);
+    previous?.call(transport);
+  };
+  try {
+    const { startModelRefresh } = await import('../config/models-dev-refresh.js');
+    if (!lifecycle.closed) timer = startModelRefresh()?.timer;
+  } catch {
+    logger.warn('Catalog refresh unavailable; using bundled model metadata');
   }
 }

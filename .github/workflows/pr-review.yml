@@ -96,7 +96,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: pnpm --filter nexus-agents --fail-if-no-match build
+        run: |
+          pnpm --filter nexus-council --fail-if-no-match build
+          pnpm --filter nexus-memory --fail-if-no-match build
+          pnpm --filter nexus-agents --fail-if-no-match build
 
       # Fetch PR head commit object into git history strictly as data (does not alter working tree)
       - name: Fetch PR head

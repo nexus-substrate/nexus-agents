@@ -24,7 +24,7 @@ import type {
 import type { Result } from '../../core/index.js';
 import { getErrorMessage, ok, err, getTimeProvider, createLogger } from '../../core/index.js';
 import type { CliModelInfo } from '../types-capability.js';
-import { listModelsForCli } from '../../config/models-dev-by-vendor.js';
+import { listCodexModels } from './codex-discovery.js';
 import { BaseCliAdapter } from '../base-adapter.js';
 import { accessModeConflict, isReadOnlyAnalysis } from '../access-mode.js';
 import { MAX_RESPONSE_STDERR_CHARS, spawnCwd } from '../subprocess-adapter.js';
@@ -111,7 +111,7 @@ export class CodexMcpAdapter extends BaseCliAdapter {
   }
 
   /**
-   * Key-free model enumeration via the models.dev snapshot (#3405), matching
+   * Shared native or snapshot enumeration (#3405), matching
    * `CodexCliAdapter`.
    *
    * #4318: this was missing, and `buildDefaultModelSources` includes an adapter
@@ -122,7 +122,7 @@ export class CodexMcpAdapter extends BaseCliAdapter {
    * the two adapters must answer identically.
    */
   listModels(): Promise<readonly CliModelInfo[]> {
-    return Promise.resolve(listModelsForCli(this.name));
+    return listCodexModels();
   }
 
   /**

@@ -96,7 +96,7 @@ describe('collectRealVotes tells every seat where the repository is (#6254)', ()
     for (const prompt of prompts) {
       expect(prompt).toContain('REPOSITORY ACCESS:');
       expect(prompt).toContain(process.cwd());
-      expect(prompt).toMatch(/reading it is expected/i);
+      expect(prompt).toContain('Use your available read-only tools to inspect');
     }
   });
 

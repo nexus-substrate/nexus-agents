@@ -202,6 +202,27 @@ describe('research_analyze tool', () => {
       expect(result.analysis).toMatchObject({ error: 'Failed to load papers registry' });
     });
 
+    it('limits gaps to the requested canonical topic and counts each paper once', async () => {
+      vi.mocked(loadTechniquesRegistry).mockResolvedValueOnce({
+        ok: true,
+        value: {
+          techniques: {
+            t1: { name: 'A', topic: 'orchestration', source_papers: [] },
+            t2: { name: 'B', topic: 'memory', source_papers: [] },
+          },
+        },
+      } as unknown as Awaited<ReturnType<typeof loadTechniquesRegistry>>);
+      vi.mocked(loadPapersRegistry).mockResolvedValueOnce({
+        ok: true,
+        value: { papers: { p1: { topics: ['orchestration', 'multi-agent-systems'] } } },
+      } as unknown as Awaited<ReturnType<typeof loadPapersRegistry>>);
+      const result = await analyzeGaps('multi-agent-systems');
+      expect(result.analysis).toMatchObject({
+        techniquesWithoutPapers: [{ id: 't1' }],
+        underResearchedTopics: [{ topic: 'orchestration', paperCount: 1 }],
+      });
+    });
+
     it('still succeeds when both registries read cleanly', async () => {
       vi.mocked(loadPapersRegistry).mockResolvedValue({
         ok: true,

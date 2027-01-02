@@ -114,6 +114,10 @@ export function normalizeTypeText(text: string): string {
     sortTypeMembers(
       stripInlineComments(text)
         .replace(/import\("[^"]*\/packages\/nexus-agents\/src\/([^"]*)"\)/g, 'import("src/$1")')
+        .replace(
+          /import\("[^"]*\/packages\/nexus-council\/(?:src|dist)\/([^"]*)"\)/g,
+          'import("nexus-council/$1")'
+        )
         // A dependency's type can be printed as an `import("<abs path>")` into
         // node_modules. The greedy prefix consumes up to the LAST `/node_modules/`,
         // which strips both the machine path and pnpm's versioned store segment
@@ -559,7 +563,11 @@ function referencedDeclarations(node: Node): Node[] {
       // Check the resolved declaration, not an in-package import specifier:
       // the latter can alias a node_modules type that is not ours to version.
       const resolved = resolveAlias(decl);
-      if (resolved.getSourceFile().getFilePath().includes('/packages/nexus-agents/src/')) {
+      const resolvedPath = resolved.getSourceFile().getFilePath();
+      if (
+        resolvedPath.includes('/packages/nexus-agents/src/') ||
+        resolvedPath.includes('/packages/nexus-council/')
+      ) {
         found.push(resolved);
       }
     }
@@ -593,8 +601,13 @@ function originOf(decl: Node): string {
   const path = decl.getSourceFile().getFilePath();
   const marker = '/packages/nexus-agents/src/';
   const at = path.indexOf(marker);
-  if (at === -1) return 'external';
-  return path.slice(at + marker.length).replace(/\.tsx?$/, '');
+  if (at !== -1) return path.slice(at + marker.length).replace(/\.tsx?$/, '');
+  const councilMarker = '/packages/nexus-council/';
+  const councilAt = path.indexOf(councilMarker);
+  if (councilAt !== -1) {
+    return `nexus-council/${path.slice(councilAt + councilMarker.length).replace(/\.d\.ts$|\.tsx?$/, '')}`;
+  }
+  return 'external';
 }
 
 /**

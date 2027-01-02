@@ -1,9 +1,9 @@
 /**
  * Integration tests for `allowNonZeroExit` (#4838).
  *
- * These use the REAL `execSync`. The behaviour under test is a Node contract —
+ * These use the REAL child process. The behaviour under test is a Node contract —
  * that a non-zero exit throws an error which still carries the child's stdout —
- * and a mocked `execSync` would be asserting my own assumption about that
+ * and a mocked call would be asserting my own assumption about that
  * contract rather than the contract itself.
  *
  * `ls` over one existing and one missing path is the vehicle: it exits non-zero

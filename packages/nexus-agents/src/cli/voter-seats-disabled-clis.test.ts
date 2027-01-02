@@ -159,3 +159,47 @@ describe('default panel seats only CLIs that enforce read-only analysis (#6962, 
     });
   });
 });
+
+describe('native voting inventory', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('uses each visible model before reusing one on a sole eligible CLI', async () => {
+    vi.stubEnv('NEXUS_DISABLED_CLIS', 'claude,gemini,opencode');
+    vi.stubEnv('NEXUS_DYNAMIC_MODELS', 'true');
+    vi.stubEnv('NEXUS_ROUTE_MODEL_SELECTION', 'true');
+    const catalog = await import('../cli-adapters/adapters/codex-discovery.js');
+    const probe = vi
+      .spyOn(catalog, 'listCodexModels')
+      .mockResolvedValue([{ id: 'new-primary' }, { id: 'new-secondary' }]);
+    expect(await seatMap(['architect', 'security', 'devex'])).toEqual({
+      architect: 'new-primary',
+      security: 'new-secondary',
+      devex: 'new-primary',
+    });
+    probe.mockResolvedValue([{ id: 'single-new' }]);
+    expect(new Set(await seatClis())).toEqual(new Set(['single-new']));
+    probe.mockResolvedValue([]);
+    expect(new Set(await seatClis())).toEqual(new Set(['codex']));
+  });
+
+  it('keeps CLI distribution, respects explicit overrides and never probes a disabled provider', async () => {
+    vi.stubEnv('NEXUS_DYNAMIC_MODELS', 'true');
+    vi.stubEnv('NEXUS_ROUTE_MODEL_SELECTION', 'true');
+    vi.stubEnv('NEXUS_DISABLED_CLIS', 'gemini,opencode');
+    vi.stubEnv('NEXUS_VOTER_MODEL_SECURITY', 'pinned');
+    const catalog = await import('../cli-adapters/adapters/codex-discovery.js');
+    const probe = vi.spyOn(catalog, 'listCodexModels').mockResolvedValue([{ id: 'next' }]);
+    expect(await seatMap(['architect', 'security', 'devex', 'pm'])).toEqual({
+      architect: 'claude',
+      security: 'codex',
+      devex: 'claude',
+      pm: 'next',
+    });
+    vi.stubEnv('NEXUS_DISABLED_CLIS', 'gemini,opencode,codex');
+    await seatMap();
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+});

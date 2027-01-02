@@ -8,12 +8,9 @@
  */
 
 import type { Vote } from '../consensus/types.js';
-import type {
-  VoterRole,
-  AgentVoteResult,
-  VoteCompletionArgs,
-  VotePromptContext,
-} from './vote-types.js';
+import type { VoterRole, AgentVoteResult } from './vote-types.js';
+import type { VoteCompletionArgs, VotePromptContext } from './vote-types.js';
+import { budgetPrompt, voteReplyTokens } from '../config/vote-reply-budget.js';
 import type { IModelAdapter, CompletionRequest, ILogger } from '../core/index.js';
 import { getRandomProvider } from '../core/index.js';
 import { withTimeout } from '../utils/async-utils.js';
@@ -25,14 +22,10 @@ import {
 } from './voter-attempt-events.js';
 import { trackVoterCompletion } from './voter-late-settlement.js';
 import { cancelledSeat, isCancelled, seatSignal, unlessCancelled } from './voter-cancel.js';
-import { waitForVoteRetry } from './voter-cancel.js';
+import { resolveSeatTimeout, waitForVoteRetry } from './voter-cancel.js';
 import { getVoterPrompts, SIMULATED_VOTE_REASONING } from './voter-prompts.js';
-import {
-  buildVotePrompt,
-  parseVoteResponse,
-  SyntheticVoteError,
-  VOTE_JSON_SCHEMA,
-} from './voter-response.js';
+import { buildVotePrompt, parseVoteResponse } from './voter-response.js';
+import { SyntheticVoteError, VOTE_JSON_SCHEMA } from './voter-response.js';
 
 // Import timeout constants from canonical source (Issue #984)
 import {
@@ -72,13 +65,11 @@ const INITIAL_RETRY_DELAY_MS = 1_000;
  */
 export const RATE_LIMIT_RETRY_DELAY_MS = 5_000;
 
-// Rate-limit detection and failed-attempt logging live in a sibling (#6821
-// made room here); `isRateLimitError` stays exported from this module.
-import { isRateLimitError, logAbandonedRetries, logFailedAttempt } from './voter-attempt-log.js';
+import * as attemptLog from './voter-attempt-log.js';
 import { readVoteUsage, foldAttempt, toVoteOutcome } from './voter-attempt-usage.js';
 import { VOTER_ACCESS_MODE } from './voter-cli-access.js';
 import { validatedModelIdentity } from '../cli-adapters/model-identity.js';
-export { isRateLimitError };
+export { isRateLimitError } from './voter-attempt-log.js';
 
 /**
  * Validates and clamps timeout to `[VOTE_TIMEOUTS.minMs, VOTE_TIMEOUTS.maxMs]`.
@@ -249,6 +240,7 @@ export { withTimeout, delay } from '../utils/async-utils.js';
  * omitting `responseFormat` is safe — it just loses the schema-enforced shape.
  */
 function buildVoteRequest({
+  adapter,
   role,
   proposal,
   timeoutMs,
@@ -259,6 +251,8 @@ function buildVoteRequest({
   workspaceSha,
   signal,
 }: VoteCompletionArgs): CompletionRequest {
+  const maxTokens = voteReplyTokens(adapter.modelId);
+  const prompt = buildVotePrompt(proposal, options, workspace, workspaceSha);
   const base: CompletionRequest = {
     messages: [
       // #6110: the seat judges the caller's target project, not this
@@ -266,14 +260,9 @@ function buildVoteRequest({
       { role: 'system', content: getVoterPrompts(project)[role] },
       // #6254: and the working directory the seats run in, so a seat with
       // file tools knows where the artifact is and that reading it is expected.
-      { role: 'user', content: buildVotePrompt(proposal, options, workspace, workspaceSha) },
+      { role: 'user', content: budgetPrompt(maxTokens, prompt) },
     ],
-    // 4000 (#4131): headroom so a findings-bearing verdict (JSON envelope +
-    // reasoning + structured findings) isn't cut mid-JSON by the token cap and
-    // silently dropped. Was 2000 (#2245, up from 500); large contrarian findings
-    // still overflowed it. Non-findings votes stop at natural completion, so the
-    // higher cap adds no cost for them.
-    maxTokens: 4000,
+    maxTokens,
     temperature: 0.3, // Low temperature for consistent evaluations
     // Thread the vote budget so the CLI timeout doesn't fire first (#3304); pass
     // signal too for CLI-vs-API cancellation parity (#3036/#3304). #6729: the
@@ -288,9 +277,8 @@ function buildVoteRequest({
     accessMode: VOTER_ACCESS_MODE,
     signal: seatSignal(timeoutMs, signal),
   };
-  return withResponseFormat
-    ? { ...base, responseFormat: { type: 'json_schema', schema: VOTE_JSON_SCHEMA } }
-    : base;
+  if (!withResponseFormat) return base;
+  return { ...base, responseFormat: { type: 'json_schema', schema: VOTE_JSON_SCHEMA } };
 }
 
 /**
@@ -318,14 +306,16 @@ async function runVoteCompletion(
   let attemptEventId: string | undefined;
   collector?.started();
   // Observe the raw response BEFORE timeout/cancel racing can hide settlement.
-  const call = args.adapter.complete(buildVoteRequest(args)).then((response) => {
+  const request = buildVoteRequest(args);
+  const requestedTokens = request.maxTokens;
+  const call = args.adapter.complete(request).then((response) => {
     if (response.ok)
       attemptEventId = collector?.settled(
         args.role,
         args.adapter,
         response.value,
         args.attemptKind ?? 'initial',
-        args.withinRoleRetry
+        { withinRoleRetry: args.withinRoleRetry, requestedTokens }
       );
     return response;
   });
@@ -336,10 +326,13 @@ async function runVoteCompletion(
   );
   if (!timeoutResult.ok) return { ok: false, error: timeoutResult.error };
   const response = timeoutResult.value;
-  if (!response.ok) {
+  if (!response.ok)
     return { ok: false, error: response.error.message, retryable: response.error.retryable };
-  }
   const usage = readVoteUsage(response.value);
+  if (response.value.stopReason === 'max_tokens') {
+    collector?.classified(attemptEventId, 'parse_failed');
+    return { ok: false, error: 'Vote truncated at provider output limit', usage, retryable: false };
+  }
   return {
     ok: true,
     output: extractTextFromResponse(response.value.content),
@@ -391,8 +384,7 @@ interface VoteAttemptFailure {
    * its reported usage rides on the failure instead of being discarded.
    */
   readonly usage?: VoteUsage | undefined;
-  /** Parse-failure branch only (#6957): the answer that was not a vote, for the failure log. */
-  readonly rawOutput?: string | undefined;
+  readonly diagnostic?: ReturnType<typeof attemptLog.diagnoseVoteFailure> | undefined;
   /**
    * Set by {@link executeWithRetries} (#6821): usage summed over every attempt
    * that settled with a response. Absent when none did.
@@ -409,14 +401,17 @@ export async function executeSingleVoteAttempt(
   timeoutMs: number,
   context: VotePromptContext = {}
 ): Promise<VoteAttemptSuccess | VoteAttemptFailure> {
+  const deadline = performance.now() + timeoutMs;
+  const budget = await resolveSeatTimeout(adapter, timeoutMs, context.signal, role);
+  if (!budget.ok) return budget;
   const completionArgs = {
     role,
     proposal,
     adapter,
-    timeoutMs,
     project: context.project,
     workspace: context.workspace,
     ...context,
+    timeoutMs: budget.remainingMs,
   };
   let completion = await runVoteCompletion({ ...completionArgs, withResponseFormat: true });
   // #3497: retry once WITHOUT responseFormat when the backend rejects the
@@ -426,8 +421,11 @@ export async function executeSingleVoteAttempt(
     completion.retryable !== false &&
     isStructuredOutputUnsupported(completion.error)
   ) {
+    const remaining = Math.floor(deadline - performance.now());
+    if (remaining <= 0 || isCancelled(context.signal)) return completion;
     completion = await runVoteCompletion({
       ...completionArgs,
+      timeoutMs: remaining,
       withResponseFormat: false,
       attemptKind: 'error_retry',
     });
@@ -459,13 +457,14 @@ function parseVoteCompletion(
     };
   } catch (error) {
     if (error instanceof SyntheticVoteError) {
+      const diagnostic = attemptLog.diagnoseVoteFailure(error.rawOutput);
       context.attemptCollector?.classified(completion.attemptEventId, 'parse_failed');
       return {
         ok: false,
-        error: `Vote parsing failed: ${error.message}`,
+        error: `Vote parsing failed: Vote response parsing failed: ${diagnostic.parseFailure}`,
         cliStderr: completion.cliStderr,
         usage: completion.usage,
-        rawOutput: error.rawOutput,
+        diagnostic,
       };
     }
     throw error; // Re-throw unexpected errors
@@ -526,7 +525,7 @@ function withAttemptUsage(
   failure: VoteAttemptFailure,
   attemptUsage: AttemptUsage | undefined
 ): VoteAttemptFailure {
-  const { usage: _single, rawOutput: _raw, ...rest } = failure;
+  const { usage: _single, diagnostic: _diagnostic, ...rest } = failure;
   return attemptUsage === undefined ? rest : { ...rest, attemptUsage };
 }
 
@@ -548,7 +547,7 @@ async function waitForNextAttempt(
   lastError: string
 ): Promise<boolean> {
   if (attempt === 0) return true;
-  const isRateLimit = isRateLimitError(lastError);
+  const isRateLimit = attemptLog.isRateLimitError(lastError);
   const baseDelay = isRateLimit ? RATE_LIMIT_RETRY_DELAY_MS : INITIAL_RETRY_DELAY_MS;
   const delayMs = baseDelay * Math.pow(2, attempt - 1);
   opts.logger.debug('Retrying vote execution', { role: opts.role, attempt, delayMs, isRateLimit });
@@ -590,9 +589,8 @@ async function runVoteRetries(
 
     attemptUsage = foldAttempt(attemptUsage, result.usage);
     lastError = result.error;
-    // Only parse failures carry rawOutput, including an empty response.
-    parseFailed = result.rawOutput !== undefined;
-    const terminal = logFailedAttempt(logger, {
+    parseFailed = result.diagnostic !== undefined;
+    const terminal = attemptLog.logFailedAttempt(logger, {
       role,
       attempt,
       maxRetries,
@@ -600,10 +598,10 @@ async function runVoteRetries(
       error: lastError,
       retryable: result.retryable,
       cliStderr: result.cliStderr,
-      rawOutput: result.rawOutput,
+      diagnostic: result.diagnostic,
     });
     if (terminal !== null) {
-      logAbandonedRetries(logger, role, attempt, maxRetries, terminal);
+      attemptLog.logAbandonedRetries(logger, role, attempt, maxRetries, terminal);
       if (result.retryable === false) return withAttemptUsage(result, attemptUsage);
       break;
     }

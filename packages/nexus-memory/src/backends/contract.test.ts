@@ -435,7 +435,7 @@ for (const Backend of [InMemoryBackend, SqliteBackend]) {
       let reads = 0;
       const value = Object.defineProperty({}, 'n', { enumerable: true, get: () => ++reads });
       try {
-        await expect(backend.write('k', value as JsonValue)).rejects.toMatchObject({
+        await expect(backend.write('k', value)).rejects.toMatchObject({
           name: 'MemoryValidationError',
           path: '$["n"]',
         });
@@ -492,7 +492,7 @@ for (const Backend of [InMemoryBackend, SqliteBackend]) {
       });
       const value = { n: 1, nested: { label: 'valid' } };
       let checked: unknown;
-      const schema = z.custom<typeof value>((candidate: unknown) => {
+      const schema = z.custom<typeof value>((candidate) => {
         checked = candidate;
         value.n = 2;
         value.nested.label = 'caller changed during validation';
@@ -553,7 +553,7 @@ for (const Backend of [InMemoryBackend, SqliteBackend]) {
 
     it('prevents a custom schema from installing a toJSON hook on the validated snapshot', async () => {
       let hookCalls = 0;
-      const schema = z.custom<{ n: number }>((candidate: unknown) => {
+      const schema = z.custom<{ n: number }>((candidate) => {
         if (typeof candidate !== 'object' || candidate === null || !('n' in candidate))
           return false;
         if (typeof candidate.n !== 'number') return false;
@@ -590,7 +590,7 @@ for (const Backend of [InMemoryBackend, SqliteBackend]) {
     it('prevents retained schema references from mutating the snapshot at any depth', async () => {
       const value = { n: 1, nested: { n: 2 }, items: [{ n: 3 }] };
       let retained: typeof value | undefined;
-      const schema = z.custom<typeof value>((candidate: unknown) => {
+      const schema = z.custom<typeof value>((candidate) => {
         retained = candidate as typeof value;
         return true;
       });
