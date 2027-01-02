@@ -172,7 +172,7 @@ Recorded 2026-12-31, after the proposals above were tried.
 
 | Proposal                | Outcome                                                                         |
 | ----------------------- | ------------------------------------------------------------------------------- |
-| 1. Shard the tests      | Blocked on an owner decision; see below                                         |
+| 1. Shard the tests      | Step 1 of 2 proposed; needs the owner and a recorded vote; see below            |
 | 2. Cut import cost      | Done in #7901; less import work in every run since; wall-time saving is a range |
 | 3. Ten slowest files    | Examined five; no cheap, safe fix found                                         |
 | 4. Wall-clock assertion | Done in #7900; the budget is judged on a median of 25 samples                   |
@@ -232,9 +232,8 @@ proposed here.
 
 Starting the CLI from source loads about 1,500 modules. Cold, warm and
 cache-disabled starts all took 6.2 to 7.7 seconds on the measuring machine;
-the built CLI took 0.8 seconds. The `Test` job does not build the package, so
-using the built CLI would add a build of about 52 seconds or a dependency on
-the `build` job, and the test would then prove the bundle and not the source.
+the built CLI took 0.8 seconds. Using the built CLI would prove the bundle and
+not the source.
 At least four test files start the CLI from source.
 
 The ten slowest files total about 200 seconds of worker time, so removing all
@@ -245,13 +244,32 @@ of it would save about 50 seconds of wall time with four workers.
 `governance/required-jobs.json` pins the jobs `CI Success` needs and allows
 one dependency between them, `fitness-audit` on `build`.
 `scripts/check-required-jobs.ts` rejects any other. Keeping a single coverage
-threshold with shards needs a job that merges the shard reports, which is
-either a new dependency of `test` or a new required job. Both edit that file,
-so sharding waits for the owner. No way to shard and keep one global
-threshold without that edit was found.
+threshold with shards needs a job that waits for the shards and merges their
+reports, so the file has to change.
+
+The ratification gate reads that file from `main`, not from the pull request.
+One pull request therefore cannot both allow the dependency and use it. It takes
+two:
+
+1. Add a required `test-shard` job, and allow `test` to depend on it. The
+   existing `test` job does not change, so the suite runs twice until step 2.
+   This step edits a governor path and needs the owner and a recorded vote.
+   Once it lands, every open pull request fails the ratification gate until its
+   branch is updated from `main`.
+2. Make `test` wait for the shards and merge them with
+   `vitest run --merge-reports --coverage`. It must check that every shard's report is
+   there before merging, because Vitest merges an incomplete set without an
+   error. The shards take over the check for files left in the working tree.
+
+A trial on `src/utils` on 2027-01-02 showed that a shard fails the coverage
+threshold on its own, and that the merge step applies the threshold to the
+combined result. Shards therefore run with the threshold set to zero.
+
+On eight `main` commits up to that date, the test job took 8 to 12 minutes and
+every other required job took about 4 minutes or less.
 
 ## Suggested order
 
 With proposals 2 and 4 done, the accessibility job is the longest wait on a
 documentation change at 10 to 15 minutes, so proposal 5 is next once the owner
-has reacted to the website proposal. Proposal 1 is less pressing if the test job stays near 10 minutes, and it stays blocked on the owner. Proposal 6 can be done at any time.
+has reacted to the website proposal. Proposal 1 is less pressing if the test job stays near 10 minutes, and each of its two steps is a separate pull request. Proposal 6 can be done at any time.
