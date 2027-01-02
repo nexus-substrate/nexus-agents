@@ -54,7 +54,10 @@ describe('#6391 base-pinned needed-job dependency policy', () => {
     >;
     return {
       workflow,
-      policy: { ...policy, allowed_need_dependencies: { 'fitness-audit': ['build'] } },
+      policy: {
+        ...policy,
+        allowed_need_dependencies: { 'fitness-audit': ['build'], test: ['test-shard'] },
+      },
     };
   }
 
@@ -183,6 +186,7 @@ describe('#6391 base-pinned needed-job dependency policy', () => {
     const empty = { ...policy, allowed_need_dependencies: {} };
     expect((await judge(workflow, empty)).verdict).toBe('drift');
     delete workflow.jobs['fitness-audit']?.['needs'];
+    delete workflow.jobs['test']?.['needs'];
     expect(await judge(workflow, empty)).toEqual({ verdict: 'ok', problems: [] });
   });
 
